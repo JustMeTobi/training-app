@@ -316,8 +316,8 @@ const Game = (() => {
         key: 't:' + t.id, taskId: t.id, kind: t.kind, title: t.title,
         attr: ex ? ex.attr : t.kind === 'workout' ? 'end' : 'dis',
         exId: ex && t.amount ? ex.id : undefined, amount: ex && t.amount ? t.amount : undefined,
-        icon: t.forfeit ? '⚖️' : t.kind === 'workout' ? (ex && WORKOUTS.some(w => w.id === ex.id) ? ex.icon : '🏋️') : '📜',
-        detail: `${amt}${EFFORTS[t.effort].label}${scheduleText(t) ? ' · ' + scheduleText(t) : ''}`, habit: !t.forfeit && t.repeat !== 'once',
+        icon: t.forfeit ? '⚖️' : t.jarvisId ? '🛰️' : t.kind === 'workout' ? (ex && WORKOUTS.some(w => w.id === ex.id) ? ex.icon : '🏋️') : '📜',
+        detail: `${amt}${EFFORTS[t.effort].label}${t.jarvisId ? ' · from JARVIS' : scheduleText(t) ? ' · ' + scheduleText(t) : ''}`, habit: !t.forfeit && t.repeat !== 'once',
         xp: effortXP(t.effort, d.level, diff), generated: false,
         timer: ex && t.amount ? timerSeconds(ex.unit, t.amount) : 0,
       });
@@ -656,7 +656,7 @@ const Game = (() => {
   function tomorrowKey() { const d = keyToDate(todayKey()); d.setDate(d.getDate() + 1); return todayKey(d); }
   /* One-off quests planned for a later day. */
   function upcomingTasks() { const today = todayKey(); return state.tasks.filter(t => t.repeat === 'once' && t.day > today).sort((a, b) => a.day.localeCompare(b.day)); }
-  function addTask({ title, effort, kind, repeat, days, date, exId, amount, customName, customUnit }) {
+  function addTask({ title, effort, kind, repeat, days, date, exId, amount, customName, customUnit, jarvisId }) {
     title = String(title || '').trim().slice(0, 80);
     if (!title) return null;
     const t = { id: uid(), title, effort: EFFORTS[effort] ? effort : 'medium', kind: kind === 'workout' ? 'workout' : 'task', repeat: ['once', 'days'].includes(repeat) ? repeat : 'daily', day: todayKey() };
@@ -665,6 +665,7 @@ const Game = (() => {
     if (repeat === 'tomorrow') { t.repeat = 'once'; t.day = tomorrowKey(); }
     if (repeat === 'date') { t.repeat = 'once'; t.day = /^\d{4}-\d{2}-\d{2}$/.test(date || '') && date >= todayKey() ? date : tomorrowKey(); }
     if (t.kind === 'workout') Object.assign(t, resolveExercise({ exId, amount, customName, customUnit }), { linkAsked: true });
+    if (jarvisId) t.jarvisId = jarvisId;   // sent from the JARVIS app
     state.tasks.push(t);
     save();
     return t;

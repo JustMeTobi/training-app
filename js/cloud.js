@@ -161,5 +161,5 @@ const Cloud = (() => {
     }, 2500);
   }
 
-  return { init, signIn, signUp, signOut, sync, scheduleUpload, info, onChange, configured, config, setConfig };
+  return { init, signIn, signUp, signOut, sync, scheduleUpload, info, onChange, configured, config, setConfig, client: getClient, user: () => user };
 })();

@@ -1967,8 +1967,15 @@ grant select, insert, update on public.saves to authenticated;`;
     window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
   }
 
-  Game.onSave(() => Cloud.scheduleUpload());
+  Game.onSave(() => { Cloud.scheduleUpload(); Jarvis.schedule(); });
+  // JARVIS link: today's starred JARVIS tasks arrive as quests; finished quests tick off in JARVIS.
+  Jarvis.onChange(({ added, removed }) => {
+    if (!added && !removed) return;
+    renderAll();
+    if (added) toast(`🛰️ ${added} new quest${added === 1 ? '' : 's'} from JARVIS`);
+  });
   Cloud.onChange((ci) => {
+    if (ci.status === 'synced') Jarvis.schedule(300);
     const st = document.getElementById('cloud-status');
     if (st) st.innerHTML = cloudStatusText(ci); else if (document.getElementById('cloud-card')) renderCloudCard();
   });
