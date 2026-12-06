@@ -103,7 +103,10 @@ const Cloud = (() => {
       const { error } = await c.from('saves').insert({ user_id: user.id, ...row });
       if (error) { if (error.code === '23505' || /duplicate/i.test(error.message)) return false; throw new Error(error.message); }
     } else {
-      const { data, error } = await c.from('saves').update(row).eq('user_id', user.id).eq('updated_at', new Date(expectedAt).toISOString()).select('updated_at');
+      // Match the expected version to the millisecond: the database may store extra microseconds
+      // (e.g. after an edit in the Supabase dashboard), so an exact comparison would never match.
+      const { data, error } = await c.from('saves').update(row).eq('user_id', user.id)
+        .gte('updated_at', new Date(expectedAt).toISOString()).lt('updated_at', new Date(expectedAt + 1).toISOString()).select('updated_at');
       if (error) throw new Error(error.message);
       if (!data || !data.length) return false;
     }
@@ -116,49 +119,48 @@ const Cloud = (() => {
     if (appliedHandler) appliedHandler();
   }
 
-  /* Compare this device with the cloud and move the newer save to the other side. */
+  /* One comparison round. Returns false if the cloud changed while we were uploading. */
+  async function syncOnce(reason) {
+    const remote = await fetchRemote();
+    const localAt = (Game.state && Game.state.meta && Game.state.meta.updatedAt) || 0;
+    const base = lastSync();
+    if (!remote) return Game.state ? push(null) : true;
+    if (!Game.state) { apply(remote); return true; }
+    const remoteChanged = remote.at > base, localChanged = localAt > base;
+    if (remoteChanged && localChanged && remote.at !== localAt) {
+      const choice = conflictHandler ? await conflictHandler(Game.state, remote.save, reason) : 'cloud';
+      if (choice === 'local') return push(remote.at);
+      apply(remote);
+      return true;
+    }
+    if (remoteChanged) { apply(remote); return true; }
+    if (localChanged) return push(remote.at);
+    return true;
+  }
+
+  /* Compare this device with the cloud and move the newer save to the other side.
+     Only one sync runs at a time, and a failed upload is retried at most 3 times (never in a tight loop). */
+  const MAX_TRIES = 3;
   async function sync(reason = 'manual') {
     if (!user || busy) return;
     busy = true;
     setStatus('syncing');
     try {
-      const remote = await fetchRemote();
-      const localAt = (Game.state && Game.state.meta && Game.state.meta.updatedAt) || 0;
-      const base = lastSync();
-      let ok = true;
-      if (!remote) { if (Game.state) ok = await push(null); }
-      else if (!Game.state) apply(remote);
-      else {
-        const remoteChanged = remote.at > base, localChanged = localAt > base;
-        if (remoteChanged && localChanged && remote.at !== localAt) {
-          const choice = conflictHandler ? await conflictHandler(Game.state, remote.save, reason) : 'cloud';
-          if (choice === 'local') ok = await push(remote.at); else apply(remote);
-        } else if (remoteChanged) apply(remote);
-        else if (localChanged) ok = await push(remote.at);
+      for (let attempt = 1; ; attempt++) {
+        if (await syncOnce(reason)) { setStatus('synced'); return; }
+        if (attempt >= MAX_TRIES) { setStatus('error', 'Could not upload because the cloud kept changing. Tap "Sync now" to try again.'); return; }
+        await new Promise(r => setTimeout(r, 700 * attempt));
       }
-      if (!ok) { busy = false; return sync('retry'); }   // the cloud changed under us: compare again
-      setStatus('synced');
     } catch (e) {
       setStatus('error', e.message || String(e));
     } finally { busy = false; }
   }
 
-  /* Called after every local save: upload a few seconds later (batches quick changes). */
+  /* Called after every local save: sync a few seconds later (batches quick changes). */
   function scheduleUpload() {
     if (!user) return;
     clearTimeout(pushTimer);
-    pushTimer = setTimeout(async () => {
-      if (busy) { scheduleUpload(); return; }
-      busy = true;
-      setStatus('syncing');
-      try {
-        // Make sure the cloud wasn't changed by the other device in the meantime.
-        const remote = await fetchRemote();
-        if ((remote && remote.at > lastSync()) || !(await push(remote ? remote.at : null))) { busy = false; await sync('upload'); return; }
-        setStatus('synced');
-      } catch (e) { setStatus('error', e.message || String(e)); }
-      busy = false;
-    }, 2500);
+    pushTimer = setTimeout(() => { if (busy) scheduleUpload(); else sync('upload'); }, 2500);
   }
 
   return { init, signIn, signUp, signOut, sync, scheduleUpload, info, onChange, configured, config, setConfig, client: getClient, user: () => user };
