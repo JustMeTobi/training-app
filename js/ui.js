@@ -468,6 +468,7 @@
       <div class="item-body">
         <div class="item-name" style="color:${R.color}">${esc(it.name)}</div>
         <div class="item-meta">${R.label} ${SLOTS[it.slot].label} · <b>+${it.bonus}% XP</b></div>
+        ${it.set && GEAR_SETS[it.set] ? `<div class="item-set">${GEAR_SETS[it.set].icon} ${esc(GEAR_SETS[it.set].name)} set · ${(Game.setCounts()[it.set] || 0)}/5 worn</div>` : ''}
         ${effectsList(it)}
       </div>
       <div class="item-actions">
@@ -484,6 +485,23 @@
     const uniq = [...gs.uniques].map(u => { const U = UNIQUES[u]; return `<div class="power unique" style="--c:${U.color}"><span>${U.icon}</span><b>${U.name}</b><small>${U.desc}</small></div>`; });
     return rows.length || uniq.length ? `<div class="powers">${uniq.join('')}${rows.join('')}</div>`
       : '<p class="muted">No special effects yet. <b>Rare</b> gear has 1 effect, <b>Epic</b> has 2, and <b>Legendary</b> has 2 plus a unique power.</p>';
+  }
+
+  /* Special sets: only from weekly bosses and the Anime crate. */
+  function specialSetsHTML() {
+    const s = Game.state, worn = Game.setCounts();
+    return `<p class="muted tiny">Special set pieces only drop from the <b>weekly boss</b> (40% chance) and the <b>🎌 Anime crate</b> in the Shop. Wear 3 or 5 pieces of one set for its bonus.</p>
+      <div class="sets">${Object.entries(GEAR_SETS).map(([id, G]) => {
+        const have = new Set(s.inventory.filter(i => i.set === id).map(i => i.slot));
+        const n = worn[id] || 0;
+        const pieces = Object.keys(SLOTS).map(sl => `<i class="set-pip ${have.has(sl) ? 'on' : ''} ${(Game.equippedItem(sl) || {}).set === id ? 'worn' : ''}" title="${esc(G.pieces[sl])}${have.has(sl) ? '' : ' (not found yet)'}">${SLOTS[sl].icon}</i>`).join('');
+        return `<div class="set-card ${n >= 3 ? 'active' : ''} ${have.size ? '' : 'unknown'}">
+          <div class="set-head"><b>${G.icon} ${esc(G.name)}</b><small>${esc(G.style)} · ${have.size}/5 found</small></div>
+          <div class="set-pips">${pieces}</div>
+          <small class="${n >= 3 ? 'ok' : 'muted'}">3 pieces: ${esc(G.text[3])}</small>
+          <small class="${n >= 5 ? 'ok' : 'muted'}">5 pieces: ${esc(G.text[5])}</small>
+        </div>`;
+      }).join('')}</div>`;
   }
 
   function lockText(req) {
@@ -558,6 +576,7 @@
         <div class="opts bp-filters">${filters}</div>
         <p class="muted tiny">Sell spares for gold · 🔨 reforge to re-roll effects</p>
         <div class="items">${shown.map(it => itemCard(it, s.equipped[it.slot] === it.id)).join('') || '<p class="empty">Nothing here yet. Beat enemies and open chests to earn loot!</p>'}</div>`, { cls: 'card', elId: 'backpack' })}
+      ${fold('sets', '🎌 Special sets', (() => { const w = Object.values(Game.setCounts()).filter(n => n >= 3).length; return w ? `<span class="chip chip-gold">${w} bonus active</span>` : ''; })(), specialSetsHTML(), { cls: 'card', open: false })}
       ${fold('pets', '🐾 Pets', pet ? `<span class="chip">${pet}</span>` : eggs ? `<span class="chip">🥚 ×${eggs}</span>` : '', `
         <p class="muted tiny">Earn eggs, hatch them with quests, raise your pet to level ${PET_MAX_LEVEL}.</p>
         <div class="pets">${petsHTML()}</div>`, { cls: 'card', elId: 'pets-card' })}
@@ -568,7 +587,9 @@
           <div class="look-controls">
             <div class="look-row"><span>Hair</span><div class="opts">${LOOKS.hairStyles.map((h, i) => `<button class="look-opt ${i === L.hair ? 'on' : ''}" data-look="hair" data-val="${i}">${h}</button>`).join('')}</div></div>
             <div class="look-row"><span>Hair color</span><div class="opts">${swatch('hairColor', LOOKS.hairColors, L.hairColor)}</div></div>
+            <div class="look-row"><span>Eyes</span><div class="opts">${LOOKS.eyes.map(k => `<button class="swatch ${(L.eyes || 'blue') === k ? 'on' : ''}" style="background:${LOOKS.eyeColors[k]}" data-look="eyes" data-val="${k}" aria-label="${k} eyes"></button>`).join('')}</div></div>
             <div class="look-row"><span>Skin</span><div class="opts">${swatch('skin', LOOKS.skins, L.skin)}</div></div>
+            <div class="look-row"><span>Scarf</span><div class="opts">${LOOKS.scarves.map(c => `<button class="swatch ${(L.scarf || LOOKS.scarves[0]) === c ? 'on' : ''}" style="background:${c}" data-look="scarf" data-val="${c}" aria-label="scarf color"></button>`).join('')}</div></div>
             <div class="look-row"><span>Cape</span><div class="opts">${unlockList('cape', LOOKS.capes, L.cape)}</div></div>
           </div>
         </div>`, { cls: 'card', open: false })}`;
@@ -593,6 +614,7 @@
         <div class="section-head"><h2>🏪 Shop</h2><span class="gold-big">🪙 ${fmt(s.hero.gold)}</span></div>
         <p class="muted">Earn gold from every quest (crits give double), defeating enemies, the weekly boss, daily chests and selling spare gear.</p>
         <div class="shop-list">${cards}</div>
+        ${(() => { const o = Game.dropOdds(); return `<p class="muted tiny odds">🎲 <b>Drop odds</b> for enemies, chests and gear crates: Common ${o.common}% · Rare ${o.rare}% · <span style="color:${RARITIES.epic.color}">Epic ${o.epic}%</span> · <span style="color:${RARITIES.legendary.color}">Legendary ${o.legendary}%</span>. Luck from level, difficulty, the Lucky skill and luck gear raises Epic and Legendary a little. Epic crate: 10% Legendary · Weekly boss: 15% Legendary · Anime crate: 12% Legendary.</p>`; })()}
       </div>
       <div class="card">
         <h2>🎒 Your supplies</h2>
@@ -788,12 +810,6 @@
           </div>
           <small class="muted">${notifState === 'unsupported' ? 'This browser does not support notifications.' : notifState === 'denied' ? 'Notifications are blocked for this site. Allow them in your browser settings.' : 'Works while the app is open or running in the background. Install the app for the best results.'}</small>
         </div>
-        <label class="switch field preview-switch"><input type="checkbox" id="new-art" ${Art.newArt() ? 'checked' : ''}><span>🧪 <b>Preview:</b> new anime hero & bad-habit enemies</span></label>
-        <div class="field"><span>🔤 Heading font</span>
-          <div class="font-pick">
-            <button type="button" class="font-opt ${document.documentElement.dataset.font !== 'bangers' ? 'on' : ''}" data-font="dela" style="font-family:'Dela Gothic One'">Dela Gothic One<small>Japanese poster style</small></button>
-            <button type="button" class="font-opt ${document.documentElement.dataset.font === 'bangers' ? 'on' : ''}" data-font="bangers" style="font-family:'Bangers';letter-spacing:.06em">BANGERS<small>Comic-book punch</small></button>
-          </div></div>
         <div class="field"><span>🔊 Sound</span>
           <div class="sound-settings">
             <label class="vol-row">Volume <input type="range" id="vol" min="0" max="100" step="5" value="${Math.round(Sound.prefs.volume * 100)}"><b id="vol-val">${Math.round(Sound.prefs.volume * 100)}%</b></label>
@@ -1685,6 +1701,11 @@ grant select, insert, update on public.saves to authenticated;`;
       <p>Turn workouts and daily tasks into an adventure. Finish quests to earn XP and gold, level up your hero, defeat enemies and collect gear.</p>
       <form id="start-form">
         <label class="field"><span>Name your hero</span><input name="name" maxlength="20" placeholder="Hero" autofocus></label>
+        <div class="field"><span>Create your look</span>
+          <div class="creator">
+            <div class="creator-preview" id="creator-preview"></div>
+            <div class="creator-controls" id="creator-controls"></div>
+          </div></div>
         <div class="field"><span>Choose your difficulty</span><div class="diff-cards">${cards}</div></div>
         <button class="btn btn-primary btn-block" type="submit">Begin adventure</button>
         <p class="muted tiny center">Already playing on another device? ${Cloud.configured() ? '<button type="button" class="link-btn" id="onb-cloud">Log in to cloud sync</button> or ' : ''}<button type="button" class="link-btn" id="onb-sync">use a sync code</button></p>
@@ -1693,11 +1714,32 @@ grant select, insert, update on public.saves to authenticated;`;
       chosen = b.dataset.pick;
       m.root.querySelectorAll('[data-pick]').forEach(x => x.classList.toggle('selected', x === b));
     }));
+    // Hero creator: live preview of the anime hero (no gear yet; the wooden sword comes after you start).
+    const look = { hair: 0, hairColor: 0, skin: 0, eyes: 'blue', scarf: LOOKS.scarves[0] };
+    const drawCreator = () => {
+      m.root.querySelector('#creator-preview').innerHTML = Art.hero({ look }, 1, { noGear: true, mood: 'happy' });
+      const sw = (attr, list, val, color = c => c) => list.map((c, i) => { const v = typeof val === 'number' ? i : c; return `<button type="button" class="swatch ${v === val ? 'on' : ''}" style="background:${color(c)}" data-cl="${attr}" data-val="${v}" aria-label="${attr} ${i + 1}"></button>`; }).join('');
+      m.root.querySelector('#creator-controls').innerHTML = `
+        <div class="look-row"><span>Hair</span><div class="opts">${LOOKS.hairStyles.map((h, i) => `<button type="button" class="look-opt ${i === look.hair ? 'on' : ''}" data-cl="hair" data-val="${i}">${h}</button>`).join('')}</div></div>
+        <div class="look-row"><span>Hair color</span><div class="opts">${sw('hairColor', LOOKS.hairColors, look.hairColor)}</div></div>
+        <div class="look-row"><span>Eyes</span><div class="opts">${sw('eyes', LOOKS.eyes, look.eyes, k => LOOKS.eyeColors[k])}</div></div>
+        <div class="look-row"><span>Skin</span><div class="opts">${sw('skin', LOOKS.skins, look.skin)}</div></div>
+        <div class="look-row"><span>Scarf</span><div class="opts">${sw('scarf', LOOKS.scarves, look.scarf)}</div></div>`;
+    };
+    drawCreator();
+    m.root.querySelector('#creator-controls').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-cl]');
+      if (!b) return;
+      const k = b.dataset.cl;
+      look[k] = ['hair', 'hairColor', 'skin'].includes(k) ? +b.dataset.val : b.dataset.val;
+      Sound.play('click');
+      drawCreator();
+    });
     m.root.querySelector('#onb-sync').addEventListener('click', () => pasteCode());
     const oc = m.root.querySelector('#onb-cloud'); if (oc) oc.addEventListener('click', () => cloudLoginModal());
     m.root.querySelector('#start-form').addEventListener('submit', (e) => {
       e.preventDefault();
-      Game.start(new FormData(e.target).get('name'), chosen);
+      Game.start(new FormData(e.target).get('name'), chosen, look);
       m.close();
       boot();
       reasonsModal(true, () => { let seen = false; try { seen = !!localStorage.getItem(TOUR_KEY); } catch { /* ignore */ } if (!seen) setTimeout(startTour, 300); });
@@ -1848,7 +1890,7 @@ grant select, insert, update on public.saves to authenticated;`;
         if (!res.ok) { Sound.play('error'); toast(res.reason === 'max' ? 'You already have the maximum.' : 'Not enough gold yet.'); return; }
         Sound.play('buy');
         renderAll();
-        if (res.item) lootModal({ burst: b.dataset.buy === 'epic' ? '💎' : '📦', title: 'Crate opened!', intro: 'You got:', item: res.item, autoEquip: res.autoEquip, sound: 'chest' });
+        if (res.item) lootModal({ burst: b.dataset.buy === 'epic' ? '💎' : b.dataset.buy === 'anime' ? '🎌' : '📦', title: 'Crate opened!', intro: res.item.set ? `A ${GEAR_SETS[res.item.set].name} set piece:` : 'You got:', item: res.item, autoEquip: res.autoEquip, sound: 'chest' });
         else toast(res.id === 'potion' ? '🧪 Health potion bought' : '🛡️ Streak shield bought');
         handleEvents(res.events);
         return;
@@ -1873,12 +1915,6 @@ grant select, insert, update on public.saves to authenticated;`;
       }
       if (e.target.closest('#reasons-btn2')) { reasonsModal(); return; }
       if (e.target.closest('#add-reps')) { addRepsModal(); return; }
-      const fo = e.target.closest('.font-opt[data-font]');   // (the <html> element also has data-font)
-      if (fo) {
-        document.documentElement.dataset.font = fo.dataset.font;
-        try { localStorage.setItem('questfit.font', fo.dataset.font); } catch { /* ignore */ }
-        Sound.play('click'); renderJourney(); toast(`🔤 Font: ${fo.dataset.font === 'bangers' ? 'Bangers' : 'Dela Gothic One'}`); return;
-      }
       const dy = e.target.closest('[data-day]');
       if (dy) { dayModal(dy.dataset.day); return; }
       if (e.target.closest('#review-btn')) { reviewModal(Game.weekReview(Game.lastWeekKey())); return; }
@@ -1906,7 +1942,6 @@ grant select, insert, update on public.saves to authenticated;`;
       if (e.target.id === 'vol') { Sound.setPrefs({ volume: Number(e.target.value) / 100 }); Sound.play('coin'); }
       if (e.target.id === 'snd-sfx') { Sound.setPrefs({ sfx: e.target.checked }); Sound.play('click'); }
       if (e.target.id === 'snd-voice') { Sound.setPrefs({ voice: e.target.checked }); Sound.play('blip'); }
-      if (e.target.id === 'new-art') { try { localStorage.setItem('questfit.newArt', e.target.checked ? '1' : '0'); } catch { /* ignore */ } renderAll(); toast(e.target.checked ? '🧪 New art preview on: check the battle scene!' : 'Back to the current art'); }
       if (e.target.id === 'vibrate-on') { Anime.setVibrate(e.target.checked); if (e.target.checked) Anime.vibrate(40); }
       if (e.target.id === 'jump-battle') { Game.setSetting('jumpToBattle', e.target.checked); toast(e.target.checked ? '🏟️ Jumping to the battle is on' : 'Jumping to the battle is off'); }
       if (e.target.id === 'taunt-mode') { Game.setSetting('taunts', e.target.value); if (e.target.value === 'off') Arena.hideBubble(); else greet(); toast(e.target.value === 'off' ? '🤐 Taunts off' : e.target.value === 'savage' ? '🔥 Savage taunts on. You asked for it.' : '💬 Taunts on'); }

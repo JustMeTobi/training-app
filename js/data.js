@@ -61,19 +61,14 @@ const DEFAULT_TASKS = [
 ];
 
 /* Enemies, ordered by tier. Drawn by art.js from these traits. */
+/* Enemies are bad habits, ordered by tier (pixel art in sprites.js). */
 const ENEMIES = [
-  { name: 'Slime',        color: '#4ade80', eyes: 2 },
-  { name: 'Bog Goblin',   color: '#a3b83a', eyes: 2, ears: true, teeth: true },
-  { name: 'Bone Rattler', color: '#e7e5e4', eyes: 2, dark: true, teeth: true },
-  { name: 'Shadow Wolf',  color: '#56637a', eyes: 2, ears: true, glow: '#facc15', teeth: true },
-  { name: 'Cave Orc',     color: '#3f8f4f', eyes: 2, horns: true, teeth: true },
-  { name: 'Stone Troll',  color: '#8a817c', eyes: 1, horns: true, teeth: true, spikes: true },
-  { name: 'Frost Wraith', color: '#93c5fd', eyes: 2, glow: '#e0f2fe', ghost: true },
-  { name: 'Iron Golem',   color: '#64748b', eyes: 1, glow: '#f97316', spikes: true },
-  { name: 'Ember Drake',  color: '#ef4444', eyes: 2, horns: true, wings: true, glow: '#fde047', teeth: true },
-  { name: 'Void Lich',    color: '#7c3aed', eyes: 2, glow: '#22d3ee', crown: true, ghost: true },
-  { name: 'Elder Dragon', color: '#b91c1c', eyes: 3, horns: true, wings: true, crown: true, glow: '#fde047', teeth: true, spikes: true },
+  { name: 'Excuse Goblin' }, { name: 'Sugar Imp' }, { name: 'Snooze Knight' }, { name: 'Static Ninja' },
+  { name: 'Couch Golem' }, { name: 'Doomscroll Demon' }, { name: 'Burnout Wraith' }, { name: 'Overthink Owl' },
+  { name: 'Fast Food Ogre' }, { name: 'Deadline Reaper' }, { name: 'Sloth Dragon' },
 ];
+/* Names used before the redesign, so saved enemies can be renamed. */
+const OLD_ENEMY_NAMES = ['Slime', 'Bog Goblin', 'Bone Rattler', 'Shadow Wolf', 'Cave Orc', 'Stone Troll', 'Frost Wraith', 'Iron Golem', 'Ember Drake', 'Void Lich', 'Elder Dragon'];
 const ENEMY_ADJECTIVES = ['Grumpy', 'Lazy', 'Sneaky', 'Furious', 'Ancient', 'Hungry', 'Sleepy', 'Wicked', 'Mighty', 'Cursed'];
 
 /* Gear */
@@ -425,3 +420,28 @@ const HABIT_LEVELS = [
   { n: 365, name: 'Diamond', icon: '💎' },
 ];
 const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+/* ---------- v9: special gear sets (only from weekly bosses and the Anime crate) ---------- */
+/* Original designs inspired by anime styles and the user's reference pictures. */
+const GEAR_SETS = {
+  rover:     { name: 'Sea Rover',     icon: '🏴‍☠️', style: 'Pirate captain', pieces: { weapon: 'Cutlass', helmet: 'Captain Hat', armor: 'Rover Coat', shield: 'Wheel Buckler', boots: 'Sea Boots' },
+               bonus: { 3: { gold: 10 }, 5: { gold: 25, xp: 5 } }, text: { 3: '+10% gold', 5: '+25% gold and +5% XP' } },
+  ki:        { name: 'Ki Fighter',    icon: '🥋', style: 'Martial artist', pieces: { weapon: 'Ki Gauntlets', helmet: 'Training Headband', armor: 'Weighted Gi', shield: 'Ki Wristband', boots: 'Training Boots' },
+               bonus: { 3: { crit: 4 }, 5: { crit: 10 } }, text: { 3: '+4% crit chance', 5: '+10% crit chance and a golden ki aura' } },
+  shinobi:   { name: 'Shinobi',       icon: '🍃', style: 'Ninja', pieces: { weapon: 'Kunai', helmet: 'Forehead Protector', armor: 'Flak Vest', shield: 'Ninja Scroll', boots: 'Shinobi Sandals' },
+               bonus: { 3: { combo: 5 }, 5: { combo: 12, crit: 3 } }, text: { 3: 'Combo window +5 min', 5: 'Combo window +12 min and +3% crit' } },
+  shadow:    { name: 'Shadow Hunter', icon: '🌑', style: 'Shadow hunter', pieces: { weapon: 'Twin Daggers', helmet: 'Hunter Hood', armor: 'Shadow Coat', shield: 'Shadow Orb', boots: 'Shadow Boots' },
+               bonus: { 3: { power: 15 }, 5: { power: 35 } }, text: { 3: '+15% boss damage', 5: '+35% boss damage and glowing eyes' } },
+  diver:     { name: 'Deep Diver',    icon: '🤿', style: 'Brass diving suit', pieces: { weapon: 'Rusty Anchor', helmet: 'Diving Helmet', armor: 'Diving Suit', shield: 'Porthole Shield', boots: 'Lead Boots' },
+               bonus: { 3: { hp: 15 }, 5: { hp: 40, armor: 10 } }, text: { 3: '+15 max HP', 5: '+40 max HP and −10% damage taken' } },
+  mech:      { name: 'Rust Mech',     icon: '🤖', style: 'Rusted battle mech', pieces: { weapon: 'Arc Fist', helmet: 'Mech Faceplate', armor: 'Rust Plate', shield: 'Gear Shield', boots: 'Piston Boots' },
+               bonus: { 3: { armor: 10 }, 5: { armor: 25, power: 10 } }, text: { 3: '−10% damage taken', 5: '−25% damage taken and +10% boss damage' } },
+  alchemist: { name: 'Alchemist',     icon: '⚗️', style: 'Wandering alchemist', pieces: { weapon: 'Potion Staff', helmet: 'Gas Mask', armor: 'Wanderer Coat', shield: 'Vial Belt', boots: 'Strapped Boots' },
+               bonus: { 3: { regen: 2 }, 5: { regen: 5, hp: 15 } }, text: { 3: 'Heal 2 HP per quest', 5: 'Heal 5 HP per quest and +15 max HP' } },
+};
+/* Gear look families by material tier. */
+const GEAR_FAMILIES = ['Scavenger', 'Scavenger', 'Dieselpunk', 'Dieselpunk', 'Cyber knight', 'Cyber knight', 'Neon cyberpunk', 'Neon cyberpunk', 'Mythic tech', 'Mythic tech'];
+LOOKS.eyes = ['blue', 'brown', 'green', 'amber', 'purple', 'red'];
+LOOKS.eyeColors = { blue: '#2f8bff', brown: '#8a5a2b', green: '#2fbf6a', amber: '#ff9a2e', purple: '#9a5aff', red: '#ff4a5a' };
+LOOKS.scarves = ['#ff7a18', '#2fb6ff', '#e33b3b', '#22c55e', '#f6f6f6', '#1f2937', '#a855f7'];
+SHOP.splice(SHOP.findIndex(s => s.id === 'epic') + 1, 0, { id: 'anime', name: 'Anime crate', icon: '🎌', desc: 'A piece from a special set: Sea Rover, Ki Fighter, Shinobi, Shadow Hunter, Deep Diver, Rust Mech or Alchemist. Always Epic or better.', price: (lvl) => 900 + lvl * 25 });

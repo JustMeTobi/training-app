@@ -99,7 +99,7 @@ const Game = (() => {
   }
   /* Sum of all effects on equipped gear. */
   function gearStats() {
-    const out = { uniques: new Set(), taskXp: 0 };
+    const out = { uniques: new Set(), taskXp: 0, xp: 0, sets: {} };
     for (const k of Object.keys(EFFECTS)) out[k] = 0;
     if (!state) return out;
     for (const slot of Object.keys(SLOTS)) {
@@ -110,8 +110,20 @@ const Game = (() => {
     }
     const pet = activePet();
     if (pet) for (const [k, v] of Object.entries(PETS[pet.id].bonus(pet.level))) out[k] = (out[k] || 0) + v;
+    // Special set bonuses: 3 pieces and 5 pieces of the same set.
+    out.sets = setCounts();
+    for (const [id, n] of Object.entries(out.sets)) {
+      const b = n >= 5 ? GEAR_SETS[id].bonus[5] : n >= 3 ? GEAR_SETS[id].bonus[3] : null;
+      if (b) for (const [k, v] of Object.entries(b)) out[k] = (out[k] || 0) + v;
+    }
     out.armor = Math.min(60, out.armor);
     return out;
+  }
+  function setCounts() {
+    const c = {};
+    if (!state) return c;
+    for (const slot of Object.keys(SLOTS)) { const it = equippedItem(slot); if (it && it.set && GEAR_SETS[it.set]) c[it.set] = (c[it.set] || 0) + 1; }
+    return c;
   }
   function rollEffects(slot, rarity, tier) {
     const n = EFFECT_COUNT[rarity] || 0;
@@ -128,6 +140,7 @@ const Game = (() => {
   }
   function itemName(it) {
     const mat = MATERIALS[it.tier];
+    if (it.set) return it.unique ? `${UNIQUES[it.unique].name} ${it.base}` : it.base;
     if (it.unique) return `${UNIQUES[it.unique].name} ${mat} ${it.base}`;
     const suffix = it.effects && it.effects[0] ? ` ${EFFECTS[it.effects[0].id].suffix}` : '';
     return `${mat} ${it.base}${suffix}`;
@@ -137,26 +150,54 @@ const Game = (() => {
     return SLOTS[it.slot].bases.find(b => words.includes(b)) || SLOTS[it.slot].bases[0];
   }
 
-  function rollRarity(lv, diffId, min = 'common') {
-    const luck = lv * 0.6 + DIFFICULTIES[diffId].lootLuck + state.skills.lucky * 4 + gearStats().luck;
-    const w = {
-      common: Math.max(15, RARITIES.common.weight - luck * 1.5),
-      rare: RARITIES.rare.weight + luck * 0.6,
-      epic: RARITIES.epic.weight + luck * 0.6,
-      legendary: RARITIES.legendary.weight + luck * 0.3,
+  /* Drop odds. Luck (level, difficulty, Lucky skill, luck gear) helps, but is capped so Epic and Legendary stay rare:
+     Common 65% → 45%, Rare 27% → 36%, Epic 7% → 15%, Legendary 1% → 4%. */
+  function dropWeights(lv, diffId) {
+    const luck = Math.min(30, lv * 0.4 + DIFFICULTIES[diffId].lootLuck * 0.5 + state.skills.lucky * 2 + gearStats().luck * 0.5);
+    return {
+      common: Math.max(45, 65 - luck * 0.7),
+      rare: 27 + luck * 0.3,
+      epic: Math.min(15, 7 + luck * 0.27),
+      legendary: Math.min(4, 1 + luck * 0.1),
     };
+  }
+  function dropOdds() {
+    const w = dropWeights(level(), state.hero.difficulty), sum = Object.values(w).reduce((a, b) => a + b, 0);
+    return Object.fromEntries(RARITY_ORDER.map(k => [k, Math.round(w[k] / sum * 1000) / 10]));
+  }
+  function rollRarity(lv, diffId, min = 'common', legendaryChance = null) {
+    // Epic crates (10%) and weekly bosses (15%) use a fixed Legendary chance on top of a guaranteed Epic.
+    if (min === 'epic' && legendaryChance != null) return Math.random() < legendaryChance ? 'legendary' : 'epic';
+    const w = dropWeights(lv, diffId);
     const allowed = RARITY_ORDER.slice(RARITY_ORDER.indexOf(min));
     const sum = allowed.reduce((a, k) => a + w[k], 0);
     let r = Math.random() * sum;
     for (const k of allowed) { r -= w[k]; if (r <= 0) return k; }
     return allowed[0];
   }
-  function makeItem(lv, diffId, { slot, minRarity } = {}) {
+  function makeItem(lv, diffId, { slot, minRarity, legendaryChance } = {}) {
     slot = slot || pick(Object.keys(SLOTS));
-    const rarity = rollRarity(lv, diffId, minRarity);
+    const rarity = rollRarity(lv, diffId, minRarity, legendaryChance);
     const tier = clamp(Math.floor((lv - 1) / 4) + rand(-1, 1) + RARITY_ORDER.indexOf(rarity) - 1, 0, MATERIALS.length - 1);
     const R = RARITIES[rarity];
     const it = { id: uid(), slot, rarity, bonus: rand(R.min, R.max) + Math.floor(tier / 2), base: pick(SLOTS[slot].bases), tier, found: todayKey() };
+    it.effects = rollEffects(slot, rarity, tier);
+    if (rarity === 'legendary') it.unique = pick(Object.keys(UNIQUES));
+    it.name = itemName(it);
+    return it;
+  }
+  /* A piece from a special set: only from weekly bosses and the Anime crate. Always Epic, sometimes Legendary.
+     It prefers set pieces you don't own yet, so a set can actually be finished. */
+  function makeSetItem(lv, { set, slot, legendaryChance = 0.12 } = {}) {
+    const owned = new Set(state ? state.inventory.filter(i => i.set).map(i => i.set + '|' + i.slot) : []);
+    const all = [];
+    for (const id of Object.keys(GEAR_SETS)) for (const sl of Object.keys(SLOTS)) if ((!set || set === id) && (!slot || slot === sl)) all.push([id, sl]);
+    const fresh = all.filter(([id, sl]) => !owned.has(id + '|' + sl));
+    [set, slot] = pick(fresh.length && Math.random() < 0.75 ? fresh : all);
+    const rarity = Math.random() < legendaryChance ? 'legendary' : 'epic';
+    const tier = clamp(Math.floor((lv - 1) / 4) + 1, 0, MATERIALS.length - 1);
+    const R = RARITIES[rarity];
+    const it = { id: uid(), slot, set, rarity, bonus: rand(R.min, R.max) + Math.floor(tier / 2) + 1, base: GEAR_SETS[set].pieces[slot], tier, found: todayKey() };
     it.effects = rollEffects(slot, rarity, tier);
     if (rarity === 'legendary') it.unique = pick(Object.keys(UNIQUES));
     it.name = itemName(it);
@@ -193,7 +234,7 @@ const Game = (() => {
     addGold(sellPrice(it), false);
     save();
   }
-  const sellPrice = (it) => 5 + RARITY_ORDER.indexOf(it.rarity) * 15 + it.tier * 3 + (it.effects || []).length * 5 + (it.unique ? 40 : 0);
+  const sellPrice = (it) => 5 + RARITY_ORDER.indexOf(it.rarity) * 15 + it.tier * 3 + (it.effects || []).length * 5 + (it.unique ? 40 : 0) + (it.set ? 60 : 0);
 
   /* ---------- gold & shop ---------- */
   function addGold(n, earned = true) {
@@ -215,8 +256,11 @@ const Game = (() => {
       res.pet = pick(left);
       state.pets[res.pet] = { status: 'egg', progress: 0, level: 0, xp: 0 };
     } else if (id === 'potion' || id === 'shield') state.consumables[id] = (state.consumables[id] || 0) + 1;
-    else {
-      res.item = makeItem(level(), state.hero.difficulty, { minRarity: id === 'epic' ? 'epic' : 'common' });
+    else if (id === 'anime') {
+      res.item = makeSetItem(level());
+      res.autoEquip = giveItem(res.item);
+    } else {
+      res.item = makeItem(level(), state.hero.difficulty, id === 'epic' ? { minRarity: 'epic', legendaryChance: 0.10 } : {});
       res.autoEquip = giveItem(res.item);
     }
     save();
@@ -414,7 +458,7 @@ const Game = (() => {
     const skill = q.kind === 'workout' ? state.skills.warrior : state.skills.scholar;
     const speed = q.quick && now <= q.speedUntil;
     const halfQuick = q.quick && quickFullLeft() === 0;
-    const mult = (1 + gearBonus() / 100 + skill * 0.05 + (q.kind === 'task' ? gs.taskXp / 100 : 0)) * comboMult(d.combo) * critMult * (first ? 1.5 : 1) * (speed ? 1.25 : 1);
+    const mult = (1 + gearBonus() / 100 + skill * 0.05 + (q.kind === 'task' ? gs.taskXp / 100 : 0) + gs.xp / 100) * comboMult(d.combo) * critMult * (first ? 1.5 : 1) * (speed ? 1.25 : 1);
     const xp = Math.round(q.xp * mult);
     const gold = Math.round((q.gold || Math.max(2, q.xp / 4)) * critMult * (1 + gs.gold / 100) * (halfQuick ? 0.5 : 1));
     const damage = Math.round(100 * (1 + gs.power / 100) * critMult * (first ? 2 : 1));
@@ -481,7 +525,8 @@ const Game = (() => {
       if (state.boss.hp === 0) {
         state.boss.defeated = true;
         state.stats.bosses++;
-        const item = makeItem(level(), state.hero.difficulty, { minRarity: 'epic' });
+        // 40% chance of a special set piece instead of a normal Epic+ item.
+        const item = Math.random() < 0.4 ? makeSetItem(level(), { legendaryChance: 0.15 }) : makeItem(level(), state.hero.difficulty, { minRarity: 'epic', legendaryChance: 0.15 });
         const autoEquip = giveItem(item);
         const g = Math.round((200 + level() * 15) * (1 + gs.gold / 100) * (gs.uniques.has('midas') ? 2 : 1));
         addGold(g);
@@ -864,6 +909,8 @@ const Game = (() => {
     if ('hair' in patch) L.hair = clamp(+patch.hair, 0, LOOKS.hairStyles.length - 1);
     if ('hairColor' in patch) L.hairColor = clamp(+patch.hairColor, 0, LOOKS.hairColors.length - 1);
     if ('skin' in patch) L.skin = clamp(+patch.skin, 0, LOOKS.skins.length - 1);
+    if ('eyes' in patch) L.eyes = LOOKS.eyes.includes(patch.eyes) ? patch.eyes : 'blue';
+    if ('scarf' in patch) L.scarf = LOOKS.scarves.includes(patch.scarf) ? patch.scarf : LOOKS.scarves[0];
     if ('cape' in patch) { const c = LOOKS.capes.find(x => x.id === patch.cape); L.cape = c && lookUnlocked(c.req) ? c.id : null; }
     if ('pet' in patch) { L.pet = patch.pet && state.pets[patch.pet] && state.pets[patch.pet].status === 'hatched' ? patch.pet : null; }
     save();
@@ -1000,6 +1047,10 @@ const Game = (() => {
     s.look = { hair: 0, hairColor: 0, skin: 0, cape: null, pet: null, ...(s.look || {}) };
     s.settings = { restDay: null, reminders: false, reminderTime: '18:00', lastReminded: null, taunts: 'normal', jumpToBattle: true, ...(s.settings || {}) };
     s.boss ??= null;
+    const rename = (name) => { if (!name) return name; const i = OLD_ENEMY_NAMES.findIndex(o => name.includes(o)); return i >= 0 ? name.replace(OLD_ENEMY_NAMES[i], ENEMIES[i].name) : name; };
+    if (s.day && s.day.enemy) s.day.enemy.name = rename(s.day.enemy.name);
+    if (s.boss) s.boss.name = rename(s.boss.name);
+    for (const h of s.history || []) h.enemy = rename(h.enemy);
     if (s.boss && s.boss.hits != null) { s.boss.maxHp = s.boss.maxHits * 100; s.boss.hp = s.boss.hits * 100; delete s.boss.hits; delete s.boss.maxHits; }
     for (const it of s.inventory) {
       it.base ??= baseOf(it);
@@ -1031,8 +1082,9 @@ const Game = (() => {
       day: null, history: [],
     });
   }
-  function start(name, difficulty) {
+  function start(name, difficulty, look) {
     state = freshState(String(name || 'Hero').trim().slice(0, 20) || 'Hero', DIFFICULTIES[difficulty] ? difficulty : 'beginner');
+    if (look) setLook(look);
     const sword = { id: uid(), slot: 'weapon', rarity: 'common', bonus: 2, name: 'Wooden Sword', base: 'Sword', tier: 0, effects: [], found: todayKey() };
     state.inventory.push(sword);
     state.equipped.weapon = sword.id;
@@ -1094,7 +1146,7 @@ const Game = (() => {
   return {
     get state() { return state; },
     todayKey, keyToDate, weekKey, daysLeftInWeek, hashStr, levelInfo, xpToNext, rankFor, nextRank, maxHP, heroMaxHP, requirements,
-    gearBonus, gearStats, reforge, reforgePrice, setInfo, equippedItem, sellPrice, critChance, comboMult, comboActive, comboLeftMs,
+    gearBonus, gearStats, setCounts, makeSetItem, dropOdds, reforge, reforgePrice, setInfo, equippedItem, sellPrice, critChance, comboMult, comboActive, comboLeftMs,
     quests, challengeQuest, quickQuests, rollQuick, acceptQuick, removeQuick, quickFullLeft, payGold, progress, complete, undo, swapWorkout, openChest, addTask, removeTask, equip, discard,
     buy, shopPrice, usePotion, skillPoints, spendSkill, resetSkills, lookUnlocked, setLook, checkAchievements,
     exerciseInfo, allExercises, resolveExercise, scheduledOn, upcomingTasks, tomorrowKey, habitInfo, setNote, dayItems, weekReview, lastWeekKey,

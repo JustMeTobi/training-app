@@ -25,10 +25,14 @@ Open `index.html` in a browser, or host it free on **GitHub Pages** (Settings �
 - 📖 **Bestiary** of every monster type you've beaten.
 
 **Rewards**
-- 🪙 **Gold and shop:** health potions, streak shields, gear crates and epic crates. Sell spare gear for gold.
+- 🪙 **Gold and shop:** health potions, streak shields, gear crates, epic crates and anime crates. Sell spare gear for gold.
 - 🎁 **Daily chest:** gold, potions, a shield or gear.
 - ✨ **Gear effects:** Rare gear has 1 effect, Epic 2, and Legendary 2 plus a **unique power**. Effects: Power (boss damage), Precision (crit), Fortune (gold), Vitality (HP), Armor, Luck, Regen and Swiftness (combo time). Unique powers: Executioner, Phoenix, Midas, Second Wind, Time Lord and Vampiric. Every gear type (sword, axe, hammer, blade, hood, crown, buckler, aegis…) looks different on your hero, glows in its effect's color and is colored by its material. 🔨 Reforge re-rolls an item's effects for gold.
 - 🧩 **Gear sets:** 3 matching pieces give +4% XP, 5 give +12%.
+- 🛠️ **Gear looks by material:** Wooden/Leather = Scavenger (straps, goggles, patches), Bronze/Iron = Dieselpunk (rivets, rust, porthole visors, gauges), Steel/Silver = Cyber knight (panel lines, glowing seams), Mythril/Obsidian = Neon cyberpunk (dark plates, neon lines), Dragonbone/Celestial = Mythic tech (horns, ridges, energy cores).
+- 🎌 **Special sets:** Sea Rover, Ki Fighter, Shinobi, Shadow Hunter (anime-inspired, original designs), Deep Diver, Rust Mech and Alchemist. Pieces only come from the weekly boss (40% chance) and the Anime crate in the Shop. 3 and 5 pieces give set bonuses.
+- 🎲 **Drop odds:** Epic and Legendary are rare (about 7% and 1% at the start, capped at 15% and 4%). The Shop shows your current odds.
+- 🧑‍🎨 **Hero creator:** pick hair, hair color, eye color, skin and scarf color when you start (change them later under Gear → Appearance).
 - 🎨 **Appearance:** hair styles and colors, skin tones, plus capes and pets you unlock.
 
 **Progress**

@@ -11,7 +11,7 @@ const Arena = (() => {
   /* Background theme by enemy tier: the further you get, the wilder the scenery. */
   const THEMES = ['meadow', 'meadow', 'forest', 'forest', 'cave', 'cave', 'frost', 'frost', 'volcano', 'volcano', 'volcano'];
   /* How each enemy type goes down. */
-  const DEATH = ['melt', 'fall', 'crumble', 'fall', 'fall', 'crumble', 'fade', 'crumble', 'fall', 'fade', 'fall'];
+  const DEATH = ['fall', 'melt', 'crumble', 'fade', 'crumble', 'fade', 'fade', 'fall', 'fall', 'fade', 'fall'];
 
   function particles(cls, n, area) {
     let s = '';
@@ -85,7 +85,7 @@ const Arena = (() => {
     const down = p.met && !d.rest;
     const lowHp = s.hero.hp / Game.heroMaxHP() < 0.3;
     const mood = down ? 'happy' : lowHp ? 'hurt' : 'normal';
-    const next = `${d.enemy.tier}|${d.rest}|${down}|${heroSig(s, level)}|${Art.newArt()}|${mood}`;
+    const next = `${d.enemy.tier}|${d.rest}|${down}|${heroSig(s, level)}|${mood}`;
     if (next === sig) return;
     const themeChanged = sig.split('|')[0] !== String(d.enemy.tier) || !sig;
     sig = next;
