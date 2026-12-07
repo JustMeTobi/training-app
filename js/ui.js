@@ -42,7 +42,7 @@
     const hpPct = Math.max(0, Math.min(1, s.hero.hp / hpMax));
     const canPotion = s.consumables.potion > 0 && s.hero.hp < hpMax;
     $('#hero-card').innerHTML = `
-      <div class="hero-art ${hpPct < 0.3 ? 'hurt' : ''}" id="hero-art">${Art.hero(s, info.level)}</div>
+      <div class="hero-art ${hpPct < 0.3 ? 'hurt' : ''}" id="hero-art">${Art.hero(s, info.level, { mood: hpPct < 0.3 ? 'hurt' : 'normal' })}</div>
       <div class="hero-info">
         <div class="hero-name">${esc(s.hero.name)}</div>
         <div class="hero-rank">${esc(rank.title)}</div>
@@ -146,7 +146,7 @@
       ${s.motivation.why ? `<div class="why-quote">💭 <span>“${esc(s.motivation.why)}”</span></div>` : ''}`;
     card.querySelector('#battle-info').innerHTML = `
       <div class="enemy-info arena-info">
-        <div class="enemy-name">${esc(d.enemy.name)}</div>
+        <div class="enemy-name">${esc(Art.enemyName(d.enemy))}</div>
         <div class="bar-label"><span>Enemy HP</span><span>${hp} / ${d.enemy.maxHp}</span></div>
         <div class="bar enemy-bar"><div class="fill" id="enemy-fill" style="width:${startPct.toFixed(1)}%"></div></div>
         <div class="goals">
@@ -633,7 +633,7 @@
     }).join('');
     const beasts = ENEMIES.map((e, i) => {
       const n = s.bestiary[i] || 0;
-      return `<div class="beast ${n ? 'on' : ''}"><div class="beast-art">${Art.enemy(i)}</div><b>${n ? e.name : '???'}</b><small>${n ? `Defeated ×${n}` : 'Not met yet'}</small></div>`;
+      return `<div class="beast ${n ? 'on' : ''}"><div class="beast-art">${Art.enemy(i)}</div><b>${n ? esc(Art.typeName(i)) : '???'}</b><small>${n ? `Defeated ×${n}` : 'Not met yet'}</small></div>`;
     }).join('');
     $('#tab-hero').innerHTML = `
       ${fold('stats', '📊 Hero stats', '', `<p class="muted">These grow from what you actually do in real life.</p><div class="attrs">${attrs}</div>`, { cls: 'card' })}
@@ -788,6 +788,7 @@
           </div>
           <small class="muted">${notifState === 'unsupported' ? 'This browser does not support notifications.' : notifState === 'denied' ? 'Notifications are blocked for this site. Allow them in your browser settings.' : 'Works while the app is open or running in the background. Install the app for the best results.'}</small>
         </div>
+        <label class="switch field preview-switch"><input type="checkbox" id="new-art" ${Art.newArt() ? 'checked' : ''}><span>🧪 <b>Preview:</b> new anime hero & bad-habit enemies</span></label>
         <div class="field"><span>🔤 Heading font</span>
           <div class="font-pick">
             <button type="button" class="font-opt ${document.documentElement.dataset.font !== 'bangers' ? 'on' : ''}" data-font="dela" style="font-family:'Dela Gothic One'">Dela Gothic One<small>Japanese poster style</small></button>
@@ -1146,7 +1147,7 @@ grant select, insert, update on public.saves to authenticated;`;
       const lv = Game.levelInfo(s.hero.totalXP).level;
       Anime.vsIntro({
         heroSvg: Art.hero(s, lv), heroName: `${esc(s.hero.name)} <small>Lv ${lv}</small>`,
-        enemySvg: Art.enemy(s.day.enemy.tier, { sleeping: s.day.rest }), enemyName: esc(s.day.enemy.name),
+        enemySvg: Art.enemy(s.day.enemy.tier, { sleeping: s.day.rest }), enemyName: esc(Art.enemyName(s.day.enemy)),
         rest: s.day.rest, title: new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'short' }),
       }).then(() => { done(); setTimeout(greet, 200); });
     });
@@ -1872,7 +1873,7 @@ grant select, insert, update on public.saves to authenticated;`;
       }
       if (e.target.closest('#reasons-btn2')) { reasonsModal(); return; }
       if (e.target.closest('#add-reps')) { addRepsModal(); return; }
-      const fo = e.target.closest('[data-font]');
+      const fo = e.target.closest('.font-opt[data-font]');   // (the <html> element also has data-font)
       if (fo) {
         document.documentElement.dataset.font = fo.dataset.font;
         try { localStorage.setItem('questfit.font', fo.dataset.font); } catch { /* ignore */ }
@@ -1905,6 +1906,7 @@ grant select, insert, update on public.saves to authenticated;`;
       if (e.target.id === 'vol') { Sound.setPrefs({ volume: Number(e.target.value) / 100 }); Sound.play('coin'); }
       if (e.target.id === 'snd-sfx') { Sound.setPrefs({ sfx: e.target.checked }); Sound.play('click'); }
       if (e.target.id === 'snd-voice') { Sound.setPrefs({ voice: e.target.checked }); Sound.play('blip'); }
+      if (e.target.id === 'new-art') { try { localStorage.setItem('questfit.newArt', e.target.checked ? '1' : '0'); } catch { /* ignore */ } renderAll(); toast(e.target.checked ? '🧪 New art preview on: check the battle scene!' : 'Back to the current art'); }
       if (e.target.id === 'vibrate-on') { Anime.setVibrate(e.target.checked); if (e.target.checked) Anime.vibrate(40); }
       if (e.target.id === 'jump-battle') { Game.setSetting('jumpToBattle', e.target.checked); toast(e.target.checked ? '🏟️ Jumping to the battle is on' : 'Jumping to the battle is off'); }
       if (e.target.id === 'taunt-mode') { Game.setSetting('taunts', e.target.value); if (e.target.value === 'off') Arena.hideBubble(); else greet(); toast(e.target.value === 'off' ? '🤐 Taunts off' : e.target.value === 'savage' ? '🔥 Savage taunts on. You asked for it.' : '💬 Taunts on'); }

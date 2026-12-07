@@ -33,7 +33,7 @@ const Art = (() => {
       <g clip-path="url(#${id})"><rect class="fx-sweep" x="-30" y="-10" width="7" height="110" fill="${c}" style="animation-delay:${(fxSeq % 5) * 0.7}s"/><rect class="fx-sweep thin" x="-24" y="-10" width="2" height="110" fill="#fff" style="animation-delay:${(fxSeq % 5) * 0.7}s"/></g></g>${sp}`;
   }
 
-  function drawWeapon(it) {
+  function drawWeapon(it, tilt = 0) {
     const [c, d] = mat(it), gem = GEM[it.rarity], b = baseName(it);
     let s = '';
     if (b === 'Axe') {
@@ -45,7 +45,7 @@ const Art = (() => {
     } else {
       s += r(49, 15, 4, 33, c) + r(50, 15, 2, 33, '#fff', 'opacity=".35"') + `<path d="M49 15 L51 11 L53 15 Z" fill="${c}"/>` + r(45, 47, 12, 3, d) + r(49, 50, 4, 6, '#5b3a1e') + r(48, 56, 6, 2, gem);
     }
-    return `<g class="weapon"><g transform="translate(-4 0)">${fx(it, s, [[57, 14], [44, 24], [58, 34]])}</g></g>`;
+    return `<g class="weapon"><g transform="${tilt ? `rotate(${tilt} 47 53) ` : ''}translate(-4 0)">${fx(it, s, [[57, 14], [44, 24], [58, 34]])}</g></g>`;
   }
 
   function drawHelmet(it) {
@@ -121,7 +121,10 @@ const Art = (() => {
     return r(23, 15, 18, 6, h) + r(23, 19, 3, 6, h) + r(38, 19, 3, 4, h);
   }
 
-  function hero(state, level) {
+  /* 🧪 Preview of the new anime hero and pixel enemies (Journey → Settings) until it's approved. */
+  function newArt() { try { return localStorage.getItem('questfit.newArt') === '1'; } catch { return false; } }
+  function hero(state, level, opts = {}) {
+    if (newArt()) return heroV2(state, level, opts);
     const eq = (slot) => Game.equippedItem(slot);
     const weapon = eq('weapon'), helmet = eq('helmet'), armor = eq('armor'), shield = eq('shield'), boots = eq('boots');
     const look = state.look || { hair: 0, hairColor: 0, skin: 0 };
@@ -157,6 +160,100 @@ const Art = (() => {
     return `<svg viewBox="-16 0 96 80" class="hero-svg" shape-rendering="crispEdges" role="img" aria-label="Your character">${s}</svg>`;
   }
 
+  /* ================= anime hero (v2) ================= */
+  /* Bigger chibi head with anime eyes (they blink and show moods), anime hairstyles, a fluttering scarf,
+     the weapon held at an angle, and the same bold pixel outline as the enemies. */
+  const IRIS = { brown: ['#8a5a2b', '#4a2f14'], blue: ['#2f8bff', '#123e8a'], green: ['#2fbf6a', '#145a32'], amber: ['#ff9a2e', '#8a4a0a'], purple: ['#9a5aff', '#4a1a8a'], red: ['#ff4a5a', '#8a1a24'] };
+  let olSeq = 0;
+  function animeFace(skin, hairC, mood, irisKey = 'blue') {
+    const [ic, id] = IRIS[irisKey] || IRIS.blue, ink = '#1f1a2e';
+    let s = '';
+    // brows
+    s += mood === 'hurt' ? r(25, 20, 1, 1, hairC) + r(26, 19, 3, 1, hairC) + r(36, 19, 3, 1, hairC) + r(39, 20, 1, 1, hairC) : r(25, 19, 4, 1, hairC) + r(36, 19, 4, 1, hairC);
+    if (mood === 'happy') {
+      // ^^ closed happy eyes
+      s += r(25, 24, 1, 1, ink) + r(26, 23, 1, 1, ink) + r(27, 22, 1, 1, ink) + r(28, 23, 1, 1, ink) + r(29, 24, 1, 1, ink);
+      s += r(35, 24, 1, 1, ink) + r(36, 23, 1, 1, ink) + r(37, 22, 1, 1, ink) + r(38, 23, 1, 1, ink) + r(39, 24, 1, 1, ink);
+    } else {
+      // big anime eyes: lash line, iris, darker pupil, two highlights
+      s += r(25, 21, 5, 1, ink) + r(24, 21, 1, 1, ink) + r(26, 22, 3, 4, ic) + r(27, 23, 2, 3, id) + r(26, 22, 1, 1, '#fff') + r(28, 25, 1, 1, '#ffffffb0') + r(26, 26, 3, 1, ink, 'opacity=".55"');
+      s += r(35, 21, 5, 1, ink) + r(40, 21, 1, 1, ink) + r(36, 22, 3, 4, ic) + r(36, 23, 2, 3, id) + r(38, 22, 1, 1, '#fff') + r(36, 25, 1, 1, '#ffffffb0') + r(36, 26, 3, 1, ink, 'opacity=".55"');
+      if (mood === 'hurt') s += r(25, 22, 5, 1, skin) + r(35, 22, 5, 1, skin) + r(25, 22, 5, 1, ink, 'opacity=".5"') + r(35, 22, 5, 1, ink, 'opacity=".5"');
+      // blink: lids that close for a moment every few seconds
+      s += `<g class="anime-lids">${r(25, 21, 5, 5, skin)}${r(35, 21, 5, 5, skin)}${r(25, 25, 5, 1, ink)}${r(35, 25, 5, 1, ink)}</g>`;
+    }
+    s += r(24, 27, 2, 1, '#ff8a8a', 'opacity=".7"') + r(39, 27, 2, 1, '#ff8a8a', 'opacity=".7"');
+    if (mood === 'happy') s += r(30, 28, 1, 1, '#9a3412') + r(31, 29, 2, 1, '#9a3412') + r(33, 28, 1, 1, '#9a3412');
+    else if (mood === 'hurt') s += r(31, 29, 2, 2, '#9a3412') + r(43, 15, 1, 1, '#bfe9ff') + r(42, 16, 3, 3, '#7dd3fc') + r(43, 16, 1, 1, '#ffffff');
+    else s += r(31, 29, 2, 1, '#9a3412');
+    return s;
+  }
+  function animeHair(style, h, crown) {
+    const bangs = `<path d="M22 15 H42 V19 L40.5 22 L38.5 18 L36.5 21 L34.5 18 L32 22 L29.5 18 L27.5 21 L25.5 18 L23.5 22 L22 19 Z" fill="${h}"/>`;
+    const cap = r(23, 10, 18, 2, h) + r(22, 12, 20, 4, h) + r(25, 11, 6, 1, '#ffffff', 'opacity=".25"');
+    const locks = r(21, 14, 2, 12, h) + r(41, 14, 2, 12, h);
+    if (style === 'Spiky') return (crown ? '' : `<path d="M20 16 L16 7 L23 11 L22 3 L28 9 L32 0 L36 9 L42 3 L41 11 L48 7 L44 16 Z" fill="${h}"/>`) + cap + bangs + locks;
+    if (style === 'Mohawk') return (crown ? r(29, 9, 6, 6, h) : `<path d="M29 13 L28 2 L31 5 L32 0 L34 5 L36 2 L35 13 Z" fill="${h}"/>`) + r(22, 11, 20, 4, h, 'opacity=".45"');
+    if (style === 'Long') return cap + bangs + r(20, 14, 3, 24, h) + r(41, 14, 3, 24, h);
+    if (style === 'Ponytail') return cap + bangs + locks + r(42, 12, 3, 3, '#ff7a18');
+    if (style === 'Bald') return r(27, 15, 4, 2, '#ffffff', 'opacity=".3"');
+    return cap + bangs + locks;
+  }
+  function animeHelmet(it) {
+    const [c, d] = mat(it), gem = GEM[it.rarity], b = baseName(it), glow = fxColor(it) || '#e0f2fe';
+    let s = '';
+    if (b === 'Hood') s += r(20, 8, 24, 10, c) + r(19, 16, 4, 20, c) + r(41, 16, 4, 20, c) + r(23, 15, 18, 3, '#000', 'opacity=".3"') + `<path d="M28 8 L32 2 L36 8 Z" fill="${c}"/>` + r(19, 35, 26, 2, gem);
+    else if (b === 'Visor') s += r(21, 9, 22, 11, c) + r(21, 19, 3, 12, c) + r(40, 19, 3, 12, c) + r(24, 19, 16, 12, d) + r(25, 23, 14, 2, glow) + r(31, 4, 2, 6, gem) + r(21, 9, 22, 2, '#fff', 'opacity=".3"');
+    else if (b === 'Crown') s += `<path d="M22 14 L22 5 L26 10 L32 3 L38 10 L42 5 L42 14 Z" fill="${c}" stroke="${d}" stroke-width="1"/>` + r(31, 8, 2, 2, gem) + r(24, 10, 2, 2, gem) + r(38, 10, 2, 2, gem);
+    else {
+      s += r(21, 9, 22, 10, c) + r(21, 19, 3, 11, c) + r(40, 19, 3, 11, c) + r(21, 18, 22, 2, d) + r(21, 9, 22, 2, '#fff', 'opacity=".3"') + r(31, 4, 2, 6, gem);
+      if (it.rarity === 'epic' || it.rarity === 'legendary') s += r(29, 1, 6, 4, gem);
+    }
+    return fx(it, s, [[18, 8], [45, 12], [32, 0]]);
+  }
+  function heroV2(state, level, { mood = 'normal' } = {}) {
+    const eq = (slot) => Game.equippedItem(slot);
+    const weapon = eq('weapon'), helmet = eq('helmet'), armor = eq('armor'), shield = eq('shield'), boots = eq('boots');
+    const look = state.look || { hair: 0, hairColor: 0, skin: 0 };
+    const skin = LOOKS.skins[look.skin] || LOOKS.skins[0];
+    const hairC = LOOKS.hairColors[look.hairColor] || LOOKS.hairColors[0];
+    const style = LOOKS.hairStyles[look.hair] || 'Short';
+    const cape = look.cape ? LOOKS.capes.find(c => c.id === look.cape) : null;
+    const crownH = helmet && baseName(helmet) === 'Crown';
+    const showHair = !helmet || crownH;
+    const scarf = look.scarf || '#ff7a18';
+    const fid = 'hol' + (++olSeq);
+    let back = '', s = '';
+    if (level >= 6) {
+      const c = level >= 30 ? '#ff9a3c' : level >= 15 ? '#a855f7' : level >= 10 ? '#2fb6ff' : '#22c55e';
+      back += `<ellipse class="aura" cx="32" cy="44" rx="27" ry="34" fill="${c}" opacity=".14"/>`;
+    }
+    back += `<ellipse cx="32" cy="76" rx="16" ry="3" fill="#000" opacity=".35"/>`;
+    if (cape) s += `<path class="cape" d="M21 36 L43 36 L47 70 L39 66 L32 71 L25 66 L17 70 Z" fill="${cape.color}"/><path d="M21 36 L43 36 L44 42 L20 42 Z" fill="#000" opacity=".2"/>`;
+    else s += `<path class="scarf-tail" d="M27 36 L20 38 L14 43 L19 41.5 L16 47 L23 40 L28 38 Z" fill="${scarf}"/>`;
+    if (showHair && style === 'Long') s += r(21, 16, 22, 24, hairC);
+    if (showHair && style === 'Ponytail') s += r(41, 14, 4, 4, hairC) + `<path class="pony" d="M43 17 L47 18 L48 31 L45 36 L43 30 Z" fill="${hairC}"/>`;
+    s += `<g class="hero-body">`;
+    s += r(24, 56, 6, 12, '#2a3a5c') + r(34, 56, 6, 12, '#2a3a5c');
+    s += boots ? drawBoots(boots) : r(23, 67, 8, 7, '#6b4423') + r(33, 67, 8, 7, '#6b4423') + r(23, 72, 8, 2, '#4a2f18') + r(33, 72, 8, 2, '#4a2f18');
+    s += armor ? drawArmor(armor, skin) : r(22, 36, 20, 21, '#1d4fd1') + r(22, 36, 20, 2, '#3b82f6') + r(30, 38, 4, 6, '#123a9a') + r(17, 40, 5, 12, '#1d4fd1') + r(42, 40, 5, 12, '#1d4fd1') + r(22, 53, 20, 4, '#4a2a12') + r(30, 53, 4, 4, '#ff9a3c');
+    s += r(17, 51, 5, 4, skin) + r(42, 51, 5, 4, skin);
+    s += r(26, 34, 12, 3, scarf) + r(26, 34, 12, 1, '#ffffff', 'opacity=".25"');
+    s += `</g><g class="hero-head">`;
+    s += r(29, 33, 6, 2, skin) + r(29, 33, 6, 1, '#000', 'opacity=".15"');
+    s += r(23, 13, 18, 1, skin) + r(22, 14, 20, 18, skin) + r(23, 32, 18, 1, skin) + r(25, 33, 14, 1, skin) + r(21, 22, 1, 4, skin) + r(42, 22, 1, 4, skin);
+    s += animeFace(skin, hairC, mood, look.eyes);
+    if (showHair) s += animeHair(style, hairC, crownH);
+    if (helmet) s += animeHelmet(helmet);
+    s += `</g>`;
+    if (shield) s += drawShield(shield);
+    if (weapon) s += drawWeapon(weapon, 24) + r(43, 50, 6, 5, skin) + r(43, 52, 6, 1, '#000', 'opacity=".18"');
+    const petData = look.pet && state.pets ? state.pets[look.pet] : null;
+    if (look.pet && (!state.pets || (petData && petData.status === 'hatched'))) s += pet(look.pet, petData ? petData.level : 1);
+    const filter = `<filter id="${fid}" x="-10%" y="-10%" width="120%" height="120%"><feMorphology in="SourceAlpha" operator="dilate" radius="0.9" result="d"/><feFlood flood-color="#0b0d1a"/><feComposite in2="d" operator="in" result="o"/><feMerge><feMergeNode in="o"/><feMergeNode in="SourceGraphic"/></feMerge></filter>`;
+    return `<svg viewBox="-16 0 96 80" class="hero-svg hero-v2 mood-${mood}" shape-rendering="crispEdges" role="img" aria-label="Your character"><defs>${filter}</defs>${back}<g filter="url(#${fid})">${s}</g></svg>`;
+  }
+
   /* A single item on its own, cropped from the hero layout. */
   const ITEM_VIEW = { weapon: '23 6 50 50', helmet: '17 1 30 30', armor: '14 31 36 30', shield: '3 34 23 26', boots: '15 57 34 20' };
   function item(it) {
@@ -184,6 +281,7 @@ const Art = (() => {
   }
 
   function enemy(tier, { sleeping = false, boss = false } = {}) {
+    if (newArt() && typeof Sprites !== 'undefined') return Sprites.render(tier, { sleeping, boss });
     const e = ENEMIES[tier] || ENEMIES[0];
     const c = e.color;
     let s = '';
@@ -217,5 +315,13 @@ const Art = (() => {
     return `<svg viewBox="0 0 80 80" class="enemy-svg" role="img" aria-label="${e.name}">${s}</svg>`;
   }
 
-  return { hero, enemy, item, pet, METAL };
+  /* Enemy name for display: with the new art, "Grumpy Slime" becomes "Grumpy Excuse Goblin" etc. */
+  function enemyName(e) {
+    if (!e || !newArt() || typeof Sprites === 'undefined') return e ? e.name : '';
+    const now = (Sprites.FOES[e.tier] || {}).name;
+    const old = ENEMIES.map(x => x.name).find(n => e.name.includes(n));
+    return now && old ? e.name.replace(old, now) : e.name;
+  }
+  function typeName(tier) { return newArt() && typeof Sprites !== 'undefined' && Sprites.FOES[tier] ? Sprites.FOES[tier].name : (ENEMIES[tier] || {}).name; }
+  return { hero, heroV2, enemy, enemyName, typeName, item, pet, newArt, METAL };
 })();

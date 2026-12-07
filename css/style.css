@@ -977,3 +977,18 @@ body { background: radial-gradient(900px 500px at 15% -10%, #173a80 0%, transpar
 .arena-fx { z-index: 5; }
 .arena .sfx-text { top: 36%; left: 62%; }
 .arena-dmg { top: auto; bottom: 30%; right: 6%; }
+
+/* anime hero (v2) */
+.hero-v2 .anime-lids { opacity: 0; animation: animeBlink 4.6s infinite; }
+@keyframes animeBlink { 0%, 93%, 100% { opacity: 0; } 95%, 97% { opacity: 1; } }
+.hero-v2 .scarf-tail { transform-origin: 28px 37px; transform-box: view-box; animation: scarfWave 1.6s ease-in-out infinite; }
+@keyframes scarfWave { 0%, 100% { transform: rotate(0deg) skewY(0); } 50% { transform: rotate(-7deg) skewY(4deg); } }
+.hero-v2 .pony { transform-origin: 44px 17px; transform-box: view-box; animation: scarfWave 2s ease-in-out infinite reverse; }
+.hero-v2 .hero-head { animation: headBob 2.4s ease-in-out infinite; }
+@keyframes headBob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(.6px); } }
+.hero-v2.hero-svg { animation: bob 2.4s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .hero-v2 .anime-lids { animation: none; } }
+.preview-switch { background: #2e1806; border: 1px dashed var(--gold); border-radius: 10px; padding: .55rem .7rem; }
+.px-sprite .px-eyes { animation: pxBlink 5.2s infinite; }
+@keyframes pxBlink { 0%, 92%, 100% { opacity: 1; } 94%, 96% { opacity: 0; } }
+.arena-enemy .px-sprite { width: 100%; height: auto; }

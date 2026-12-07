@@ -83,12 +83,14 @@ const Arena = (() => {
     if (busy) { pendingState = s; return; }
     const d = s.day, p = Game.progress(), level = Game.levelInfo(s.hero.totalXP).level;
     const down = p.met && !d.rest;
-    const next = `${d.enemy.tier}|${d.rest}|${down}|${heroSig(s, level)}`;
+    const lowHp = s.hero.hp / Game.heroMaxHP() < 0.3;
+    const mood = down ? 'happy' : lowHp ? 'hurt' : 'normal';
+    const next = `${d.enemy.tier}|${d.rest}|${down}|${heroSig(s, level)}|${Art.newArt()}|${mood}`;
     if (next === sig) return;
     const themeChanged = sig.split('|')[0] !== String(d.enemy.tier) || !sig;
     sig = next;
     if (themeChanged) { bgEl.innerHTML = background(THEMES[d.enemy.tier] || 'meadow'); el.dataset.theme = THEMES[d.enemy.tier]; }
-    heroEl.innerHTML = Art.hero(s, level);
+    heroEl.innerHTML = Art.hero(s, level, { mood });
     heroEl.className = `arena-hero ${d.rest ? 'resting' : ''} ${down ? 'proud' : ''}`;
     fireEl.hidden = !d.rest;
     enemyEl.innerHTML = Art.enemy(d.enemy.tier, { sleeping: d.rest });
