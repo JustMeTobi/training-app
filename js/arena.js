@@ -143,7 +143,13 @@ const Arena = (() => {
       else spawn('fx-slash', { '--c': color }, '', 500);
       if (combo >= 5) spawn('fx-bolt', {}, '⚡', 600);
       cls(enemyEl, crit ? 'hit-crit' : 'hit', 600);
-      if (crit) { cls(el, 'crit-zoom', 700); document.body.classList.remove('shake'); void document.body.offsetWidth; document.body.classList.add('shake'); }
+      Anime.sfx(crit ? 'crit' : base === 'hammer' ? 'hammer' : 'hit', fxEl, { cls: crit ? 'big' : '' });
+      if (crit) {
+        cls(el, 'crit-zoom', 700); document.body.classList.remove('shake'); void document.body.offsetWidth; document.body.classList.add('shake');
+        Anime.speedLines(fxEl);
+        spawn('move-banner', {}, `<span>${Anime.moveName()}</span>`, 1500);
+        Anime.vibrate([40, 30, 70]);
+      } else Anime.vibrate(25);
       spawn(`arena-dmg ${crit ? 'crit' : ''}`, {}, `${crit ? 'CRIT! ' : ''}-${damage}`, 1100);
       await wait(crit ? 420 : 260);
       heroEl.classList.remove('run');
@@ -158,6 +164,8 @@ const Arena = (() => {
       const how = DEATH[tier] || 'fall';
       enemyEl.classList.add(`die-${how}`);
       Sound.play('poof');
+      Anime.sfx('defeat', fxEl, { cls: 'big', ms: 1400 });
+      Anime.vibrate([60, 40, 120]);
       for (let i = 0; i < 9; i++) spawn('arena-coin', { '--dx': `${Math.round((Math.random() - 0.5) * 120)}px`, '--dy': `${-30 - Math.round(Math.random() * 40)}px`, 'animation-delay': `${i * 40}ms` }, '🪙', 1300);
       await wait(700);
       heroEl.classList.add('victory');
@@ -184,12 +192,13 @@ const Arena = (() => {
   }
 
   /* Speech bubble that types out letter by letter with a soft blip. */
-  function say(text) {
+  function say(text, { shout = false } = {}) {
     mount();
     clearInterval(typingTimer);
     if (!text) { bubbleEl.hidden = true; return; }
     const span = bubbleEl.querySelector('span');
     bubbleEl.hidden = false;
+    bubbleEl.classList.toggle('shout', shout);
     cls(bubbleEl, 'pop');
     enemyEl.classList.add('talking');
     if (RM()) { span.textContent = text; enemyEl.classList.remove('talking'); return; }

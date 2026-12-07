@@ -103,7 +103,7 @@
   function speak(situation) {
     const line = Taunts.line(situation, tauntCtx());
     lastTauntAt = Date.now();
-    if (line) Arena.say(line); else Arena.hideBubble();
+    if (line) Arena.say(line, { shout: ['crit', 'cocky', 'combo'].includes(situation) }); else Arena.hideBubble();
   }
   function greet() {
     const d = Game.state.day, p = Game.progress(), st = Game.stakes();
@@ -788,12 +788,18 @@
           </div>
           <small class="muted">${notifState === 'unsupported' ? 'This browser does not support notifications.' : notifState === 'denied' ? 'Notifications are blocked for this site. Allow them in your browser settings.' : 'Works while the app is open or running in the background. Install the app for the best results.'}</small>
         </div>
+        <div class="field"><span>🔤 Heading font</span>
+          <div class="font-pick">
+            <button type="button" class="font-opt ${document.documentElement.dataset.font !== 'bangers' ? 'on' : ''}" data-font="dela" style="font-family:'Dela Gothic One'">Dela Gothic One<small>Japanese poster style</small></button>
+            <button type="button" class="font-opt ${document.documentElement.dataset.font === 'bangers' ? 'on' : ''}" data-font="bangers" style="font-family:'Bangers';letter-spacing:.06em">BANGERS<small>Comic-book punch</small></button>
+          </div></div>
         <div class="field"><span>🔊 Sound</span>
           <div class="sound-settings">
             <label class="vol-row">Volume <input type="range" id="vol" min="0" max="100" step="5" value="${Math.round(Sound.prefs.volume * 100)}"><b id="vol-val">${Math.round(Sound.prefs.volume * 100)}%</b></label>
             <label class="switch"><input type="checkbox" id="snd-sfx" ${Sound.prefs.sfx ? 'checked' : ''}><span>Sound effects</span></label>
             <label class="switch"><input type="checkbox" id="snd-voice" ${Sound.prefs.voice ? 'checked' : ''}><span>Enemy talking blips</span></label>
           </div></div>
+        <label class="switch field"><input type="checkbox" id="vibrate-on" ${Anime.vibrateOn ? 'checked' : ''}><span>📳 Vibrate on hits and crits <small class="muted">(Android phones)</small></span></label>
         <label class="switch field"><input type="checkbox" id="jump-battle" ${st.jumpToBattle !== false ? 'checked' : ''}><span>🏟️ Scroll up to the battle scene when I finish a quest</span></label>
         <label class="field"><span>💬 Enemy taunts</span>
           <select id="taunt-mode">${[['off', 'Off'], ['normal', 'Normal'], ['savage', '🔥 Savage (harsh and personal)']].map(([v, l]) => `<option value="${v}" ${(st.taunts || 'normal') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
@@ -939,9 +945,10 @@ grant select, insert, update on public.saves to authenticated;`;
   }
 
   /* ================= modals & effects ================= */
-  function modal(html, { onClose, dismissable = true, cls = '' } = {}) {
+  function modal(html, { onClose, dismissable = true, cls = '', sys = '' } = {}) {
     const root = $('#modal-root');
-    root.innerHTML = `<div class="modal-backdrop"><div class="modal ${cls}" role="dialog" aria-modal="true">${html}</div></div>`;
+    const head = sys ? `<div class="sys-head"><span>[ SYSTEM ]</span><b>${sys}</b></div>` : '';
+    root.innerHTML = `<div class="modal-backdrop"><div class="modal ${cls} ${sys ? 'sys-window' : ''}" role="dialog" aria-modal="true">${head}${html}</div></div>`;
     let closed = false;
     const close = () => { if (closed) return; closed = true; root.innerHTML = ''; onClose && onClose(); };
     if (dismissable) root.querySelector('.modal-backdrop').addEventListener('click', (e) => { if (e.target.classList.contains('modal-backdrop')) close(); });
@@ -972,7 +979,7 @@ grant select, insert, update on public.saves to authenticated;`;
   function rewardToast(lines) {
     const el = document.createElement('div');
     el.className = 'reward-toast-inner';
-    el.innerHTML = `<b>✨ Rewards</b><ul>${lines.map(l => `<li>${l}</li>`).join('')}</ul>`;
+    el.innerHTML = `<div class="sys-mini">[ SYSTEM ] QUEST COMPLETE</div><ul>${lines.map(l => `<li>${l}</li>`).join('')}</ul>`;
     toast(el, 'reward-toast', 3200 + lines.length * 700);
   }
   function achievementToast(a) {
@@ -1004,9 +1011,10 @@ grant select, insert, update on public.saves to authenticated;`;
     </div>`;
   }
   /* Loot popup with an Equip button when the new item isn't auto-equipped. */
-  function lootModal({ burst, title, intro, item, autoEquip, extra = '', sound }) {
+  function lootModal({ burst, title, intro, item, autoEquip, extra = '', sound, sys = 'LOOT ACQUIRED', onShow }) {
     enqueueModal((done) => {
       if (sound) Sound.play(sound);
+      if (onShow) onShow();
       const cur = item ? Game.equippedItem(item.slot) : null;
       const showEquip = item && !autoEquip && cur?.id !== item.id;
       const better = showEquip && cur && item.bonus > cur.bonus;
@@ -1020,7 +1028,7 @@ grant select, insert, update on public.saves to authenticated;`;
         <div class="modal-actions">
           ${showEquip ? `<button class="btn ${better ? 'btn-primary' : 'btn-ghost'}" id="loot-equip">Equip${better ? ' (better!)' : ''}</button>` : ''}
           <button class="btn ${!showEquip || !better ? 'btn-primary' : 'btn-ghost'}" data-close>Awesome</button>
-        </div>`, { onClose: () => { renderAll(); done(); } });
+        </div>`, { onClose: () => { renderAll(); done(); }, sys });
       const eqBtn = m.root.querySelector('#loot-equip');
       if (eqBtn) eqBtn.addEventListener('click', () => { Sound.play('loot'); handleEvents(Game.equip(item.id)); m.close(); });
     });
@@ -1068,20 +1076,20 @@ grant select, insert, update on public.saves to authenticated;`;
           modal(`<div class="hatch-anim"><span class="hatch-egg">🥚</span><div class="hatch-pet">${petArt(ev.id, 1)}</div></div>
             <h2>Your egg hatched!</h2><p>Say hi to your new <b>${P.name}</b>! It grows as you complete quests together.</p>
             <p class="muted">Bonus: ${P.bonusText(1)} (grows every level, up to level ${PET_MAX_LEVEL})</p>
-            <div class="modal-actions"><button class="btn btn-primary" data-close>Welcome! 🐾</button></div>`, { onClose: () => { renderAll(); done(); } });
+            <div class="modal-actions"><button class="btn btn-primary" data-close>Welcome! 🐾</button></div>`, { onClose: () => { renderAll(); done(); }, sys: 'NEW COMPANION' });
         });
       } else if (ev.type === 'defeat') {
         Arena.defeat(ev.enemy.tier, ev.rest).then(() => { speak(ev.rest ? 'sleeping' : 'beaten'); renderBattle(); });
         const m = Game.state.motivation;
         const reward = m.dailyReward ? `<div class="real-reward">🎁 Real-life reward unlocked:<b>${esc(m.dailyReward)}</b></div>` : '';
         if (ev.rest) lootModal({ burst: '😴', title: 'Rest day complete!', extra: reward, intro: `Your streak continues. You found <b>${ev.gold} gold</b> while resting.`, sound: 'victory' });
-        else lootModal({ burst: '🏆', title: 'Enemy defeated!', extra: reward, intro: `You beat the <b>${esc(ev.enemy.name)}</b> and got <b>${ev.gold} gold</b>. It also dropped:`, item: ev.item, autoEquip: ev.autoEquip, sound: 'victory' });
+        else lootModal({ sys: 'QUEST CLEAR', burst: '🏆', title: 'Enemy defeated!', extra: reward, intro: `You beat the <b>${esc(ev.enemy.name)}</b> and got <b>${ev.gold} gold</b>. It also dropped:`, item: ev.item, autoEquip: ev.autoEquip, sound: 'victory' });
       } else if (ev.type === 'monster') {
         Arena.monster(ev.monster.tier);
         if (ev.item) lootModal({ burst: '👾', title: 'Wandering monster defeated!', intro: `You beat the <b>${esc(ev.monster.name)}</b> that was following you. It dropped:`, item: ev.item, autoEquip: ev.autoEquip, sound: 'victory' });
         else lootModal({ burst: '👾', title: 'Wandering monster defeated!', intro: `You beat the <b>${esc(ev.monster.name)}</b> and found a pouch with <b>${ev.gold} gold</b>!`, sound: 'victory' });
       } else if (ev.type === 'bossDefeat') {
-        lootModal({ burst: '👑', title: 'WEEKLY BOSS DEFEATED!', intro: `You took down the <b>${esc(ev.boss.name)}</b>! +<b>${ev.gold} gold</b> and a guaranteed Epic+ drop:`, item: ev.item, autoEquip: ev.autoEquip, sound: 'victory' });
+        lootModal({ sys: 'BOSS DEFEATED', onShow: () => { Anime.impact(); Anime.speedLines(null, 'rgba(255,170,60,.9)'); Anime.sfx('defeat', null, { cls: 'screen big', ms: 1500 }); Anime.vibrate([80, 40, 80, 40, 160]); }, burst: '👑', title: 'WEEKLY BOSS DEFEATED!', intro: `You took down the <b>${esc(ev.boss.name)}</b>! +<b>${ev.gold} gold</b> and a guaranteed Epic+ drop:`, item: ev.item, autoEquip: ev.autoEquip, sound: 'victory' });
       } else if (ev.type === 'streakReward') {
         enqueueModal((done) => {
           Sound.play('levelup');
@@ -1092,7 +1100,7 @@ grant select, insert, update on public.saves to authenticated;`;
             <div class="real-reward big"><b>${esc(ev.reward)}</b></div>
             <p class="muted">Go claim it. You earned it.</p>
             <div class="modal-actions"><button class="btn btn-primary" data-close>Claimed! 🎉</button></div>`,
-            { onClose: () => { renderAll(); done(); } });
+            { onClose: () => { renderAll(); done(); }, sys: 'STREAK REWARD' });
         });
       } else if (ev.type === 'levelup') {
         enqueueModal((done) => {
@@ -1106,8 +1114,10 @@ grant select, insert, update on public.saves to authenticated;`;
           unlocks.forEach(u => changes.push(`🎨 Unlocked: <b>${esc(u.name)}</b> (Gear → Appearance)`));
           if (b.workouts > a.workouts) changes.push(`Daily workouts: ${a.workouts} → <b>${b.workouts}</b>`);
           if (b.tasks > a.tasks) changes.push(`Daily tasks: ${a.tasks} → <b>${b.tasks}</b>`);
-          changes.push(`Workouts get tougher (push-ups ${Game.workoutAmount(WORKOUTS[0], ev.from, diff)} → <b>${Game.workoutAmount(WORKOUTS[0], ev.to, diff)}</b>)`);
+          const puA = Game.workoutAmount(WORKOUTS[0], ev.from, diff), puB = Game.workoutAmount(WORKOUTS[0], ev.to, diff);
+          if (puB > puA) changes.push(`Workouts get tougher (push-ups ${puA} → <b>${puB}</b>)`);
           changes.push(`HP fully restored (max ${Game.heroMaxHP()})`);
+          Anime.speedLines(null, 'rgba(120,200,255,.9)'); Anime.sfx('levelup', null, { cls: 'screen big levelup-sfx', ms: 1600 }); Anime.vibrate([40, 40, 40, 40, 120]);
           modal(`
             <div class="modal-burst levelup">⬆️</div>
             <h2 class="pixel">LEVEL UP!</h2>
@@ -1116,7 +1126,7 @@ grant select, insert, update on public.saves to authenticated;`;
             <ul class="changes">${changes.map(c => `<li>${c}</li>`).join('')}</ul>
             <p class="muted">New requirements start tomorrow.</p>
             <div class="modal-actions"><button class="btn btn-primary" data-close>Let's go!</button></div>`,
-            { onClose: () => { renderAll(); done(); } });
+            { onClose: () => { renderAll(); done(); }, sys: 'LEVEL UP', cls: 'levelup-window' });
         });
       }
     }
@@ -1125,6 +1135,21 @@ grant select, insert, update on public.saves to authenticated;`;
       const show = () => { if (achs.length) Sound.play('achievement'); rewardToast(summary); };
       if (events.some(e => e.type === 'xp')) Arena.whenIdle().then(show); else show();
     }
+  }
+
+  /* Once per day: hero vs today's enemy. */
+  function vsIntro() {
+    const s = Game.state;
+    if (!s || !s.day || s.day.vsShown) return;
+    Game.markDay('vsShown');
+    enqueueModal((done) => {
+      const lv = Game.levelInfo(s.hero.totalXP).level;
+      Anime.vsIntro({
+        heroSvg: Art.hero(s, lv), heroName: `${esc(s.hero.name)} <small>Lv ${lv}</small>`,
+        enemySvg: Art.enemy(s.day.enemy.tier, { sleeping: s.day.rest }), enemyName: esc(s.day.enemy.name),
+        rest: s.day.rest, title: new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'short' }),
+      }).then(() => { done(); setTimeout(greet, 200); });
+    });
   }
 
   function showReport(report) {
@@ -1156,7 +1181,7 @@ grant select, insert, update on public.saves to authenticated;`;
         ${Game.state.motivation.why ? `<p class="why-quote">💭 <span>“${esc(Game.state.motivation.why)}”</span></p>` : ''}
         <p>Fresh quests, a daily chest and a new enemy await.</p>
         <div class="modal-actions"><button class="btn btn-primary" data-close>To battle!</button></div>`,
-        { onClose: () => { renderAll(); done(); } });
+        { onClose: () => { renderAll(); done(); }, sys: 'DAILY REPORT' });
     });
     if (report.review) reviewModal(report.review, true);
   }
@@ -1208,7 +1233,7 @@ grant select, insert, update on public.saves to authenticated;`;
         <div class="chest-anim"><span class="chest-closed">🎁</span><span class="chest-burst">✨</span></div>
         <h2>Daily chest</h2>
         <div class="chest-reveal">${content}${res.item ? lootBlock(res.item) + (res.autoEquip ? '<p class="muted">Equipped automatically!</p>' : '<p class="muted">Added to your backpack.</p>') : ''}</div>
-        <div class="modal-actions"><button class="btn btn-primary" data-close>Nice!</button></div>`, { onClose: () => { renderAll(); done(); handleEvents(res.events); } });
+        <div class="modal-actions"><button class="btn btn-primary" data-close>Nice!</button></div>`, { onClose: () => { renderAll(); done(); handleEvents(res.events); }, sys: 'DAILY CHEST' });
       void m;
     });
   }
@@ -1340,7 +1365,7 @@ grant select, insert, update on public.saves to authenticated;`;
         ${reps ? `<h3 class="sub">Top exercises</h3><ul class="day-reps">${reps}</ul>` : ''}
         ${r.strong.length ? `<p>💪 Perfect habits: <b>${r.strong.map(esc).join(', ')}</b>. Keep it up!</p>` : ''}
         ${tips ? `<h3 class="sub">Habits that slipped</h3><ul class="review-tips">${tips}</ul>` : '<p>🌟 No habits slipped this week. Amazing!</p>'}
-        <div class="modal-actions"><button class="btn btn-primary" data-close>${fromReport ? "Let's make this week better!" : 'Close'}</button></div>`, { onClose: () => { renderAll(); done && done(); } });
+        <div class="modal-actions"><button class="btn btn-primary" data-close>${fromReport ? "Let's make this week better!" : 'Close'}</button></div>`, { onClose: () => { renderAll(); done && done(); }, sys: 'WEEKLY REPORT' });
       md.root.querySelectorAll('[data-edit-habit]').forEach(b => b.addEventListener('click', () => { md.close(); setTimeout(() => editTaskModal(b.dataset.editHabit), 50); }));
     };
     if (fromReport) enqueueModal(fn); else fn();
@@ -1847,6 +1872,12 @@ grant select, insert, update on public.saves to authenticated;`;
       }
       if (e.target.closest('#reasons-btn2')) { reasonsModal(); return; }
       if (e.target.closest('#add-reps')) { addRepsModal(); return; }
+      const fo = e.target.closest('[data-font]');
+      if (fo) {
+        document.documentElement.dataset.font = fo.dataset.font;
+        try { localStorage.setItem('questfit.font', fo.dataset.font); } catch { /* ignore */ }
+        Sound.play('click'); renderJourney(); toast(`🔤 Font: ${fo.dataset.font === 'bangers' ? 'Bangers' : 'Dela Gothic One'}`); return;
+      }
       const dy = e.target.closest('[data-day]');
       if (dy) { dayModal(dy.dataset.day); return; }
       if (e.target.closest('#review-btn')) { reviewModal(Game.weekReview(Game.lastWeekKey())); return; }
@@ -1874,6 +1905,7 @@ grant select, insert, update on public.saves to authenticated;`;
       if (e.target.id === 'vol') { Sound.setPrefs({ volume: Number(e.target.value) / 100 }); Sound.play('coin'); }
       if (e.target.id === 'snd-sfx') { Sound.setPrefs({ sfx: e.target.checked }); Sound.play('click'); }
       if (e.target.id === 'snd-voice') { Sound.setPrefs({ voice: e.target.checked }); Sound.play('blip'); }
+      if (e.target.id === 'vibrate-on') { Anime.setVibrate(e.target.checked); if (e.target.checked) Anime.vibrate(40); }
       if (e.target.id === 'jump-battle') { Game.setSetting('jumpToBattle', e.target.checked); toast(e.target.checked ? '🏟️ Jumping to the battle is on' : 'Jumping to the battle is off'); }
       if (e.target.id === 'taunt-mode') { Game.setSetting('taunts', e.target.value); if (e.target.value === 'off') Arena.hideBubble(); else greet(); toast(e.target.value === 'off' ? '🤐 Taunts off' : e.target.value === 'savage' ? '🔥 Savage taunts on. You asked for it.' : '💬 Taunts on'); }
       if (e.target.id === 'remind-time') Game.setSetting('reminderTime', e.target.value || '18:00');
@@ -1920,7 +1952,7 @@ grant select, insert, update on public.saves to authenticated;`;
     }, true);
     window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installPrompt = e; if (Game.state) renderJourney(); });
 
-    const tick = () => { if (Game.state) { const rep = Game.ensureToday(); if (rep) { renderAll(); showReport(rep); } checkReminder(); } };
+    const tick = () => { if (Game.state) { const rep = Game.ensureToday(); if (rep) { renderAll(); showReport(rep); vsIntro(); } checkReminder(); } };
     setInterval(tick, 60 * 1000);
     let lastKey = Game.todayKey(), comboWas = false;
     setInterval(() => {
@@ -1950,6 +1982,7 @@ grant select, insert, update on public.saves to authenticated;`;
     renderAll();
     switchTab(currentTab);
     showReport(report);
+    vsIntro();
     handleEvents(Game.checkAchievements());
     linkWorkoutsModal();
     checkReminder();

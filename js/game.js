@@ -977,6 +977,7 @@ const Game = (() => {
   }
   function hasMotivation() { const m = state.motivation; return !!(m.why || m.dailyReward || m.streakReward || m.penalty); }
   function setSetting(k, v) { state.settings[k] = v; save(); }
+  function markDay(k) { if (state.day) { state.day[k] = true; save(); } }
 
   /* ---------- persistence ---------- */
   function migrate(s) {
@@ -1037,6 +1038,7 @@ const Game = (() => {
     state.equipped.weapon = sword.id;
     state.consumables.potion = 1;
     newDay(todayKey());
+    state.day.vsShown = true;
     ensureBoss(todayKey());
     save();
   }
@@ -1097,7 +1099,7 @@ const Game = (() => {
     buy, shopPrice, usePotion, skillPoints, spendSkill, resetSkills, lookUnlocked, setLook, checkAchievements,
     exerciseInfo, allExercises, resolveExercise, scheduledOn, upcomingTasks, tomorrowKey, habitInfo, setNote, dayItems, weekReview, lastWeekKey,
     overloadSuggestion, acceptOverload, snoozeOverload, activePet, setPet, onSave, replaceState, detectExercise, updateTask, unlinkedWorkouts, dismissLinking, addReps,
-    stakes, setMotivation, hasMotivation, setSetting, ensureToday, start, load, reset, exportData, importData,
+    markDay, stakes, setMotivation, hasMotivation, setSetting, ensureToday, start, load, reset, exportData, importData,
     setDifficulty, rename, workoutAmount,
   };
 })();

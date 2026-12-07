@@ -19,13 +19,18 @@ const Art = (() => {
     const e = (it.effects || [])[0];
     return e ? EFFECTS[e.id].color : null;
   }
-  /* Wrap a piece in its effect glow, plus sparkles for unique powers. */
+  /* Premium effect look: a very soft aura, plus a light sweep that glides across the metal now and then.
+     Unique powers also get a few slow floating particles. */
+  let fxSeq = 0;
   function fx(it, inner, sparkAt) {
     const c = fxColor(it);
     if (!c) return inner;
+    const id = 'fx' + (++fxSeq);
     let sp = '';
-    if (it.unique && sparkAt) sparkAt.forEach(([x, y], i) => { sp += `<rect class="spark" x="${x}" y="${y}" width="2" height="2" fill="${c}" style="animation-delay:${i * 0.4}s"/>`; });
-    return `<g class="fx ${it.unique ? 'fx-unique' : ''}" style="--fx:${c}">${inner}</g>${sp}`;
+    if (it.unique && sparkAt) sparkAt.forEach(([x, y], i) => { sp += `<rect class="spark" x="${x}" y="${y}" width="1.5" height="1.5" fill="${c}" style="animation-delay:${i * 0.9}s"/>`; });
+    return `<g class="fx ${it.unique ? 'fx-unique' : ''}" style="--fx:${c}">${inner}
+      <clipPath id="${id}">${inner.replace(/<g[^>]*>|<\/g>/g, '')}</clipPath>
+      <g clip-path="url(#${id})"><rect class="fx-sweep" x="-30" y="-10" width="7" height="110" fill="${c}" style="animation-delay:${(fxSeq % 5) * 0.7}s"/><rect class="fx-sweep thin" x="-24" y="-10" width="2" height="110" fill="#fff" style="animation-delay:${(fxSeq % 5) * 0.7}s"/></g></g>${sp}`;
   }
 
   function drawWeapon(it) {
