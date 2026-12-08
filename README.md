@@ -32,6 +32,9 @@ Open `index.html` in a browser, or host it free on **GitHub Pages** (Settings �
 - 🛠️ **Gear looks by material:** Wooden/Leather = Scavenger (straps, goggles, patches), Bronze/Iron = Dieselpunk (rivets, rust, porthole visors, gauges), Steel/Silver = Cyber knight (panel lines, glowing seams), Mythril/Obsidian = Neon cyberpunk (dark plates, neon lines), Dragonbone/Celestial = Mythic tech (horns, ridges, energy cores).
 - 🎌 **Special sets:** Sea Rover, Ki Fighter, Shinobi, Shadow Hunter (anime-inspired, original designs), Deep Diver, Rust Mech and Alchemist. Pieces only come from the weekly boss (40% chance) and the Anime crate in the Shop. 3 and 5 pieces give set bonuses.
 - 🎲 **Drop odds:** Epic and Legendary are rare (about 7% and 1% at the start, capped at 15% and 4%). The Shop shows your current odds.
+- 🎖️ **Hunter rank:** a rank badge next to your name, from E up to S (levels 1, 5, 10, 18, 28 and 40), with a System popup when you rank up.
+- 🔔 **Daily Quest notification:** the first time you open the app each day, a System window shows today's enemy, your quests, the reward and the penalty.
+- 💫 **Premium feel:** pixel-art icons instead of emojis, a loot reveal (shaking chest, rarity beam, card flip, gold flash for Legendary, SET PIECE banner), XP and gold that count up, coins that fly into your purse, a check-off with a drawn tick and sparks, a breathing hero with a blade glint, and weapon-shaped slash trails.
 - 🧑‍🎨 **Hero creator:** pick hair, hair color, eye color, skin and scarf color when you start (change them later under Gear → Appearance).
 - 🎨 **Appearance:** hair styles and colors, skin tones, plus capes and pets you unlock.
 

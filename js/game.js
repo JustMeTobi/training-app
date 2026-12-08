@@ -41,6 +41,7 @@ const Game = (() => {
   }
   const level = () => levelInfo(state.hero.totalXP).level;
   function rankFor(lv) { let r = RANKS[0]; for (const x of RANKS) if (lv >= x.level) r = x; return r; }
+  function hunterRank(lv) { let r = HUNTER_RANKS[0]; for (const x of HUNTER_RANKS) if (lv >= x.level) r = x; return r; }
   function nextRank(lv) { return RANKS.find(r => r.level > lv) || null; }
   function maxHP(lv) { return 100 + (lv - 1) * 5 + (state ? state.skills.tank * 10 + gearStats().hp : 0); }
   const heroMaxHP = () => maxHP(level());
@@ -1146,7 +1147,7 @@ const Game = (() => {
   return {
     get state() { return state; },
     todayKey, keyToDate, weekKey, daysLeftInWeek, hashStr, levelInfo, xpToNext, rankFor, nextRank, maxHP, heroMaxHP, requirements,
-    gearBonus, gearStats, setCounts, makeSetItem, dropOdds, reforge, reforgePrice, setInfo, equippedItem, sellPrice, critChance, comboMult, comboActive, comboLeftMs,
+    gearBonus, gearStats, setCounts, hunterRank, makeSetItem, dropOdds, reforge, reforgePrice, setInfo, equippedItem, sellPrice, critChance, comboMult, comboActive, comboLeftMs,
     quests, challengeQuest, quickQuests, rollQuick, acceptQuick, removeQuick, quickFullLeft, payGold, progress, complete, undo, swapWorkout, openChest, addTask, removeTask, equip, discard,
     buy, shopPrice, usePotion, skillPoints, spendSkill, resetSkills, lookUnlocked, setLook, checkAchievements,
     exerciseInfo, allExercises, resolveExercise, scheduledOn, upcomingTasks, tomorrowKey, habitInfo, setNote, dayItems, weekReview, lastWeekKey,

@@ -1011,3 +1011,127 @@ body { background: radial-gradient(900px 500px at 15% -10%, #173a80 0%, transpar
 .creator-controls .look-row { display: grid; gap: .2rem; }
 .creator-controls .look-row > span { font-size: .75rem; color: var(--muted); font-weight: 700; }
 @media (max-width: 480px) { .creator { grid-template-columns: 1fr; } .creator-preview { max-width: 180px; margin: 0 auto; } }
+
+/* ================= v10: premium pass ================= */
+/* Pixel icons replacing emojis */
+.ico { display: inline-flex; vertical-align: -0.2em; line-height: 0; }
+.ico svg, svg.pxi { width: 1.2em; height: 1.2em; image-rendering: pixelated; }
+.modal-burst .ico svg, .reveal-orb .ico svg { width: 1em; height: 1em; }
+.tab i .ico svg { width: 1.35em; height: 1.35em; }
+
+/* Hunter rank badge */
+.hunter-badge { display: inline-grid; place-items: center; width: 1.55em; height: 1.55em; margin-right: .4em; vertical-align: .05em; font-family: var(--pixel); font-size: .72em; color: #0b0d1a; background: var(--rc); border-radius: 6px; box-shadow: 0 0 0 2px #0b0d1a, 0 0 0 3px var(--rc), 0 0 12px var(--rc); position: relative; overflow: hidden; }
+.hunter-badge::after { content: ''; position: absolute; inset: -40%; background: linear-gradient(115deg, transparent 40%, rgba(255,255,255,.75) 50%, transparent 60%); animation: badgeShine 5s ease-in-out infinite; }
+.hunter-badge.small { font-size: .6em; }
+.hunter-badge.rank-S { background: linear-gradient(135deg, #fff1a8, #ffc93c 45%, #ff8a1e); }
+@keyframes badgeShine { 0%, 70% { transform: translateX(-60%); } 100% { transform: translateX(60%); } }
+.rankup-window { text-align: center; }
+.rankup-stage { display: flex; align-items: center; justify-content: center; gap: 1rem; margin: .8rem 0 1.1rem; font-family: var(--pixel); }
+.rankup-old { font-size: 2rem; color: var(--muted); opacity: .6; animation: rankOld .9s ease-out forwards; }
+.rankup-arrow { color: var(--rc); font-size: 1.1rem; animation: rankArrow .9s ease-out; }
+.rankup-new { font-size: 4.2rem; color: #0b0d1a; background: var(--rc); width: 6rem; height: 6rem; display: grid; place-items: center; border-radius: 16px; box-shadow: 0 0 0 4px #0b0d1a, 0 0 0 6px var(--rc), 0 0 40px var(--rc); animation: rankNew .9s cubic-bezier(.2,1.6,.4,1) .35s both; }
+.rankup-title { font-family: var(--head); font-size: 1.3rem; margin: .2rem 0; }
+@keyframes rankOld { to { transform: scale(.8); filter: grayscale(1); } }
+@keyframes rankArrow { 0% { opacity: 0; transform: translateX(-10px); } 100% { opacity: 1; transform: none; } }
+@keyframes rankNew { 0% { transform: scale(0) rotate(-20deg); opacity: 0; } 100% { transform: none; opacity: 1; } }
+
+/* Daily brief (System notification) */
+.brief-window { max-width: 420px; }
+.brief { text-align: left; }
+.brief-rank { font-size: .78rem; color: var(--muted); margin: 0 0 .3rem; }
+.brief-title { font-family: var(--head); text-align: center; font-size: 1.35rem; letter-spacing: .03em; color: #e8f6ff; text-shadow: 0 0 12px #2fb6ff; margin: .2rem 0; animation: sysType .5s steps(14) both; }
+.brief-sub { text-align: center; margin: 0 0 .4rem; }
+.brief-foe { width: 92px; height: 82px; margin: 0 auto .3rem; display: grid; place-items: center; }
+.brief-foe svg { width: 100%; height: 100%; }
+.brief-goals, .brief-list { list-style: none; padding: 0; margin: .3rem 0; display: grid; gap: .25rem; }
+.brief-goals li, .brief-list li { display: flex; justify-content: space-between; align-items: center; gap: .5rem; padding: .4rem .6rem; border: 1px solid #2fb6ff55; background: #08183a; border-radius: 8px; opacity: 0; animation: sysLine .35s ease-out forwards; animation-delay: calc(.35s + var(--i) * .12s); }
+.brief-goals b { font-family: var(--pixel); font-size: .7rem; color: #9fe6ff; }
+.brief-list li { font-size: .85rem; justify-content: flex-start; background: transparent; border-style: dashed; }
+.brief-list small { color: var(--muted); margin-left: auto; }
+.brief-box { margin-top: .45rem; padding: .5rem .65rem; border-radius: 8px; display: grid; gap: .1rem; font-size: .85rem; opacity: 0; animation: sysLine .35s ease-out 1s forwards; }
+.brief-box b { font-family: var(--pixel); font-size: .62rem; letter-spacing: .08em; }
+.brief-box.reward { background: #0f2e1a; border: 1px solid #22c55e88; } .brief-box.reward b { color: #4ade80; }
+.brief-box.warn { background: #2e0f12; border: 1px solid #ef444488; animation-delay: 1.15s; } .brief-box.warn b { color: #f87171; }
+.brief-box em { font-style: normal; font-weight: 800; color: #fff; }
+@keyframes sysLine { from { opacity: 0; transform: translateX(-8px); } to { opacity: 1; transform: none; } }
+@keyframes sysType { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+
+/* Loot reveal */
+.reveal { position: relative; min-height: 210px; display: grid; place-items: center; cursor: pointer; --rc: #cbd5e1; }
+.reveal.r-rare { --rc: #3b82f6; } .reveal.r-epic { --rc: #c026d3; } .reveal.r-legendary { --rc: #f59e0b; }
+.reveal-orb { position: absolute; font-size: 4.2rem; line-height: 1; z-index: 2; transition: transform .25s, opacity .25s; filter: drop-shadow(0 0 14px var(--rc)); }
+.reveal.charging .reveal-orb { animation: chestShake .45s ease-in-out infinite; }
+.reveal.r-legendary.charging .reveal-orb { animation: chestShake .3s ease-in-out infinite, legendGlow 1.5s ease-in forwards; }
+.reveal.open .reveal-orb { transform: scale(1.6); opacity: 0; }
+.reveal-beam { position: absolute; left: 50%; bottom: 10%; width: 70px; height: 0; transform: translateX(-50%); background: linear-gradient(to top, var(--rc), transparent); filter: blur(4px); opacity: 0; border-radius: 40px; }
+.reveal.open .reveal-beam { animation: beam 1.1s ease-out forwards; }
+.reveal-rays { position: absolute; width: 260px; height: 260px; border-radius: 50%; background: repeating-conic-gradient(from 0deg, var(--rc) 0 8deg, transparent 8deg 24deg); mask: radial-gradient(circle, #000 20%, transparent 68%); -webkit-mask: radial-gradient(circle, #000 20%, transparent 68%); opacity: 0; }
+.reveal.open .reveal-rays { animation: rays 6s linear infinite, raysIn .6s ease-out forwards; }
+.reveal.r-common .reveal-rays { display: none; }
+.reveal-card { position: relative; z-index: 3; width: 100%; opacity: 0; transform: perspective(600px) rotateY(90deg) scale(.8); }
+.reveal.open .reveal-card { animation: cardFlip .6s cubic-bezier(.2,1.3,.4,1) .12s forwards; }
+.reveal.r-legendary.open .reveal-card .loot { box-shadow: 0 0 0 2px #f59e0b, 0 0 30px #f59e0b88; }
+.reveal.r-epic.open .reveal-card .loot { box-shadow: 0 0 0 2px #c026d3, 0 0 22px #c026d366; }
+.set-banner { font-family: var(--pixel); font-size: .6rem; letter-spacing: .06em; color: #1a0e00; background: linear-gradient(90deg, #ffc93c, #ff8a1e); padding: .4rem .6rem; border-radius: 8px 8px 0 0; margin-bottom: -2px; text-align: center; }
+.set-banner b { color: #fff; text-shadow: 1px 1px 0 #7a3a00; }
+.modal.revealing .modal-actions, .modal.revealing h2 ~ p.muted { visibility: hidden; }
+.gold-flash { position: fixed; inset: 0; z-index: 200; pointer-events: none; background: radial-gradient(circle, #fff7d0 0%, #ffc93c 35%, transparent 75%); animation: goldFlash 1.2s ease-out forwards; }
+@keyframes chestShake { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-9deg) translateY(-2px); } 75% { transform: rotate(9deg) translateY(-2px); } }
+@keyframes legendGlow { to { filter: drop-shadow(0 0 30px #ffc93c) brightness(1.4); } }
+@keyframes beam { 0% { height: 0; opacity: 1; } 40% { height: 260px; opacity: .9; } 100% { height: 260px; opacity: 0; } }
+@keyframes rays { to { transform: rotate(360deg); } }
+@keyframes raysIn { to { opacity: .28; } }
+@keyframes cardFlip { to { opacity: 1; transform: none; } }
+@keyframes goldFlash { 0% { opacity: 0; } 15% { opacity: .9; } 100% { opacity: 0; } }
+
+/* Counting numbers, coins, XP shine */
+#gold-label { display: inline-flex; align-items: center; gap: .3rem; }
+#gold-label.bump { animation: goldBump .35s ease-out; }
+@keyframes goldBump { 50% { transform: scale(1.18); box-shadow: 0 0 14px #ff9a3c; } }
+.fly-coin { position: fixed; z-index: 120; pointer-events: none; width: 18px; height: 18px; }
+.fly-coin svg { width: 100%; height: 100%; }
+.xp-bar { position: relative; overflow: hidden; }
+.xp-bar.shine::after { content: ''; position: absolute; top: 0; bottom: 0; width: 40%; background: linear-gradient(100deg, transparent, rgba(255,255,255,.85), transparent); animation: xpShine .9s ease-out .25s both; }
+@keyframes xpShine { from { left: -40%; } to { left: 110%; } }
+#xp-num { font-weight: inherit; }
+
+/* Quest check-off */
+.check .tick { width: 70%; height: 70%; }
+.check .tick path { fill: none; stroke: #052e16; stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 24; stroke-dashoffset: 24; animation: drawTick .28s ease-out forwards; }
+.quest.completing .check::after { content: none; }
+.quest.completing .check { animation: checkPop .35s cubic-bezier(.2,1.8,.4,1); }
+.quest.collapsing { animation: collapse .25s ease-in forwards; }
+.spark-px { position: fixed; z-index: 90; width: 5px; height: 5px; pointer-events: none; }
+@keyframes drawTick { to { stroke-dashoffset: 0; } }
+@keyframes checkPop { 0% { transform: scale(.7); } 60% { transform: scale(1.25); } 100% { transform: scale(1); } }
+@keyframes collapse { to { opacity: .4; transform: scale(.97); } }
+
+/* Hero idle: breathing, blade glint */
+.hero-v2 .hero-body { transform-origin: 32px 74px; transform-box: view-box; animation: breathe 2.4s ease-in-out infinite; }
+.hero-v2 .glint { opacity: 0; animation: glint 4.5s ease-in-out infinite 1.2s; }
+.hero-v2 .shadow-wisps { animation: kiAura 2.2s ease-in-out infinite; }
+@keyframes breathe { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(1.025); } }
+@keyframes glint { 0%, 80% { opacity: 0; transform: translate(0, 0); } 85% { opacity: 1; } 95% { opacity: 1; transform: translate(4px, -26px); } 100% { opacity: 0; transform: translate(4px, -30px); } }
+
+/* Weapon trails */
+.fx-trail { position: absolute; right: 4%; bottom: 8%; width: 40%; max-width: 170px; aspect-ratio: 1; }
+.trail-svg { width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 0 4px #fff8); }
+.trail-svg path { stroke-dasharray: 160; stroke-dashoffset: 160; animation: trailDraw .42s cubic-bezier(.2,.7,.3,1) forwards; }
+.fx-trail.chop .trail-svg path { animation-duration: .3s; }
+.fx-trail.smash { right: 14%; width: 30%; }
+.fx-trail.thrust { bottom: 20%; }
+.fx-trail.thrust .trail-svg path { animation-duration: .22s; }
+@keyframes trailDraw { 0% { stroke-dashoffset: 160; opacity: 1; } 60% { stroke-dashoffset: 0; opacity: 1; } 100% { stroke-dashoffset: -60; opacity: 0; } }
+.fx-debris { position: absolute; right: 22%; bottom: 10%; width: 5px; height: 5px; animation: debris .7s ease-out forwards; }
+@keyframes debris { 0% { transform: translate(0, 0); opacity: 1; } 50% { transform: translate(calc(var(--dx) * .6), var(--dy)); } 100% { transform: translate(var(--dx), 10px); opacity: 0; } }
+.fx-orb { position: absolute; right: 14%; bottom: 22%; width: 70px; height: 70px; border-radius: 50%; background: radial-gradient(circle, #fff 0%, var(--c) 35%, transparent 70%); animation: orbBurst .7s ease-out forwards; }
+@keyframes orbBurst { 0% { transform: scale(.2); opacity: 1; } 60% { transform: scale(1.4); opacity: .9; } 100% { transform: scale(1.8); opacity: 0; } }
+.fx-ring { position: absolute; right: 18%; bottom: 30%; width: 50px; height: 50px; border-radius: 50%; border: 3px solid var(--c); animation: ringOut .5s ease-out forwards; }
+@keyframes ringOut { 0% { transform: scale(.3); opacity: 1; } 100% { transform: scale(1.8); opacity: 0; } }
+.arena-hero.strike-thrust .weapon { animation: aThrust .36s ease-out; }
+.arena-hero.strike-staff .weapon { animation: aStaff .42s ease-out; }
+@keyframes aThrust { 0%, 100% { transform: translateX(0); } 40% { transform: translateX(12px); } }
+@keyframes aStaff { 0%, 100% { transform: translateY(0); } 40% { transform: translateY(-8px); } }
+@media (prefers-reduced-motion: reduce) {
+  .hero-v2 .hero-body, .hero-v2 .glint, .hunter-badge::after, .reveal-rays { animation: none !important; }
+}

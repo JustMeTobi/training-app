@@ -108,6 +108,20 @@ const Sound = (() => {
     poof() { noise(0, 0.3, 0.14); tone(400, 0, 0.3, { type: 'triangle', vol: 0.06, slide: -320 }); },
     tick() { tone(1200, 0, 0.03, { type: 'square', vol: 0.04 }); },
     timerDone() { [0, 0.18, 0.36].forEach(t => tone(1568, t, 0.12, { vol: 0.1 })); tone(2093, 0.54, 0.35, { vol: 0.1 }); },
+    // System notification chime
+    bell() { [1047, 1568].forEach((f, i) => tone(f, i * 0.12, 0.35, { type: 'sine', vol: 0.09 })); tone(2093, 0.24, 0.5, { type: 'triangle', vol: 0.05 }); },
+    // Loot reveal by rarity: build-up, then a chord that grows with rarity
+    charge(n = 1) { for (let i = 0; i < 6; i++) tone(300 + i * 60 * n, i * 0.08, 0.07, { type: 'square', vol: 0.04 }); },
+    reveal(rarity = 'common') {
+      const chords = { common: [659, 784], rare: [659, 831, 988], epic: [587, 740, 880, 1175], legendary: [523, 659, 784, 1047, 1319, 1568] };
+      const c = chords[rarity] || chords.common;
+      if (rarity === 'legendary' || rarity === 'epic') noise(0, 0.3, 0.12);
+      c.forEach((f, i) => tone(f, i * 0.05, rarity === 'legendary' ? 1.1 : 0.5, { type: i % 2 ? 'triangle' : 'square', vol: 0.07 }));
+      if (rarity === 'legendary') [1568, 2093, 2637].forEach((f, i) => tone(f, 0.5 + i * 0.1, 0.4, { type: 'triangle', vol: 0.06 }));
+    },
+    // Quest check-off: pitch rises with the combo
+    check(n = 1) { const k = Math.pow(1.06, Math.min(n - 1, 10)); noise(0, 0.05, 0.08); tone(784 * k, 0, 0.07, { vol: 0.08 }); tone(1175 * k, 0.06, 0.16, { type: 'triangle', vol: 0.09 }); },
+    tickUp() { tone(1500 + Math.random() * 300, 0, 0.025, { type: 'square', vol: 0.025 }); },
     error() { tone(200, 0, 0.12, { type: 'square', vol: 0.07 }); tone(150, 0.1, 0.16, { type: 'square', vol: 0.07 }); },
   };
 

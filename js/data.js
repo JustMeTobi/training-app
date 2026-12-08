@@ -445,3 +445,13 @@ LOOKS.eyes = ['blue', 'brown', 'green', 'amber', 'purple', 'red'];
 LOOKS.eyeColors = { blue: '#2f8bff', brown: '#8a5a2b', green: '#2fbf6a', amber: '#ff9a2e', purple: '#9a5aff', red: '#ff4a5a' };
 LOOKS.scarves = ['#ff7a18', '#2fb6ff', '#e33b3b', '#22c55e', '#f6f6f6', '#1f2937', '#a855f7'];
 SHOP.splice(SHOP.findIndex(s => s.id === 'epic') + 1, 0, { id: 'anime', name: 'Anime crate', icon: '🎌', desc: 'A piece from a special set: Sea Rover, Ki Fighter, Shinobi, Shadow Hunter, Deep Diver, Rust Mech or Alchemist. Always Epic or better.', price: (lvl) => 900 + lvl * 25 });
+
+/* Hunter rank (shown as a badge next to your name). */
+const HUNTER_RANKS = [
+  { rank: 'E', level: 1,  color: '#9aa3b2', title: 'E-Rank Hunter', blurb: 'Everyone starts here.' },
+  { rank: 'D', level: 5,  color: '#3ee07a', title: 'D-Rank Hunter', blurb: 'You showed up, day after day.' },
+  { rank: 'C', level: 10, color: '#2fb6ff', title: 'C-Rank Hunter', blurb: 'A real habit is forming.' },
+  { rank: 'B', level: 18, color: '#b56bff', title: 'B-Rank Hunter', blurb: 'Most people never get this far.' },
+  { rank: 'A', level: 28, color: '#ff8a1e', title: 'A-Rank Hunter', blurb: 'Elite. Your discipline is a weapon.' },
+  { rank: 'S', level: 40, color: '#ffc93c', title: 'S-Rank Hunter', blurb: 'The strongest. Few ever reach S.' },
+];

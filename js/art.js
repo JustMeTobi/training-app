@@ -246,7 +246,9 @@ const Art = (() => {
 
   function drawWeapon(it, tilt = 0) {
     const s = it.set ? setPiece(it, 'weapon') : weaponBody(it);
-    return `<g class="weapon"><g transform="${tilt ? `rotate(${tilt} 47 53) ` : ''}translate(-4 0)">${fx(it, s, [[57, 14], [44, 24], [58, 34]])}</g></g>`;
+    // A small glint that runs up the blade every few seconds.
+    const glint = tilt ? `<rect class="glint" x="49" y="40" width="3" height="3" fill="#fff"/>` : '';
+    return `<g class="weapon"><g transform="${tilt ? `rotate(${tilt} 47 53) ` : ''}translate(-4 0)">${fx(it, s, [[57, 14], [44, 24], [58, 34]])}${glint}</g></g>`;
   }
   function drawHelmet(it) { return fx(it, it.set ? setPiece(it, 'helmet') : helmetBody(it), [[18, 8], [45, 12], [32, 0]]); }
   function drawArmor(it, skin) { return fx(it, it.set ? setPiece(it, 'armor', skin) : armorBody(it, skin), [[17, 36], [46, 38], [32, 58]]); }

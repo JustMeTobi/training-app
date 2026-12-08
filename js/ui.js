@@ -20,7 +20,7 @@
     $('#diff-badge').textContent = `${D.icon} ${D.label}`;
     $('#diff-badge').className = `diff-badge diff-${D.id}`;
     $('#date-label').textContent = new Date().toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
-    $('#gold-label').textContent = `🪙 ${fmt(s.hero.gold)}`;
+    setGold(s.hero.gold);
     renderHero();
     renderBattle();
     renderBoss();
@@ -33,7 +33,60 @@
     $('#hero-dot').hidden = !sp;
   }
 
+  /* ---------- counting numbers ---------- */
+  const reduceMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function countTo(el, from, to, ms = 900, format = fmt) {
+    if (!el) return;
+    if (el._raf) cancelAnimationFrame(el._raf);
+    if (from === to || reduceMotion()) { el.textContent = format(to); return; }
+    const t0 = performance.now();
+    let lastTick = 0;
+    const step = (now) => {
+      const k = Math.min(1, (now - t0) / ms), e = 1 - Math.pow(1 - k, 3);
+      el.textContent = format(Math.round(from + (to - from) * e));
+      if (now - lastTick > 70 && k < 1 && to > from) { lastTick = now; Sound.play('tickUp'); }
+      if (k < 1) el._raf = requestAnimationFrame(step);
+    };
+    el._raf = requestAnimationFrame(step);
+  }
+  let shownGold = null;
+  function setGold(g) {
+    const lab = $('#gold-label');
+    if (!lab.querySelector('#gold-num')) lab.innerHTML = `<span class="ico">${Icons.svg('coin')}</span><b id="gold-num">${fmt(g)}</b>`;
+    const num = $('#gold-num');
+    if (shownGold != null && g !== shownGold) {
+      countTo(num, shownGold, g, 1000);
+      if (g > shownGold) setTimeout(() => animate(lab, 'bump'), 650);
+    } else num.textContent = fmt(g);
+    shownGold = g;
+  }
+  /* Coins fly from where you earned them into the gold counter. */
+  function flyCoins(anchor, amount) {
+    const target = $('#gold-label');
+    if (!anchor || !target || reduceMotion()) return;
+    const a = anchor.getBoundingClientRect(), b = target.getBoundingClientRect();
+    const sx = a.left + a.width / 2, sy = a.top + (a.height || 0) / 2;
+    const n = Math.max(3, Math.min(8, Math.round(amount / 8)));
+    for (let i = 0; i < n; i++) {
+      const c = document.createElement('div');
+      c.className = 'fly-coin';
+      c.innerHTML = Icons.svg('coin');
+      document.body.appendChild(c);
+      const dx = b.left + b.width / 2 - sx, dy = b.top + b.height / 2 - sy;
+      const spreadX = (Math.random() - 0.5) * 70, spreadY = -20 - Math.random() * 40;
+      c.style.left = sx + 'px'; c.style.top = sy + 'px';
+      const anim = c.animate([
+        { transform: 'translate(-50%,-50%) scale(.6)', opacity: 0 },
+        { transform: `translate(calc(-50% + ${spreadX}px), calc(-50% + ${spreadY}px)) scale(1.1)`, opacity: 1, offset: 0.3 },
+        { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(.7)`, opacity: 1, offset: 0.92 },
+        { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(.3)`, opacity: 0 },
+      ], { duration: 750 + i * 45, delay: i * 55, easing: 'cubic-bezier(.5,0,.6,1)', fill: 'forwards' });
+      anim.onfinish = () => { c.remove(); if (i === 0) Sound.play('coin'); };
+    }
+  }
+
   /* ================= side column ================= */
+  let shownXp = null;
   function renderHero() {
     const s = Game.state;
     const info = Game.levelInfo(s.hero.totalXP);
@@ -44,11 +97,11 @@
     $('#hero-card').innerHTML = `
       <div class="hero-art ${hpPct < 0.3 ? 'hurt' : ''}" id="hero-art">${Art.hero(s, info.level, { mood: hpPct < 0.3 ? 'hurt' : 'normal' })}</div>
       <div class="hero-info">
-        <div class="hero-name">${esc(s.hero.name)}</div>
-        <div class="hero-rank">${esc(rank.title)}</div>
+        <div class="hero-name">${hunterBadge(info.level)}${esc(s.hero.name)}</div>
+        <div class="hero-rank">${esc(Game.hunterRank(info.level).title)} · ${esc(rank.title)}</div>
         <div class="level-badge" title="Your level"><small>LVL</small><b>${info.level}</b></div>
-        <div class="bar-label"><span>XP</span><span>${fmt(info.into)} / ${fmt(info.need)}</span></div>
-        <div class="bar xp-bar"><div class="fill" style="width:${(info.pct * 100).toFixed(1)}%"></div></div>
+        <div class="bar-label"><span>XP</span><span><b id="xp-num">${fmt(info.into)}</b> / ${fmt(info.need)}</span></div>
+        <div class="bar xp-bar" id="xp-bar"><div class="fill" style="width:${(info.pct * 100).toFixed(1)}%"></div></div>
         <div class="bar-label"><span>HP</span><span>${Math.max(0, s.hero.hp)} / ${hpMax}</span></div>
         <div class="bar hp-bar ${hpPct < 0.3 ? 'low' : ''}"><div class="fill" style="width:${(hpPct * 100).toFixed(1)}%"></div></div>
         <div class="hero-chips">
@@ -61,6 +114,23 @@
           ${s.consumables.potion ? `<button class="chip chip-btn" id="potion-btn" ${canPotion ? '' : 'disabled'} title="${canPotion ? 'Drink a potion: restores 40% HP' : 'HP is full'}">🧪 ×${s.consumables.potion}${canPotion ? ' Drink' : ''}</button>` : ''}
         </div>
       </div>`;
+    // XP bar fills up smoothly with a shine, and the number counts up.
+    const prev = shownXp;
+    shownXp = { level: info.level, pct: info.pct, into: info.into, total: s.hero.totalXP };
+    if (prev && s.hero.totalXP > prev.total && !reduceMotion()) {
+      const bar = $('#xp-bar'), fill = bar.querySelector('.fill');
+      const from = prev.level === info.level ? prev.pct : 0;
+      fill.style.transition = 'none'; fill.style.width = (from * 100).toFixed(1) + '%';
+      void fill.offsetWidth;
+      fill.style.transition = 'width .9s cubic-bezier(.2,.8,.2,1)'; fill.style.width = (info.pct * 100).toFixed(1) + '%';
+      animate(bar, 'shine');
+      countTo($('#xp-num'), prev.level === info.level ? prev.into : 0, info.into, 900);
+    }
+  }
+
+  function hunterBadge(lv, cls = '') {
+    const H = Game.hunterRank(lv);
+    return `<span class="hunter-badge rank-${H.rank} ${cls}" style="--rc:${H.color}" title="${H.title}">${H.rank}</span>`;
   }
 
   /* ---------- jump to the battle when a quest is done ---------- */
@@ -1016,6 +1086,24 @@ grant select, insert, update on public.saves to authenticated;`;
     document.body.appendChild(el);
     setTimeout(() => el.remove(), 1400);
   }
+  /* Check-off: the tick draws itself and a ring of pixel sparks pops out. */
+  function checkBurst(check) {
+    if (!check) return;
+    check.innerHTML = '<svg viewBox="0 0 24 24" class="tick"><path d="M5 12.5 L10 17.5 L19 7"/></svg>';
+    if (reduceMotion()) return;
+    const r = check.getBoundingClientRect();
+    const colors = ['#3ee07a', '#ffc93c', '#bff4ff', '#ff8a1e'];
+    for (let i = 0; i < 10; i++) {
+      const p = document.createElement('div');
+      p.className = 'spark-px';
+      p.style.left = r.left + r.width / 2 + 'px'; p.style.top = r.top + r.height / 2 + 'px';
+      p.style.background = colors[i % colors.length];
+      document.body.appendChild(p);
+      const ang = (i / 10) * Math.PI * 2, dist = 26 + Math.random() * 18;
+      p.animate([{ transform: 'translate(-50%,-50%) scale(1)', opacity: 1 }, { transform: `translate(calc(-50% + ${Math.cos(ang) * dist}px), calc(-50% + ${Math.sin(ang) * dist}px)) scale(.4)`, opacity: 0 }],
+        { duration: 520, easing: 'cubic-bezier(.2,.7,.3,1)', fill: 'forwards' }).onfinish = () => p.remove();
+    }
+  }
   function animate(el, cls) { if (!el) return; el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); }
 
   function lootBlock(it) {
@@ -1027,6 +1115,46 @@ grant select, insert, update on public.saves to authenticated;`;
       ${effectsList(it)}
     </div>`;
   }
+  /* Loot reveal: the chest shakes, a beam in the rarity's color shoots up and the card flips over.
+     Legendary gets a slow build-up and a gold flash; set pieces get a SET PIECE banner. */
+  function revealBlock(it, burst) {
+    let setBanner = '';
+    if (it.set && GEAR_SETS[it.set]) {
+      const G = GEAR_SETS[it.set];
+      const found = new Set(Game.state.inventory.filter(i => i.set === it.set).map(i => i.slot)).size;
+      setBanner = `<div class="set-banner">${G.icon} SET PIECE · ${esc(G.name)} <b>${found}/5</b></div>`;
+    }
+    return `<div class="reveal r-${it.rarity} charging" title="Tap to open">
+      <div class="reveal-beam"></div>
+      <div class="reveal-rays"></div>
+      <div class="reveal-orb">${burst}</div>
+      <div class="reveal-card">${setBanner}${lootBlock(it)}</div>
+    </div>`;
+  }
+  function runReveal(root, it) {
+    const st = root.querySelector('.reveal'), modalEl = root.querySelector('.modal');
+    if (!st) return;
+    modalEl.classList.add('revealing');
+    const legendary = it.rarity === 'legendary';
+    let opened = false;
+    const open = () => {
+      if (opened || !st.isConnected) return;
+      opened = true;
+      st.classList.remove('charging'); st.classList.add('open');
+      modalEl.classList.remove('revealing');
+      Sound.play('reveal', it.rarity);
+      if (legendary || it.set) { Anime.impact(); Anime.vibrate([60, 40, 140]); }
+      if (legendary && !reduceMotion()) {
+        const f = document.createElement('div'); f.className = 'gold-flash'; document.body.appendChild(f);
+        setTimeout(() => f.remove(), 1300);
+        Anime.speedLines(null, 'rgba(255,201,60,.95)');
+      } else if (it.rarity === 'epic') Anime.vibrate(40);
+    };
+    if (reduceMotion()) { open(); return; }
+    Sound.play('charge', legendary ? 2 : 1);
+    st.addEventListener('click', open);
+    setTimeout(open, legendary ? 1500 : it.rarity === 'epic' ? 1100 : 750);
+  }
   /* Loot popup with an Equip button when the new item isn't auto-equipped. */
   function lootModal({ burst, title, intro, item, autoEquip, extra = '', sound, sys = 'LOOT ACQUIRED', onShow }) {
     enqueueModal((done) => {
@@ -1036,16 +1164,17 @@ grant select, insert, update on public.saves to authenticated;`;
       const showEquip = item && !autoEquip && cur?.id !== item.id;
       const better = showEquip && cur && item.bonus > cur.bonus;
       const m = modal(`
-        <div class="modal-burst">${burst}</div>
+        ${item ? '' : `<div class="modal-burst">${burst}</div>`}
         <h2>${title}</h2>
         ${extra}
         ${intro ? `<p>${intro}</p>` : ''}
-        ${item ? lootBlock(item) : ''}
+        ${item ? revealBlock(item, burst) : ''}
         ${item && autoEquip ? '<p class="muted">Equipped automatically — check out your new look!</p>' : showEquip && cur ? `<p class="muted">Currently wearing: ${esc(cur.name)} (+${cur.bonus}%)</p>` : ''}
         <div class="modal-actions">
           ${showEquip ? `<button class="btn ${better ? 'btn-primary' : 'btn-ghost'}" id="loot-equip">Equip${better ? ' (better!)' : ''}</button>` : ''}
           <button class="btn ${!showEquip || !better ? 'btn-primary' : 'btn-ghost'}" data-close>Awesome</button>
         </div>`, { onClose: () => { renderAll(); done(); }, sys });
+      if (item) runReveal(m.root, item);
       const eqBtn = m.root.querySelector('#loot-equip');
       if (eqBtn) eqBtn.addEventListener('click', () => { Sound.play('loot'); handleEvents(Game.equip(item.id)); m.close(); });
     });
@@ -1057,6 +1186,7 @@ grant select, insert, update on public.saves to authenticated;`;
       if (ev.type === 'xp') {
         floatText(anchor, `${ev.crit ? '💥 ' : ''}+${ev.amount} XP`, ev.crit ? 'xp crit' : 'xp');
         setTimeout(() => floatText(anchor, `+${ev.gold} 🪙`, 'gold-float', 26), 150);
+        if (ev.gold) setTimeout(() => flyCoins(anchor, ev.gold), 250);
         animate($('#hero-art'), 'attack');
         lastActivity = Date.now();
         const willDefeat = events.some(e => e.type === 'defeat');
@@ -1069,7 +1199,7 @@ grant select, insert, update on public.saves to authenticated;`;
         if (ev.speed) summary.push('⚡ Speed bonus: +25% XP');
         if (ev.secondWind) summary.push('🌬️ Second Wind: ×1.5 XP, double damage');
         if (ev.crit) { Sound.play('crit'); summary.push(ev.critMult === 3 ? '🪓 Executioner crit: triple XP & gold' : '💥 Critical hit: double XP & gold'); }
-        else Sound.play('complete');
+        else Sound.play('check', ev.combo || 1);
         if (ev.combo >= 2) setTimeout(() => { Sound.play('combo', ev.combo); floatText($('#combo-meter') || anchor, `⚡ COMBO ×${ev.combo}`, 'combo-float'); }, 350);
       } else if (ev.type === 'bossHit') {
         setTimeout(() => { animate($('#boss-art'), 'hit'); Sound.play('bossHit'); floatText($('#boss-art'), `-${ev.dmg}`, 'dmg', 10); }, 200);
@@ -1145,6 +1275,22 @@ grant select, insert, update on public.saves to authenticated;`;
             <div class="modal-actions"><button class="btn btn-primary" data-close>Let's go!</button></div>`,
             { onClose: () => { renderAll(); done(); }, sys: 'LEVEL UP', cls: 'levelup-window' });
         });
+        const hFrom = Game.hunterRank(ev.from), hTo = Game.hunterRank(ev.to);
+        if (hTo.rank !== hFrom.rank) enqueueModal((done) => {
+          Sound.play('achievement'); setTimeout(() => Sound.play('levelup'), 500);
+          Anime.impact(); Anime.speedLines(null, hTo.color); Anime.vibrate([60, 40, 60, 40, 200]);
+          modal(`
+            <div class="rankup-stage" style="--rc:${hTo.color}">
+              <span class="rankup-old">${hFrom.rank}</span>
+              <span class="rankup-arrow">▶</span>
+              <span class="rankup-new">${hTo.rank}</span>
+            </div>
+            <h2 class="pixel">RANK UP!</h2>
+            <p class="rankup-title" style="color:${hTo.color}">${hTo.title}</p>
+            <p class="muted">${hTo.blurb}</p>
+            <div class="modal-actions"><button class="btn btn-primary" data-close>Accept</button></div>`,
+            { onClose: () => { renderAll(); done(); }, sys: 'HUNTER RANK', cls: 'rankup-window' });
+        });
       }
     }
     if (achs.length) summary.push(`🏅 ${achs.length > 1 ? `${achs.length} achievements` : 'Achievement'}: ${achs.map(a => `${a.icon} ${esc(a.name)}`).join(', ')}`);
@@ -1155,10 +1301,39 @@ grant select, insert, update on public.saves to authenticated;`;
   }
 
   /* Once per day: hero vs today's enemy. */
+  /* Morning System window: today's daily quest, the reward and the penalty, Solo Leveling style. */
+  function dailyBrief() {
+    const s = Game.state, d = s.day;
+    enqueueModal((done) => {
+      const lv = Game.levelInfo(s.hero.totalXP).level, H = Game.hunterRank(lv);
+      const p = Game.progress(), st = Game.stakes(), m = s.motivation;
+      const list = Game.quests().filter(q => !q.done).slice(0, 4);
+      const row = (icon, label, have, need, i) => `<li style="--i:${i}"><span>${icon} ${label}</span><b>[${have}/${need}]</b></li>`;
+      const rows = d.rest
+        ? [row('😴', 'Light activity (rest day)', p.workouts, 1, 0)]
+        : [row('🏋️', 'Workouts', p.workouts, d.req.workouts, 0), row('📝', 'Tasks', p.tasks, d.req.tasks, 1)];
+      Sound.play('bell');
+      modal(`
+        <div class="brief">
+          <p class="brief-rank">${hunterBadge(lv, 'small')} ${esc(s.hero.name)} · ${H.title}</p>
+          <h2 class="brief-title">DAILY QUEST HAS ARRIVED</h2>
+          <p class="brief-sub">${d.rest ? 'Recover your strength.' : `Defeat the <b>${esc(Art.enemyName(d.enemy))}</b>.`}</p>
+          <div class="brief-foe">${Art.enemy(d.enemy.tier, { sleeping: d.rest })}</div>
+          <ul class="brief-goals">${rows.join('')}</ul>
+          ${list.length && !d.rest ? `<ul class="brief-list">${list.map((q, i) => `<li style="--i:${i + 2}">${q.icon || '•'} ${esc(q.title)}${q.detail && q.generated ? ` <small>${esc(q.detail)}</small>` : ''}</li>`).join('')}</ul>` : ''}
+          <div class="brief-box reward"><b>REWARD</b><span>XP · gold · a gear drop${m.dailyReward ? ` · <em>${esc(m.dailyReward)}</em>` : ''}</span></div>
+          ${d.rest ? '' : `<div class="brief-box warn"><b>WARNING</b><span>Failing the daily quest will result in a penalty: <em>−${st.dmg} HP</em>${m.penalty ? ` and <em>${esc(m.penalty)}</em>` : ''}.</span></div>`}
+        </div>
+        <div class="modal-actions"><button class="btn btn-primary btn-block" data-close>Accept quest</button></div>`,
+        { onClose: () => { Sound.play('swap'); done(); }, sys: 'NOTIFICATION', cls: 'brief-window' });
+    });
+  }
+
   function vsIntro() {
     const s = Game.state;
     if (!s || !s.day || s.day.vsShown) return;
     Game.markDay('vsShown');
+    dailyBrief();
     enqueueModal((done) => {
       const lv = Game.levelInfo(s.hero.totalXP).level;
       Anime.vsIntro({
@@ -1784,11 +1959,13 @@ grant select, insert, update on public.saves to authenticated;`;
         const key = c.dataset.complete;
         const li = c.closest('.quest');
         li.classList.add('completing');
+        checkBurst(li.querySelector('.check'));
         const rect = li.querySelector('.xp-chip').getBoundingClientRect(), capY = window.scrollY;
         const ghost = { getBoundingClientRect: () => ({ left: rect.left, width: rect.width, top: rect.top + capY - window.scrollY }) };
         const events = Game.complete(key);
         justDone = key;
-        setTimeout(() => { renderAll(); justDone = null; floatText(ghost, '✓', 'xp'); withArenaInView(() => handleEvents(events, ghost)); }, 280);
+        setTimeout(() => li.classList.add('collapsing'), 330);
+        setTimeout(() => { renderAll(); justDone = null; withArenaInView(() => handleEvents(events, ghost)); }, 560);
         return;
       }
       if (e.target.closest('#chest-btn')) { openChestFlow(); return; }
@@ -2049,6 +2226,7 @@ grant select, insert, update on public.saves to authenticated;`;
     const st = document.getElementById('cloud-status');
     if (st) st.innerHTML = cloudStatusText(ci); else if (document.getElementById('cloud-card')) renderCloudCard();
   });
+  Icons.watch();
   wire();
   if (Game.load()) boot(); else onboarding();
   Cloud.init({ onConflict: cloudConflict, onApplied: cloudApplied });

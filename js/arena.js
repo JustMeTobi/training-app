@@ -121,9 +121,42 @@ const Arena = (() => {
   function weaponInfo() {
     const w = Game.equippedItem('weapon');
     if (!w) return { base: 'none', color: '#e2e8f0' };
-    const base = (w.base || SLOTS.weapon.bases.find(b => w.name.includes(b)) || 'Sword').toLowerCase();
+    // Set weapons strike in their own style: fists punch, kunai/daggers thrust, staffs cast.
+    const SET_STRIKE = { rover: 'blade', ki: 'none', shinobi: 'thrust', shadow: 'thrust', diver: 'hammer', mech: 'none', alchemist: 'staff' };
+    const base = w.set && SET_STRIKE[w.set] ? SET_STRIKE[w.set] : (w.base || SLOTS.weapon.bases.find(b => w.name.includes(b)) || 'Sword').toLowerCase();
     const color = w.unique ? UNIQUES[w.unique].color : (w.effects && w.effects[0]) ? EFFECTS[w.effects[0].id].color : '#e2e8f0';
     return { base, color };
+  }
+
+  /* Weapon-shaped trails: a wide arc for swords, a heavy downward chop for axes, two quick cuts for blades,
+     a ground smash with debris for hammers, streaks for thrusts, an energy burst for staffs, an impact ring for fists. */
+  const ARC = {
+    sword: 'M18 78 Q28 20 86 14',
+    axe: 'M70 6 Q92 46 58 92',
+    blade1: 'M14 70 Q40 24 90 22',
+    blade2: 'M16 30 Q50 40 88 78',
+  };
+  function arcSvg(d, color, w, cls = '') {
+    return `<svg viewBox="0 0 100 100" class="trail-svg ${cls}"><path d="${d}" stroke="${color}" stroke-width="${w + 6}" opacity=".25" fill="none" stroke-linecap="round"/><path d="${d}" stroke="${color}" stroke-width="${w}" fill="none" stroke-linecap="round"/><path d="${d}" stroke="#fff" stroke-width="${Math.max(1.5, w / 3)}" fill="none" stroke-linecap="round"/></svg>`;
+  }
+  function trail(base, color, crit) {
+    const w = crit ? 9 : 6;
+    if (base === 'hammer') {
+      spawn('fx-shock', { '--c': color }, '', 700);
+      for (let i = 0; i < 7; i++) spawn('fx-debris', { '--dx': `${Math.round((Math.random() - 0.5) * 90)}px`, '--dy': `${-20 - Math.round(Math.random() * 40)}px`, background: i % 2 ? color : '#8a7a6a', 'animation-delay': `${i * 25}ms` }, '', 700);
+      spawn('fx-trail smash', {}, arcSvg('M50 4 L50 70', color, w + 2), 450);
+    } else if (base === 'blade') {
+      spawn('fx-trail', {}, arcSvg(ARC.blade1, color, w - 1), 420);
+      setTimeout(() => spawn('fx-trail', {}, arcSvg(ARC.blade2, color, w - 1), 420), 110);
+    } else if (base === 'axe') spawn('fx-trail chop', {}, arcSvg(ARC.axe, color, w + 3), 460);
+    else if (base === 'thrust') {
+      [30, 50, 70].forEach((y, i) => setTimeout(() => spawn('fx-trail thrust', {}, arcSvg(`M8 ${y} L92 ${y - 4}`, color, i === 1 ? w : w - 3), 360), i * 60));
+    } else if (base === 'staff') {
+      spawn('fx-orb', { '--c': color === '#e2e8f0' ? '#a8ff3c' : color }, '', 700);
+    } else if (base === 'none') {
+      spawn('fx-punch', { '--c': color }, '', 400);
+      spawn('fx-ring', { '--c': color }, '', 500);
+    } else spawn('fx-trail', {}, arcSvg(ARC.sword, color, w), 460);
   }
 
   /* One quest = one attack: run in, strike with the equipped weapon, enemy reels, run back. */
@@ -138,11 +171,7 @@ const Arena = (() => {
       await wait(300);
       cls(heroEl, `strike-${base}`, 420);
       await wait(130);
-      if (base === 'hammer') spawn('fx-shock', { '--c': color }, '', 700);
-      else if (base === 'blade') { spawn('fx-slash', { '--c': color }, '', 500); setTimeout(() => spawn('fx-slash second', { '--c': color }, '', 500), 120); }
-      else if (base === 'axe') spawn('fx-slash chop', { '--c': color }, '', 500);
-      else if (base === 'none') spawn('fx-punch', { '--c': color }, '', 400);
-      else spawn('fx-slash', { '--c': color }, '', 500);
+      trail(base, color, crit);
       if (combo >= 5) spawn('fx-bolt', {}, '⚡', 600);
       cls(enemyEl, crit ? 'hit-crit' : 'hit', 600);
       Anime.sfx(crit ? 'crit' : base === 'hammer' ? 'hammer' : 'hit', fxEl, { cls: crit ? 'big' : '' });
