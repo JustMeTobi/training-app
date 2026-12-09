@@ -1,5 +1,5 @@
 /* QuestFit service worker: caches the app so it works offline. Bump VERSION when files change. */
-const VERSION = 'questfit-v19';
+const VERSION = 'questfit-v20';
 const FILES = [
   './', './index.html', './manifest.json', './css/style.css',
   './js/data.js', './js/game.js', './js/sprites.js', './js/art.js', './js/icons.js', './js/sound.js', './js/taunts.js', './js/anime.js', './js/arena.js', './js/cloud-config.js', './js/cloud.js', './js/jarvis.js', './js/ui.js',
@@ -25,6 +25,15 @@ self.addEventListener('fetch', (e) => {
       return res;
     }).catch(() => caches.match(e.request, { ignoreSearch: true }).then(r => r || caches.match('./index.html')))
   );
+});
+/* Reminders pushed from the cloud: the enemy's taunt, even when the app is closed. */
+self.addEventListener('push', (e) => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch { d = { body: e.data ? e.data.text() : '' }; }
+  e.waitUntil(self.registration.showNotification(d.title || 'QuestFit', {
+    body: d.body || 'Your quests are waiting!', icon: 'icons/icon-192.png', badge: 'icons/icon-192.png',
+    tag: d.tag || 'questfit-reminder', renotify: true, data: { url: d.url || './' },
+  }));
 });
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();

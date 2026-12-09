@@ -905,13 +905,7 @@
         </div>
         <label class="field"><span>😴 Weekly rest day <small class="muted">(applies from the next day)</small></span>
           <select id="rest-day"><option value="">No rest day</option>${days.map((d, i) => `<option value="${i}" ${st.restDay === i ? 'selected' : ''}>${d}</option>`).join('')}</select></label>
-        <div class="field"><span>🔔 Daily reminder</span>
-          <div class="inline-form">
-            <label class="switch"><input type="checkbox" id="remind-on" ${st.reminders && notifState === 'granted' ? 'checked' : ''} ${notifState === 'unsupported' ? 'disabled' : ''}><span>Remind me if the enemy isn't beaten by</span></label>
-            <input type="time" id="remind-time" value="${esc(st.reminderTime)}" class="time-input">
-          </div>
-          <small class="muted">${notifState === 'unsupported' ? 'This browser does not support notifications.' : notifState === 'denied' ? 'Notifications are blocked for this site. Allow them in your browser settings.' : 'Works while the app is open or running in the background. Install the app for the best results.'}</small>
-        </div>
+        ${pushSectionHTML()}
         <div class="field"><span>🔊 Sound</span>
           <div class="sound-settings">
             <label class="vol-row">Volume <input type="range" id="vol" min="0" max="100" step="5" value="${Math.round(Sound.prefs.volume * 100)}"><b id="vol-val">${Math.round(Sound.prefs.volume * 100)}%</b></label>
@@ -1868,6 +1862,77 @@ grant select, insert, update on public.saves to authenticated;`;
   }
 
   /* ---------- reminders ---------- */
+  /* ---------- push reminders: 4 taunts a day from the cloud, even with the app closed ---------- */
+  const PUSH_KEY = 'questfit.push';
+  const pushOn = () => { try { return !!localStorage.getItem(PUSH_KEY); } catch { return false; } };
+  const isIOS = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const isStandalone = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  const userTz = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; } catch { return 'UTC'; } };
+  function pushSupport() {
+    if (isIOS() && !isStandalone()) return 'ios-install';
+    if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) return 'unsupported';
+    if (Notification.permission === 'denied') return 'denied';
+    return 'ok';
+  }
+  function pushSectionHTML() {
+    const times = Game.state.settings.pushTimes, sup = pushSupport(), logged = !!Cloud.info().email;
+    const note = (t) => `<p class="push-note">${t}</p>`;
+    let body;
+    if (sup === 'ios-install') body = note('<b>On iPhone:</b> open this page in Safari, tap <b>Share</b> → <b>Add to Home Screen</b>, then open QuestFit from your Home Screen and turn reminders on there. Needs iOS 16.4 or newer.');
+    else if (sup === 'unsupported') body = note('This browser can\'t receive notifications. Try Chrome on Android, or the Home Screen app on iPhone.');
+    else if (sup === 'denied') body = note('Notifications are blocked for QuestFit. Allow them in your phone or browser settings, then come back here.');
+    else if (!logged) body = note('Log in to <b>cloud sync</b> below first: the reminders are sent from the cloud, so they arrive even when the app is closed.');
+    else body = `<div class="push-row">${pushOn()
+      ? '<span class="chip push-on-chip">✓ On for this device</span><button type="button" class="btn btn-small btn-ghost" id="push-test">Send a test</button><button type="button" class="btn btn-small btn-ghost" id="push-off">Turn off</button>'
+      : '<button type="button" class="btn btn-small btn-primary" id="push-on">🔔 Turn on reminders</button>'}</div>`;
+    return `<div class="field push-field"><span>📲 Enemy reminders <small class="muted">(4 a day, even with the app closed)</small></span>
+      ${body}
+      <div class="push-times">${times.map((t, i) => `<label><small>${['Morning', 'Midday', 'Afternoon', 'Evening'][i]}</small><input type="time" class="time-input" data-push-time="${i}" value="${esc(t)}"></label>`).join('')}</div>
+      <small class="muted">Today's enemy taunts you at these times while your quests aren't done. Quiet on rest days, sick days and once you've won. Times are shared by all your devices.</small>
+    </div>`;
+  }
+  function urlB64ToBytes(b64) {
+    const pad = '='.repeat((4 - b64.length % 4) % 4);
+    const raw = atob((b64 + pad).replace(/-/g, '+').replace(/_/g, '/'));
+    return Uint8Array.from(raw, c => c.charCodeAt(0));
+  }
+  async function enablePush() {
+    try {
+      const perm = await Notification.requestPermission();
+      if (perm !== 'granted') { toast('Notifications were not allowed.'); renderJourney(); return; }
+      const reg = await navigator.serviceWorker.ready;
+      const key = await Cloud.pushKey();
+      let sub = await reg.pushManager.getSubscription();
+      if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlB64ToBytes(key) });
+      await Cloud.pushSave(sub, userTz(), Game.state.settings.pushTimes);
+      try { localStorage.setItem(PUSH_KEY, sub.endpoint); } catch { /* ignore */ }
+      Sound.play('achievement');
+      toast('🔔 Reminders on! Sending a test…');
+      renderJourney();
+      setTimeout(() => Cloud.pushTest().catch(() => {}), 800);
+    } catch (e) {
+      toast(`Couldn't turn on reminders: ${e.message || e}`);
+    }
+  }
+  async function disablePush() {
+    try {
+      const reg = await navigator.serviceWorker.ready;
+      const sub = await reg.pushManager.getSubscription();
+      if (sub) { await Cloud.pushRemove(sub.endpoint).catch(() => {}); await sub.unsubscribe(); }
+    } catch { /* ignore */ }
+    try { localStorage.removeItem(PUSH_KEY); } catch { /* ignore */ }
+    toast('🔕 Reminders off for this device');
+    renderJourney();
+  }
+  let pushTimesTimer = null;
+  function savePushTimes() {
+    const times = [...document.querySelectorAll('[data-push-time]')].map(i => i.value || '12:00');
+    Game.setSetting('pushTimes', times);
+    clearTimeout(pushTimesTimer);
+    pushTimesTimer = setTimeout(() => { if (Cloud.info().email) Cloud.pushTimes(times, userTz()).catch(() => {}); }, 600);
+    toast('⏰ Reminder times saved');
+  }
+
   async function notify(title, body) {
     try {
       const reg = 'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistration() : null;
@@ -1877,7 +1942,7 @@ grant select, insert, update on public.saves to authenticated;`;
   }
   function checkReminder() {
     const s = Game.state;
-    if (!s || !s.settings.reminders || !('Notification' in window) || Notification.permission !== 'granted') return;
+    if (!s || pushOn() || !s.settings.reminders || !('Notification' in window) || Notification.permission !== 'granted') return;
     const today = Game.todayKey();
     if (s.settings.lastReminded === today || s.day.rest || s.day.sick || Game.progress().met) return;
     const [h, m] = s.settings.reminderTime.split(':').map(Number);
@@ -2188,6 +2253,9 @@ grant select, insert, update on public.saves to authenticated;`;
     });
 
     $('#tab-journey').addEventListener('click', async (e) => {
+      if (e.target.closest('#push-on')) { enablePush(); return; }
+      if (e.target.closest('#push-off')) { disablePush(); return; }
+      if (e.target.closest('#push-test')) { Cloud.pushTest().then(r => toast(r && r.sent ? '📲 Test sent: check your notifications' : 'No device got it. Try turning reminders off and on.')).catch(() => toast('Test failed')); return; }
       const cal = e.target.closest('[data-cal]');
       if (cal) { calOffset = Math.max(0, calOffset + Number(cal.dataset.cal)); renderJourney(); return; }
       const db = e.target.closest('[data-diff]');
@@ -2228,6 +2296,7 @@ grant select, insert, update on public.saves to authenticated;`;
       if (e.target.id === 'vibrate-on') { Anime.setVibrate(e.target.checked); if (e.target.checked) Anime.vibrate(40); }
       if (e.target.id === 'jump-battle') { Game.setSetting('jumpToBattle', e.target.checked); toast(e.target.checked ? '🏟️ Jumping to the battle is on' : 'Jumping to the battle is off'); }
       if (e.target.id === 'taunt-mode') { Game.setSetting('taunts', e.target.value); if (e.target.value === 'off') Arena.hideBubble(); else greet(); toast(e.target.value === 'off' ? '🤐 Taunts off' : e.target.value === 'savage' ? '🔥 Savage taunts on. You asked for it.' : '💬 Taunts on'); }
+      if (e.target.matches && e.target.matches('[data-push-time]')) savePushTimes();
       if (e.target.id === 'remind-time') Game.setSetting('reminderTime', e.target.value || '18:00');
       if (e.target.id === 'remind-on') {
         if (e.target.checked) {
@@ -2327,8 +2396,10 @@ grant select, insert, update on public.saves to authenticated;`;
     renderAll();
     if (added) toast(`🛰️ ${added} new quest${added === 1 ? '' : 's'} from JARVIS`);
   });
+  let pushRefreshed = false;
   Cloud.onChange((ci) => {
     if (ci.status === 'synced') Jarvis.schedule(300);
+    if (ci.status === 'synced' && pushOn() && !pushRefreshed && Game.state) { pushRefreshed = true; Cloud.pushTimes(Game.state.settings.pushTimes, userTz()).catch(() => {}); }
     const st = document.getElementById('cloud-status');
     if (st) st.innerHTML = cloudStatusText(ci); else if (document.getElementById('cloud-card')) renderCloudCard();
   });

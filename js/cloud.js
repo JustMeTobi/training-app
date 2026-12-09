@@ -163,5 +163,35 @@ const Cloud = (() => {
     pushTimer = setTimeout(() => { if (busy) scheduleUpload(); else sync('upload'); }, 2500);
   }
 
-  return { init, signIn, signUp, signOut, sync, scheduleUpload, info, onChange, configured, config, setConfig, client: getClient, user: () => user };
+  /* ---------- push reminders (sent by the "send-reminders" function every 15 minutes) ---------- */
+  async function pushKey() {
+    const c = await getClient();
+    const { data, error } = await c.functions.invoke('send-reminders', { body: { action: 'key' } });
+    if (error || !data || !data.publicKey) throw new Error('Could not reach the reminder service');
+    return data.publicKey;
+  }
+  async function pushSave(sub, tz, times) {
+    const c = await getClient();
+    if (!user) throw new Error('Log in to cloud sync first');
+    const j = sub.toJSON();
+    const { error } = await c.from('push_subs').upsert({ user_id: user.id, endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, tz, times, updated_at: new Date().toISOString() }, { onConflict: 'endpoint' });
+    if (error) throw new Error(error.message);
+  }
+  async function pushTimes(times, tz) {
+    const c = await getClient();
+    if (!user) return;
+    await c.from('push_subs').update({ times, tz, updated_at: new Date().toISOString() }).eq('user_id', user.id);
+  }
+  async function pushRemove(endpoint) {
+    const c = await getClient();
+    if (user) await c.from('push_subs').delete().eq('endpoint', endpoint);
+  }
+  async function pushTest() {
+    const c = await getClient();
+    const { data, error } = await c.functions.invoke('send-reminders', { body: { action: 'test' } });
+    if (error) throw new Error('Test failed');
+    return data;
+  }
+
+  return { pushKey, pushSave, pushTimes, pushRemove, pushTest, init, signIn, signUp, signOut, sync, scheduleUpload, info, onChange, configured, config, setConfig, client: getClient, user: () => user };
 })();

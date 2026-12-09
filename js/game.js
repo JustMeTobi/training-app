@@ -1131,7 +1131,7 @@ const Game = (() => {
     }
     s.achievements ??= {};
     s.look = { hair: 0, hairColor: 0, skin: 0, cape: null, pet: null, ...(s.look || {}) };
-    s.settings = { restDay: null, reminders: false, reminderTime: '18:00', lastReminded: null, taunts: 'normal', jumpToBattle: true, ...(s.settings || {}) };
+    s.settings = { restDay: null, reminders: false, reminderTime: '18:00', lastReminded: null, taunts: 'normal', jumpToBattle: true, pushTimes: ['09:00', '13:00', '17:00', '20:30'], ...(s.settings || {}) };
     s.boss ??= null;
     const rename = (name) => { if (!name) return name; const i = OLD_ENEMY_NAMES.findIndex(o => name.includes(o)); return i >= 0 ? name.replace(OLD_ENEMY_NAMES[i], ENEMIES[i].name) : name; };
     if (s.day && s.day.enemy) s.day.enemy.name = rename(s.day.enemy.name);

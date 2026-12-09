@@ -47,3 +47,21 @@ On the first device: **Create account** with your email and a password. On every
 - Changes upload a few seconds after you make them.
 - When you open the app (or come back to it), it downloads changes from your other devices, and checks again every 2 minutes while it's open.
 - If both devices changed something before syncing, the app asks which progress to keep.
+
+
+## Push reminders (optional)
+
+The enemy-taunt reminders use:
+
+- the `push_subs` table (one row per phone; each user only sees their own rows) and the server-only `push_config` table (signing keys, created automatically on first use),
+- the `send-reminders` Edge Function in `supabase/functions/send-reminders` (deploy with `verify_jwt` off; it checks its own token),
+- a pg_cron job that calls it every 15 minutes:
+
+```sql
+select cron.schedule('questfit-reminders', '*/15 * * * *', $$
+  select net.http_post(
+    url := 'https://<project>.supabase.co/functions/v1/send-reminders',
+    headers := jsonb_build_object('Content-Type','application/json','x-cron-token',(select cron_token from public.push_config where id = 1)),
+    body := '{"action":"cron"}'::jsonb)
+$$);
+```
