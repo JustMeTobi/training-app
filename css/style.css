@@ -1135,3 +1135,34 @@ body { background: radial-gradient(900px 500px at 15% -10%, #173a80 0%, transpar
 @media (prefers-reduced-motion: reduce) {
   .hero-v2 .hero-body, .hero-v2 .glint, .hunter-badge::after, .reveal-rays { animation: none !important; }
 }
+
+/* ================= sick day ================= */
+.sick-tag { background: #9fe6ff; color: #0b2a44; }
+.recovery-bar .fill { background: linear-gradient(90deg, #22c55e, #7af0b0); box-shadow: 0 0 10px #22c55e88; transition: width .6s; }
+.sick-box { border-color: #2fb6ff88 !important; }
+.sick-box .btn { margin-top: .5rem; }
+.sick-btn { display: grid; gap: .1rem; }
+.sick-btn small { font-size: .7rem; color: var(--muted); font-weight: 600; }
+.brief-actions { flex-direction: column; align-items: stretch; }
+.sick-ask { text-align: center; font-weight: 800; margin: .2rem 0; }
+.sick-choice { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; }
+.sick-opt { background: #08183a; border: 2px solid #2fb6ff66; border-radius: 12px; padding: .6rem .5rem; color: var(--text); display: grid; gap: .15rem; justify-items: center; cursor: pointer; text-align: center; }
+.sick-opt:hover, .sick-opt:focus-visible { border-color: #9fe6ff; background: #0f2e63; }
+.sick-opt span { font-size: 1.8rem; line-height: 1; }
+.sick-opt small { font-size: .72rem; }
+.brief-title.sick { color: #bff4ff; text-shadow: 0 0 12px #22c55e; }
+.brief-box.calm { background: #0b2440; border: 1px solid #2fb6ff88; animation-delay: 1.15s; } .brief-box.calm b { color: #9fe6ff; }
+.brief-comeback { text-align: center; font-size: .82rem; color: #86efac; margin: 0 0 .3rem; }
+.arena.sick-day .arena-bg, .arena.sick-day > svg { filter: saturate(.55) hue-rotate(15deg) brightness(.85); }
+.arena.sick-day::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, #2fb6ff22, #0b1d4a44); pointer-events: none; z-index: 1; }
+.arena-hero.sick .steam { animation: steam 1.8s ease-in-out infinite; }
+.arena-hero.sick .steam.s2 { animation-delay: .9s; }
+@keyframes steam { 0% { transform: translateY(0); opacity: 0; } 40% { opacity: .7; } 100% { transform: translateY(-4px); opacity: 0; } }
+.arena-hero.healing svg { animation: healGlow .9s ease-out; }
+@keyframes healGlow { 50% { filter: drop-shadow(0 0 10px #4ade80) brightness(1.15); } }
+.arena-heal { position: absolute; bottom: 35%; color: #4ade80; font-family: var(--pixel); font-size: 1rem; text-shadow: 0 2px 0 #052e16; animation: healUp 1.1s ease-out forwards; }
+@keyframes healUp { from { transform: translateY(0); opacity: 1; } to { transform: translateY(-50px); opacity: 0; } }
+.foe-sick { position: absolute; inset: 0; pointer-events: none; }
+.foe-sick .thermo { position: absolute; width: 9%; min-width: 10px; top: 30%; left: 42%; transform: rotate(-35deg); }
+.foe-blanket { position: absolute; left: 6%; right: 6%; bottom: 2%; height: 34%; border-radius: 8px 8px 4px 4px; background: repeating-linear-gradient(90deg, #7a3e9a 0 10px, #9a5ac0 10px 20px); box-shadow: 0 0 0 2px #140c24; }
+.cal-cell.sick { background: #0b2a44; border-color: #2fb6ff88; }

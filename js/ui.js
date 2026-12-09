@@ -177,7 +177,7 @@
   }
   function greet() {
     const d = Game.state.day, p = Game.progress(), st = Game.stakes();
-    speak(d.rest ? 'sleeping' : p.met ? 'beaten' : st.knockout ? 'cocky' : p.pct >= 0.66 ? 'nervous' : Taunts.greetSituation(new Date().getHours()));
+    speak(d.sick ? 'sick' : d.rest ? 'sleeping' : p.met ? 'beaten' : st.knockout ? 'cocky' : p.pct >= 0.66 ? 'nervous' : Taunts.greetSituation(new Date().getHours()));
   }
   function tauntText() { return Taunts.line('idle', { ...tauntCtx(), mode: 'normal' }) || 'Your quests are waiting!'; }
 
@@ -208,7 +208,9 @@
       const pips = Array.from({ length: need }, (_, i) => `<i class="pip ${i < got ? 'on' : ''}"></i>`).join('');
       return `<div class="goal ${ok ? 'ok' : ''}"><span class="goal-label">${icon} ${label}</span><span class="pips">${pips}</span><span class="goal-num">${Math.min(got, need)}/${need}${ok ? ' ✓' : ''}</span></div>`;
     };
-    const head = d.rest
+    const head = d.sick
+      ? '<span class="rest-tag sick-tag">🤒 SICK DAY</span>'
+      : d.rest
       ? '<span class="rest-tag">😴 REST DAY</span>'
       : defeated ? '<span class="defeated-tag">DEFEATED</span>' : `<span class="enemy-atk" title="Damage you take tonight if the goal isn't met">⚔️ hits for ${d.enemy.attack}</span>`;
     card.querySelector('#battle-top').innerHTML = `
@@ -216,20 +218,23 @@
       ${s.motivation.why ? `<div class="why-quote">💭 <span>“${esc(s.motivation.why)}”</span></div>` : ''}`;
     card.querySelector('#battle-info').innerHTML = `
       <div class="enemy-info arena-info">
-        <div class="enemy-name">${esc(Art.enemyName(d.enemy))}</div>
+        <div class="enemy-name">${esc(Art.enemyName(d.enemy))}${d.sick ? ' <small class="muted">(home sick)</small>' : ''}</div>
+        ${d.sick ? `<div class="bar-label"><span>Recovery</span><span>${Math.min(p.recovery, p.need)} / ${p.need}</span></div>
+        <div class="bar recovery-bar"><div class="fill" style="width:${(p.pct * 100).toFixed(1)}%"></div></div>
+        <div class="goals">${meter('Recovery quests', '💊', p.recovery, p.need)}</div>` : `
         <div class="bar-label"><span>Enemy HP</span><span>${hp} / ${d.enemy.maxHp}</span></div>
         <div class="bar enemy-bar"><div class="fill" id="enemy-fill" style="width:${startPct.toFixed(1)}%"></div></div>
         <div class="goals">
           ${meter('Workouts', '🏋️', p.workouts, d.req.workouts)}
           ${meter('Tasks', '📜', p.tasks, d.req.tasks)}
-        </div>
+        </div>`}
       </div>
       <div class="combo-meter" id="combo-meter" ${comboText() ? '' : 'hidden'}>${comboText()}</div>
-      <div class="countdown ${defeated || d.rest ? 'safe' : ''}" title="When today's quests reset">
-        <span>${defeated || d.rest ? '🌙 New day in' : '⏳ Enemy strikes in'}</span>
+      <div class="countdown ${defeated || d.rest || d.sick ? 'safe' : ''}" title="When today's quests reset">
+        <span>${defeated || d.rest || d.sick ? '🌙 New day in' : '⏳ Enemy strikes in'}</span>
         <b id="day-countdown">${countdownText()}</b>
       </div>
-      ${stakesWrap(d.rest ? restBox(p) : stakesBox(), d, p)}
+      ${stakesWrap(d.sick ? sickBox(p) : d.rest ? restBox(p) : stakesBox(), d, p)}
       <button class="btn ${Game.hasMotivation() ? 'btn-ghost' : 'btn-primary'} btn-block-sm" id="reasons-btn">${Game.hasMotivation() ? '✏️ My reasons & rewards' : '🎯 Set your reason, rewards & forfeit'}</button>`;
     if (startPct !== pct) {
       // Drain the bar smoothly once the attack lands.
@@ -242,10 +247,24 @@
   function stakesWrap(inner, d, p) {
     const st = Game.stakes();
     let summary;
-    if (d.rest) summary = p.met ? '😴 Rest day done · streak continues' : '😴 Rest day · 1 light activity keeps your streak';
+    if (d.sick) summary = p.met ? '🤒 Recovered · streak paused, not lost' : `🤒 Sick day · ${p.need - p.recovery} recovery quest${p.need - p.recovery === 1 ? '' : 's'} to heal up`;
+    else if (d.rest) summary = p.met ? '😴 Rest day done · streak continues' : '😴 Rest day · 1 light activity keeps your streak';
     else if (p.met) summary = '🏆 Goal complete · rewards earned';
     else summary = `<span class="sum-win">Win: 🎒 gear · 🪙 · 🔥→${Game.state.hero.streak + 1}</span><span class="sum-lose ${st.knockout ? 'ko' : ''}">Lose: ${st.knockout ? '💀 KNOCKOUT' : `💔 −${st.dmg} HP`}</span>`;
     return `<details class="stakes-wrap" id="stakes-wrap" ${stakesOpen ? 'open' : ''}><summary>${summary}</summary>${inner}</details>`;
+  }
+  function sickBox(p) {
+    const d = Game.state.day, L = SICK_LEVELS[d.sick];
+    return `<div class="stakes win-box rest-box sick-box">
+      <div class="stakes-title">${L.icon} Sick day (${L.label})</div>
+      <ul>
+        <li>No workouts today, and the enemy is home sick too: <b>no damage tonight</b>.</li>
+        <li>${p.met ? '✅ Recovery done. You\'ll heal 40% HP tomorrow.' : `Finish <b>${p.need} recovery quest${p.need > 1 ? 's' : ''}</b> to heal 40% HP tomorrow.`}</li>
+        <li>🔥 Your streak is paused: it won't break, and it won't grow today.</li>
+        <li class="muted">${Game.sickLeft()} sick day${Game.sickLeft() === 1 ? '' : 's'} left in the last 2 weeks.</li>
+      </ul>
+      ${p.recovery ? '' : '<button class="btn btn-small btn-ghost" id="unsick-btn">💪 Feeling better? Back to a normal day</button>'}
+    </div>`;
   }
   function restBox(p) {
     return `<div class="stakes win-box rest-box">
@@ -358,7 +377,7 @@
     const d = Game.state.day;
     const actions = [];
     if (q.timer) actions.push(`<button class="q-action" data-timer="${q.key}" title="Start a ${fmtSecs(q.timer)} timer" aria-label="Start timer for ${esc(q.title)}">⏱️</button>`);
-    if (q.generated && d.swaps > 0) actions.push(`<button class="q-action" data-swap="${q.key}" title="Swap for a different workout (1 per day)" aria-label="Swap ${esc(q.title)}">🔄</button>`);
+    if (q.generated && q.kind !== 'recovery' && d.swaps > 0) actions.push(`<button class="q-action" data-swap="${q.key}" title="Swap for a different workout (1 per day)" aria-label="Swap ${esc(q.title)}">🔄</button>`);
     if (q.quick) actions.push(`<button class="q-action del" data-unquick="${q.quickId}" title="Remove this Quick Quest" aria-label="Remove ${esc(q.title)}">✖</button>`);
     if (editingTasks && !q.generated && !q.challenge && !q.quick) actions.push(`<button class="q-action" data-edit="${q.taskId}" aria-label="Edit ${esc(q.title)}">✏️</button>`);
     if (editingTasks && !q.generated && !q.challenge && !q.quick) actions.push(`<button class="q-action del" data-del="${q.taskId}" aria-label="Delete ${esc(q.title)}">🗑️</button>`);
@@ -371,6 +390,16 @@
     </li>`;
   }
 
+  function sickQuestGroups(qs, p) {
+    const rec = qs.filter(q => !q.done && q.kind === 'recovery'), tasks = qs.filter(q => !q.done && q.kind === 'task');
+    return `<div class="group sick-group">
+        <div class="group-head"><h3>💊 Recovery quests</h3><span class="req ${p.met ? 'ok' : ''}">${p.met ? '✓ recovered' : `${p.need - p.recovery} more needed`}</span></div>
+        ${rec.length ? `<ul class="quest-list">${rec.map(questRow).join('')}</ul>` : '<p class="empty">All recovery quests done. Rest up! 💚</p>'}
+      </div>
+      ${tasks.length ? `<details class="group fold-group" data-fold="sicktasks" ${folds.sicktasks ? 'open' : ''}>
+        <summary class="group-head"><h3>📜 My tasks</h3><span class="req ok">optional today</span></summary>
+        <ul class="quest-list">${tasks.map(questRow).join('')}</ul></details>` : ''}`;
+  }
   function renderQuests() {
     const s = Game.state, d = s.day, p = Game.progress();
     const qs = Game.quests();
@@ -404,18 +433,19 @@
       <div class="quests-summary">
         <div class="summary-ring" style="--p:${total ? doneCount / total : 0}"><span>${doneCount}<small>/${total}</small></span></div>
         <div>
-          <div class="summary-title">${p.met ? 'Daily goal complete! 🎉' : d.rest ? 'Rest day 😴' : 'Today\'s quests'}</div>
-          <div class="summary-sub">${d.rest ? 'Just <b>one light activity</b> keeps your streak alive.' : `Tap a quest when you've done it. Need <b>${d.req.workouts} workouts</b> and <b>${d.req.tasks} tasks</b> to beat the enemy.`} Quick quests in a row build a ⚡ combo.</div>
+          <div class="summary-title">${d.sick ? (p.met ? 'Recovery done! 💚' : 'Sick day 🤒') : p.met ? 'Daily goal complete! 🎉' : d.rest ? 'Rest day 😴' : 'Today\'s quests'}</div>
+          <div class="summary-sub">${d.sick ? `Take it easy. Finish <b>${p.need} recovery quest${p.need > 1 ? 's' : ''}</b> to heal up. Your tasks are optional today.` : `${d.rest ? 'Just <b>one light activity</b> keeps your streak alive.' : `Tap a quest when you've done it. Need <b>${d.req.workouts} workouts</b> and <b>${d.req.tasks} tasks</b> to beat the enemy.`} Quick quests in a row build a ⚡ combo.`}</div>
         </div>
       </div>
-      ${!ch.done ? `<div class="group"><div class="group-head"><h3>⭐ Daily challenge</h3><span class="req">bonus · counts as ${ch.kind}</span></div><ul class="quest-list">${questRow(ch)}</ul></div>` : ''}
-      ${group(d.rest ? '🧘 Light activity' : '🏋️ Workouts', d.req.workouts, p.workouts, todoW, 'All workouts done — nice work! 💪')}
-      ${group('📜 Tasks', d.req.tasks, p.tasks, todoT, 'No tasks left. Add one below!')}
-      ${taskShortfall ? `<p class="warn">⚠️ You need ${taskShortfall} more task${taskShortfall > 1 ? 's' : ''} on your list to be able to beat today's enemy.</p>` : ''}
+      ${d.sick ? sickQuestGroups(qs, p) : ''}
+      ${!ch.done && !d.sick ? `<div class="group"><div class="group-head"><h3>⭐ Daily challenge</h3><span class="req">bonus · counts as ${ch.kind}</span></div><ul class="quest-list">${questRow(ch)}</ul></div>` : ''}
+      ${d.sick ? '' : group(d.rest ? '🧘 Light activity' : '🏋️ Workouts', d.req.workouts, p.workouts, todoW, 'All workouts done — nice work! 💪')}
+      ${d.sick ? '' : group('📜 Tasks', d.req.tasks, p.tasks, todoT, 'No tasks left. Add one below!')}
+      ${taskShortfall && !d.sick ? `<p class="warn">⚠️ You need ${taskShortfall} more task${taskShortfall > 1 ? 's' : ''} on your list to be able to beat today's enemy.</p>` : ''}
       <div class="quest-tools">
         <button class="btn btn-primary" id="add-toggle">${addOpen ? '✕ Close' : '＋ Add quest'}</button>
         <button class="btn btn-ghost" id="edit-toggle">${editingTasks ? '✓ Done editing' : '✏️ Edit my quests'}</button>
-        ${d.swaps > 0 ? '<span class="muted tiny tool-hint">🔄 1 workout swap left today · ⏱️ timer on timed workouts</span>' : ''}
+        ${d.swaps > 0 && !d.sick ? '<span class="muted tiny tool-hint">🔄 1 workout swap left today · ⏱️ timer on timed workouts</span>' : ''}
       </div>
       ${addOpen ? addForm() : ''}
       ${upcomingHTML()}
@@ -753,7 +783,8 @@
       const k = Game.todayKey(new Date(first.getFullYear(), first.getMonth(), dnum));
       const h = byKey[k];
       let cls = '', icon = '';
-      if (h) { cls = h.rest && h.met ? 'rest' : h.met ? 'win' : 'loss'; icon = h.rest && h.met ? '😴' : h.met ? '🏆' : '💀'; h.met ? wins++ : losses++; }
+      if (h && h.sick) { cls = 'sick'; icon = '🤒'; }
+      else if (h) { cls = h.rest && h.met ? 'rest' : h.met ? 'win' : 'loss'; icon = h.rest && h.met ? '😴' : h.met ? '🏆' : '💀'; h.met ? wins++ : losses++; }
       if (k === today) { cls += ' today'; if (Game.progress().met) icon = '🏆'; }
       const notes = h && (h.items || []).some(x => x.n);
       cells += `<button type="button" class="cal-cell ${cls}" data-day="${k}" ${h || k === today ? '' : 'disabled'} title="${k}${h ? ` · ${h.met ? 'won' : 'lost'} vs ${esc(h.enemy)}` : ''}"><i>${dnum}</i>${icon}${notes ? '<em class="cal-note">📝</em>' : ''}</button>`;
@@ -1190,8 +1221,8 @@ grant select, insert, update on public.saves to authenticated;`;
         animate($('#hero-art'), 'attack');
         lastActivity = Date.now();
         const willDefeat = events.some(e => e.type === 'defeat');
-        Arena.attack({ damage: ev.damage, crit: ev.crit, combo: ev.combo }).then(() => {
-          if (willDefeat) return;
+        (Game.state.day.sick ? Arena.heal() : Arena.attack({ damage: ev.damage, crit: ev.crit, combo: ev.combo })).then(() => {
+          if (willDefeat || Game.state.day.sick) return;
           const p = Game.progress();
           speak(ev.crit ? 'crit' : ev.combo >= 3 ? 'combo' : p.pct >= 0.66 ? 'nervous' : 'hit');
         });
@@ -1226,10 +1257,11 @@ grant select, insert, update on public.saves to authenticated;`;
             <div class="modal-actions"><button class="btn btn-primary" data-close>Welcome! 🐾</button></div>`, { onClose: () => { renderAll(); done(); }, sys: 'NEW COMPANION' });
         });
       } else if (ev.type === 'defeat') {
-        Arena.defeat(ev.enemy.tier, ev.rest).then(() => { speak(ev.rest ? 'sleeping' : 'beaten'); renderBattle(); });
+        Arena.defeat(ev.enemy.tier, ev.rest).then(() => { speak(ev.sick ? 'sick' : ev.rest ? 'sleeping' : 'beaten'); renderBattle(); });
         const m = Game.state.motivation;
         const reward = m.dailyReward ? `<div class="real-reward">🎁 Real-life reward unlocked:<b>${esc(m.dailyReward)}</b></div>` : '';
-        if (ev.rest) lootModal({ burst: '😴', title: 'Rest day complete!', extra: reward, intro: `Your streak continues. You found <b>${ev.gold} gold</b> while resting.`, sound: 'victory' });
+        if (ev.sick) lootModal({ burst: '💚', title: 'Recovery complete!', sys: 'STATUS: RECOVERING', extra: reward, intro: `Nice work taking care of yourself. You'll heal <b>40% HP</b> tomorrow, your streak is safe, and you got <b>${ev.gold} gold</b>.`, sound: 'victory' });
+        else if (ev.rest) lootModal({ burst: '😴', title: 'Rest day complete!', extra: reward, intro: `Your streak continues. You found <b>${ev.gold} gold</b> while resting.`, sound: 'victory' });
         else lootModal({ sys: 'QUEST CLEAR', burst: '🏆', title: 'Enemy defeated!', extra: reward, intro: `You beat the <b>${esc(ev.enemy.name)}</b> and got <b>${ev.gold} gold</b>. It also dropped:`, item: ev.item, autoEquip: ev.autoEquip, sound: 'victory' });
       } else if (ev.type === 'monster') {
         Arena.monster(ev.monster.tier);
@@ -1301,31 +1333,73 @@ grant select, insert, update on public.saves to authenticated;`;
   }
 
   /* Once per day: hero vs today's enemy. */
-  /* Morning System window: today's daily quest, the reward and the penalty, Solo Leveling style. */
-  function dailyBrief() {
+  /* Morning System window: today's daily quest, the reward and the penalty, Solo Leveling style.
+     It's also where you say you're sick: the whole day then turns into a recovery day. */
+  function briefInner() {
     const s = Game.state, d = s.day;
+    const lv = Game.levelInfo(s.hero.totalXP).level, H = Game.hunterRank(lv);
+    const p = Game.progress(), st = Game.stakes(), m = s.motivation;
+    const row = (icon, label, have, need, i) => `<li style="--i:${i}"><span>${icon} ${label}</span><b>[${have}/${need}]</b></li>`;
+    const top = `<p class="brief-rank">${hunterBadge(lv, 'small')} ${esc(s.hero.name)} · ${H.title}</p>`;
+    if (d.sick) {
+      const L = SICK_LEVELS[d.sick];
+      const list = Game.quests().filter(q => q.kind === 'recovery' && !q.done);
+      return `${top}
+        <h2 class="brief-title sick">STATUS: SICK</h2>
+        <p class="brief-sub">${L.icon} ${L.label} · Recovery quest active. The enemy is home sick too.</p>
+        <div class="brief-foe">${Art.enemy(d.enemy.tier, { sleeping: true })}</div>
+        <ul class="brief-goals">${row('💊', 'Recovery quests', p.recovery, p.need, 0)}</ul>
+        <ul class="brief-list">${list.map((q, i) => `<li style="--i:${i + 1}">${q.icon} ${esc(q.title)}</li>`).join('')}</ul>
+        <div class="brief-box reward"><b>REWARD</b><span>Heal 40% HP · a little XP and gold</span></div>
+        <div class="brief-box calm"><b>NOTE</b><span>No workouts and no penalty today. Your streak is paused, not lost. Rest well.</span></div>`;
+    }
+    const list = Game.quests().filter(q => !q.done).slice(0, 4);
+    const rows = d.rest
+      ? [row('😴', 'Light activity (rest day)', p.workouts, 1, 0)]
+      : [row('🏋️', 'Workouts', p.workouts, d.req.workouts, 0), row('📝', 'Tasks', p.tasks, d.req.tasks, 1)];
+    return `${top}
+      <h2 class="brief-title">DAILY QUEST HAS ARRIVED</h2>
+      <p class="brief-sub">${d.rest ? 'Recover your strength.' : `Defeat the <b>${esc(Art.enemyName(d.enemy))}</b>.`}</p>
+      ${d.comeback ? '<p class="brief-comeback">💚 Comeback day: workouts are 25% easier after being sick.</p>' : ''}
+      <div class="brief-foe">${Art.enemy(d.enemy.tier, { sleeping: d.rest })}</div>
+      <ul class="brief-goals">${rows.join('')}</ul>
+      ${list.length && !d.rest ? `<ul class="brief-list">${list.map((q, i) => `<li style="--i:${i + 2}">${q.icon || '•'} ${esc(q.title)}${q.detail && q.generated ? ` <small>${esc(q.detail)}</small>` : ''}</li>`).join('')}</ul>` : ''}
+      <div class="brief-box reward"><b>REWARD</b><span>XP · gold · a gear drop${m.dailyReward ? ` · <em>${esc(m.dailyReward)}</em>` : ''}</span></div>
+      ${d.rest ? '' : `<div class="brief-box warn"><b>WARNING</b><span>Failing the daily quest will result in a penalty: <em>−${st.dmg} HP</em>${m.penalty ? ` and <em>${esc(m.penalty)}</em>` : ''}.</span></div>`}`;
+  }
+  function briefActions() {
+    const d = Game.state.day, block = Game.sickBlock();
+    if (d.sick) return '<button class="btn btn-primary btn-block" data-close>Rest up</button>';
+    const left = Game.sickLeft();
+    return `<button class="btn btn-primary btn-block" data-close>Accept quest</button>
+      ${block === 'rest' ? '' : `<button class="btn btn-ghost btn-block sick-btn" id="brief-sick" ${block ? 'disabled' : ''}>🤒 I'm sick today <small>${block === 'limit' ? 'no sick days left (3 per 2 weeks)' : `${left} sick day${left === 1 ? '' : 's'} left`}</small></button>`}`;
+  }
+  function dailyBrief() {
     enqueueModal((done) => {
-      const lv = Game.levelInfo(s.hero.totalXP).level, H = Game.hunterRank(lv);
-      const p = Game.progress(), st = Game.stakes(), m = s.motivation;
-      const list = Game.quests().filter(q => !q.done).slice(0, 4);
-      const row = (icon, label, have, need, i) => `<li style="--i:${i}"><span>${icon} ${label}</span><b>[${have}/${need}]</b></li>`;
-      const rows = d.rest
-        ? [row('😴', 'Light activity (rest day)', p.workouts, 1, 0)]
-        : [row('🏋️', 'Workouts', p.workouts, d.req.workouts, 0), row('📝', 'Tasks', p.tasks, d.req.tasks, 1)];
       Sound.play('bell');
-      modal(`
-        <div class="brief">
-          <p class="brief-rank">${hunterBadge(lv, 'small')} ${esc(s.hero.name)} · ${H.title}</p>
-          <h2 class="brief-title">DAILY QUEST HAS ARRIVED</h2>
-          <p class="brief-sub">${d.rest ? 'Recover your strength.' : `Defeat the <b>${esc(Art.enemyName(d.enemy))}</b>.`}</p>
-          <div class="brief-foe">${Art.enemy(d.enemy.tier, { sleeping: d.rest })}</div>
-          <ul class="brief-goals">${rows.join('')}</ul>
-          ${list.length && !d.rest ? `<ul class="brief-list">${list.map((q, i) => `<li style="--i:${i + 2}">${q.icon || '•'} ${esc(q.title)}${q.detail && q.generated ? ` <small>${esc(q.detail)}</small>` : ''}</li>`).join('')}</ul>` : ''}
-          <div class="brief-box reward"><b>REWARD</b><span>XP · gold · a gear drop${m.dailyReward ? ` · <em>${esc(m.dailyReward)}</em>` : ''}</span></div>
-          ${d.rest ? '' : `<div class="brief-box warn"><b>WARNING</b><span>Failing the daily quest will result in a penalty: <em>−${st.dmg} HP</em>${m.penalty ? ` and <em>${esc(m.penalty)}</em>` : ''}.</span></div>`}
-        </div>
-        <div class="modal-actions"><button class="btn btn-primary btn-block" data-close>Accept quest</button></div>`,
+      const m = modal(`<div class="brief">${briefInner()}</div><div class="modal-actions brief-actions">${briefActions()}</div>`,
         { onClose: () => { Sound.play('swap'); done(); }, sys: 'NOTIFICATION', cls: 'brief-window' });
+      const actions = m.root.querySelector('.brief-actions');
+      const wireClose = () => actions.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', m.close));
+      actions.addEventListener('click', (e) => {
+        if (e.target.closest('#brief-sick')) {
+          Sound.play('click');
+          actions.innerHTML = `<p class="sick-ask">How bad is it?</p>
+            <div class="sick-choice">${Object.entries(SICK_LEVELS).map(([k, L]) => `<button class="sick-opt" data-sick="${k}"><span>${L.icon}</span><b>${L.label}</b><small>${L.desc}</small><small class="muted">${L.need} recovery quest${L.need > 1 ? 's' : ''} needed</small></button>`).join('')}</div>
+            <button class="btn btn-ghost btn-small" id="brief-back">Never mind, I'm fine</button>`;
+          return;
+        }
+        if (e.target.closest('#brief-back')) { actions.innerHTML = briefActions(); wireClose(); return; }
+        const opt = e.target.closest('[data-sick]');
+        if (opt) {
+          const r = Game.setSick(opt.dataset.sick);
+          if (!r.ok) { toast('A sick day isn\'t possible right now.'); return; }
+          Sound.play('potion');
+          m.root.querySelector('.brief').innerHTML = briefInner();
+          actions.innerHTML = briefActions(); wireClose();
+          renderAll();
+        }
+      });
     });
   }
 
@@ -1335,6 +1409,7 @@ grant select, insert, update on public.saves to authenticated;`;
     Game.markDay('vsShown');
     dailyBrief();
     enqueueModal((done) => {
+      if (s.day.sick) { done(); setTimeout(greet, 200); return; }   // no battle intro when you're sick
       const lv = Game.levelInfo(s.hero.totalXP).level;
       Anime.vsIntro({
         heroSvg: Art.hero(s, lv), heroName: `${esc(s.hero.name)} <small>Lv ${lv}</small>`,
@@ -1348,7 +1423,9 @@ grant select, insert, update on public.saves to authenticated;`;
     if (!report) return;
     enqueueModal((done) => {
       if (report.days.some(d => !d.met && d.dmg)) Sound.play('hurt');
-      const lines = report.days.map(d => d.met
+      const lines = report.days.map(d => d.sick
+        ? (d.met ? `<li class="win">💚 You recovered on your sick day and healed ${d.heal} HP</li>` : `<li class="win">🤒 Sick day: no damage, streak paused (+${d.heal} HP from resting)</li>`)
+        : d.met
         ? `<li class="win">${d.rest ? '😴 Rest day done' : `🏆 You beat the ${esc(d.enemy)}`} and recovered ${d.heal} HP</li>`
         : d.rest ? '<li class="loss">😴 You skipped your light activity on rest day (no damage)</li>'
         : `<li class="loss">💀 ${d.key === 'skipped' ? 'Skipped day — the' : 'The'} ${esc(d.enemy)} hit you for <b>${d.dmg}</b> damage</li>`).join('');
@@ -1527,7 +1604,7 @@ grant select, insert, update on public.saves to authenticated;`;
     const items = today ? Game.dayItems() : (h && h.items) || [];
     const reps = today ? {} : (h && h.reps) || {};
     const date = Game.keyToDate(key).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
-    const result = today ? (Game.progress().met ? '🏆 Enemy defeated' : '⚔️ Battle in progress') : h ? (h.rest && h.met ? '😴 Rest day done' : h.met ? `🏆 Beat the ${esc(h.enemy)}` : `💀 Lost to the ${esc(h.enemy)}`) : '';
+    const result = today ? (Game.state.day.sick ? '🤒 Sick day' : Game.progress().met ? '🏆 Enemy defeated' : '⚔️ Battle in progress') : h ? (h.sick ? `🤒 Sick day${h.met ? ' · recovered' : ''}` : h.rest && h.met ? '😴 Rest day done' : h.met ? `🏆 Beat the ${esc(h.enemy)}` : `💀 Lost to the ${esc(h.enemy)}`) : '';
     const repLines = Object.entries(reps).map(([id, n]) => { const x = Game.exerciseInfo(id); return x ? `<li>${x.icon} ${esc(x.name)}: <b>${n} ${x.unit}</b></li>` : ''; }).join('');
     modal(`
       <div class="modal-burst">📓</div>
@@ -1781,7 +1858,7 @@ grant select, insert, update on public.saves to authenticated;`;
     const s = Game.state;
     if (!s || !s.settings.reminders || !('Notification' in window) || Notification.permission !== 'granted') return;
     const today = Game.todayKey();
-    if (s.settings.lastReminded === today || s.day.rest || Game.progress().met) return;
+    if (s.settings.lastReminded === today || s.day.rest || s.day.sick || Game.progress().met) return;
     const [h, m] = s.settings.reminderTime.split(':').map(Number);
     const now = new Date();
     if (now.getHours() * 60 + now.getMinutes() < h * 60 + m) return;
@@ -1950,7 +2027,14 @@ grant select, insert, update on public.saves to authenticated;`;
     document.querySelector('.tabs').addEventListener('click', (e) => { const b = e.target.closest('.tab'); if (b) { switchTab(b.dataset.tab); Sound.play('click'); } });
 
     $('#hero-card').addEventListener('click', (e) => { if (e.target.closest('#potion-btn')) drinkPotion(); });
-    $('#battle-card').addEventListener('click', (e) => { if (e.target.closest('#reasons-btn')) reasonsModal(); });
+    $('#battle-card').addEventListener('click', (e) => {
+      if (e.target.closest('#reasons-btn')) reasonsModal();
+      if (e.target.closest('#unsick-btn')) {
+        const r = Game.clearSick();
+        if (r.ok) { Sound.play('levelup'); renderAll(); Arena.update(Game.state); toast('💪 Glad you feel better! Back to a normal day.'); greet(); }
+        else toast('You already started recovering. Keep resting today!');
+      }
+    });
     $('#battle-card').addEventListener('toggle', (e) => { if (e.target.id === 'stakes-wrap') stakesOpen = e.target.open; }, true);
 
     $('#tab-quests').addEventListener('click', (e) => {
@@ -2180,7 +2264,7 @@ grant select, insert, update on public.saves to authenticated;`;
         document.querySelectorAll('[data-speed]').forEach(el => { el.textContent = speedText(+el.dataset.speed); });
         const mode = Game.state.settings.taunts || 'normal';
         const idleMs = (mode === 'savage' ? 5 : 10) * 60 * 1000, now = Date.now();
-        if (mode !== 'off' && !document.hidden && !$('#modal-root').children.length && !Arena.isBusy() && !Game.state.day.rest && !Game.progress().met
+        if (mode !== 'off' && !document.hidden && !$('#modal-root').children.length && !Arena.isBusy() && !Game.state.day.rest && !Game.state.day.sick && !Game.progress().met
           && now - lastActivity > idleMs && now - lastTauntAt > idleMs) speak(Game.stakes().knockout ? 'cocky' : 'idle');
         comboWas = !!t;
       }

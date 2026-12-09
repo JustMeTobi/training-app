@@ -272,11 +272,13 @@ const Art = (() => {
       s += r(25, 21, 5, 1, ink) + r(24, 21, 1, 1, ink) + r(26, 22, 3, 4, ic) + r(27, 23, 2, 3, id) + r(26, 22, 1, 1, '#fff') + r(28, 25, 1, 1, '#ffffffb0') + r(26, 26, 3, 1, ink, 'opacity=".55"');
       s += r(35, 21, 5, 1, ink) + r(40, 21, 1, 1, ink) + r(36, 22, 3, 4, ic) + r(36, 23, 2, 3, id) + r(38, 22, 1, 1, '#fff') + r(36, 25, 1, 1, '#ffffffb0') + r(36, 26, 3, 1, ink, 'opacity=".55"');
       if (mood === 'hurt') s += r(25, 22, 5, 1, skin) + r(35, 22, 5, 1, skin) + r(25, 22, 5, 1, ink, 'opacity=".5"') + r(35, 22, 5, 1, ink, 'opacity=".5"');
+      if (mood === 'sick') s += r(25, 21, 5, 2, skin) + r(35, 21, 5, 2, skin) + r(25, 23, 5, 1, ink) + r(35, 23, 5, 1, ink);
       // blink: lids that close for a moment every few seconds
       s += `<g class="anime-lids">${r(25, 21, 5, 5, skin)}${r(35, 21, 5, 5, skin)}${r(25, 25, 5, 1, ink)}${r(35, 25, 5, 1, ink)}</g>`;
     }
     s += r(24, 27, 2, 1, '#ff8a8a', 'opacity=".7"') + r(39, 27, 2, 1, '#ff8a8a', 'opacity=".7"');
     if (mood === 'happy') s += r(30, 28, 1, 1, '#9a3412') + r(31, 29, 2, 1, '#9a3412') + r(33, 28, 1, 1, '#9a3412');
+    else if (mood === 'sick') s += r(23, 26, 4, 2, '#ff6a6a', 'opacity=".75"') + r(38, 26, 4, 2, '#ff6a6a', 'opacity=".75"') + r(30, 30, 1, 1, '#9a3412') + r(31, 29, 2, 1, '#9a3412') + r(33, 30, 1, 1, '#9a3412');
     else if (mood === 'hurt') s += r(31, 29, 2, 2, '#9a3412') + r(43, 15, 1, 1, '#bfe9ff') + r(42, 16, 3, 3, '#7dd3fc') + r(43, 16, 1, 1, '#ffffff');
     else s += r(31, 29, 2, 1, '#9a3412');
     return s;
@@ -296,8 +298,9 @@ const Art = (() => {
   /* ================= hero ================= */
   /* Anime chibi hero: big head, anime eyes that blink and show moods, anime hairstyles, a fluttering scarf,
      the weapon held at an angle, and the same bold pixel outline as the enemies. */
-  function hero(state, level, { mood = 'normal', noGear = false } = {}) {
-    const eq = (slot) => (noGear ? null : Game.equippedItem(slot));
+  function hero(state, level, { mood = 'normal', noGear = false, sick = false } = {}) {
+    if (sick) mood = 'sick';
+    const eq = (slot) => (noGear ? null : sick && (slot === 'weapon' || slot === 'shield') ? null : Game.equippedItem(slot));
     const weapon = eq('weapon'), helmet = eq('helmet'), armor = eq('armor'), shield = eq('shield'), boots = eq('boots');
     const look = state.look || { hair: 0, hairColor: 0, skin: 0 };
     const skin = LOOKS.skins[look.skin] || LOOKS.skins[0];
@@ -318,7 +321,9 @@ const Art = (() => {
       back += `<ellipse class="aura" cx="32" cy="44" rx="27" ry="34" fill="${c}" opacity=".14"/>`;
     }
     if (sets.shadow >= 5) back += `<g class="shadow-wisps"><ellipse cx="20" cy="70" rx="5" ry="9" fill="#7a5cff" opacity=".18"/><ellipse cx="44" cy="70" rx="5" ry="9" fill="#7a5cff" opacity=".18"/></g>`;
-    back += `<ellipse cx="32" cy="76" rx="16" ry="3" fill="#000" opacity=".35"/>`;
+    back += `<ellipse cx="32" cy="76" rx="${sick ? 26 : 16}" ry="3" fill="#000" opacity=".35"/>`;
+    // Sick day: a bed with a pillow behind the hero.
+    if (sick) back += r(4, 58, 56, 18, '#6b4423') + r(2, 50, 4, 26, '#553419') + r(58, 50, 4, 26, '#553419') + r(6, 56, 52, 6, '#e8eef8') + r(14, 18, 36, 18, '#f4f6fb') + r(14, 18, 36, 2, '#ffffff') + r(14, 34, 36, 2, '#c9d3e6');
     if (cape) s += `<path class="cape" d="M21 36 L43 36 L47 70 L39 66 L32 71 L25 66 L17 70 Z" fill="${cape.color}"/><path d="M21 36 L43 36 L44 42 L20 42 Z" fill="#000" opacity=".2"/>`;
     else if (!coat) s += `<path class="scarf-tail" d="M27 36 L20 38 L14 43 L19 41.5 L16 47 L23 40 L28 38 Z" fill="${scarf}"/>`;
     if (hairVisible && style === 'Long') s += r(21, 16, 22, 24, hairC);
@@ -338,6 +343,13 @@ const Art = (() => {
     if (hairVisible) s += animeHair(style, hairC, helmet && !helmet.set && baseName(helmet) === 'Crown');
     if (helmet) s += drawHelmet(helmet);
     s += `</g>`;
+    if (sick) {
+      // Quilt pulled up to the chest, a cool towel on the forehead and a warm mug.
+      let quilt = r(8, 47, 48, 29, '#2f6fd1') + r(8, 47, 48, 3, '#e8eef8');
+      for (let y = 52; y < 76; y += 6) for (let x = 10 + ((y / 6) % 2) * 6; x < 54; x += 12) quilt += r(x, y, 5, 3, '#4f8cf0');
+      s += quilt + r(22, 14, 20, 3, '#bfe9ff') + r(22, 14, 20, 1, '#ffffff');
+      s += `<g class="sick-mug">${r(42, 41, 7, 7, '#ff9a3c')}${r(49, 43, 2, 3, '#ff9a3c')}${r(42, 41, 7, 1, '#ffd2a1')}${r(43, 39, 1, 2, '#ffffff', 'class="steam" opacity=".6"')}${r(46, 37, 1, 2, '#ffffff', 'class="steam s2" opacity=".6"')}</g>` + r(40, 45, 3, 4, skin);
+    }
     if (shield) s += drawShield(shield);
     if (weapon) s += drawWeapon(weapon, weapon.set === 'ki' || weapon.set === 'mech' ? 0 : 24) + (weapon.set === 'ki' || weapon.set === 'mech' ? '' : r(43, 50, 6, 5, skin) + r(43, 52, 6, 1, '#000', 'opacity=".18"'));
     const petData = look.pet && state.pets ? state.pets[look.pet] : null;

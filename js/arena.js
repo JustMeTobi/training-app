@@ -82,19 +82,33 @@ const Arena = (() => {
     mount();
     if (busy) { pendingState = s; return; }
     const d = s.day, p = Game.progress(), level = Game.levelInfo(s.hero.totalXP).level;
-    const down = p.met && !d.rest;
+    const down = p.met && !d.rest && !d.sick;
     const lowHp = s.hero.hp / Game.heroMaxHP() < 0.3;
     const mood = down ? 'happy' : lowHp ? 'hurt' : 'normal';
-    const next = `${d.enemy.tier}|${d.rest}|${down}|${heroSig(s, level)}|${mood}`;
+    const next = `${d.enemy.tier}|${d.rest}|${d.sick}|${down}|${heroSig(s, level)}|${mood}`;
     if (next === sig) return;
     const themeChanged = sig.split('|')[0] !== String(d.enemy.tier) || !sig;
     sig = next;
     if (themeChanged) { bgEl.innerHTML = background(THEMES[d.enemy.tier] || 'meadow'); el.dataset.theme = THEMES[d.enemy.tier]; }
-    heroEl.innerHTML = Art.hero(s, level, { mood });
-    heroEl.className = `arena-hero ${d.rest ? 'resting' : ''} ${down ? 'proud' : ''}`;
+    heroEl.innerHTML = Art.hero(s, level, { mood, sick: !!d.sick });
+    heroEl.className = `arena-hero ${d.rest ? 'resting' : ''} ${d.sick ? 'sick' : ''} ${down ? 'proud' : ''}`;
     fireEl.hidden = !d.rest;
-    enemyEl.innerHTML = Art.enemy(d.enemy.tier, { sleeping: d.rest });
+    el.classList.toggle('sick-day', !!d.sick);
+    // A sick day sends the enemy home sick too: eyes closed, a thermometer and a blanket.
+    enemyEl.innerHTML = Art.enemy(d.enemy.tier, { sleeping: d.rest || !!d.sick }) + (d.sick ? `<div class="foe-sick">${SICK_PROPS}</div>` : '');
     enemyEl.className = `arena-enemy enemy-art ${down ? 'down down-' + (DEATH[d.enemy.tier] || 'fall') : ''}`;
+  }
+
+  const SICK_PROPS = `<svg class="thermo" viewBox="0 0 6 16" shape-rendering="crispEdges"><rect x="1" y="0" width="4" height="12" fill="#140c24"/><rect x="2" y="1" width="2" height="10" fill="#fff"/><rect x="2" y="5" width="2" height="6" fill="#ff4a4a"/><rect x="0" y="11" width="6" height="5" fill="#140c24"/><rect x="1" y="12" width="4" height="3" fill="#ff4a4a"/></svg><div class="foe-blanket"></div>`;
+  /* Sick day: finishing a recovery quest heals instead of attacking. */
+  function heal() {
+    return queue(async () => {
+      if (!el || !el.isConnected) return;
+      Sound.play('potion');
+      cls(heroEl, 'healing', 900);
+      for (let i = 0; i < 6; i++) spawn('arena-heal', { left: `${18 + Math.random() * 18}%`, 'animation-delay': `${i * 90}ms` }, '+', 1100);
+      await wait(700);
+    });
   }
 
   function queue(fn) {
@@ -244,5 +258,5 @@ const Arena = (() => {
   }
   function hideBubble() { clearInterval(typingTimer); if (bubbleEl) bubbleEl.hidden = true; }
 
-  return { mount, update, attack, defeat, monster, say, hideBubble, whenIdle, isBusy };
+  return { heal, mount, update, attack, defeat, monster, say, hideBubble, whenIdle, isBusy };
 })();

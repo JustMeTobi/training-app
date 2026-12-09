@@ -307,6 +307,8 @@ const Game = (() => {
   /* ---------- day ---------- */
   function newDay(key) {
     const lv = level(), diff = state.hero.difficulty;
+    // The first day after a sick day is a little easier, so you can ease back in.
+    const comeback = !!(state.day && state.day.sick);
     const rest = state.settings.restDay !== null && keyToDate(key).getDay() === state.settings.restDay;
     let req = requirements(lv, diff), pool;
     if (rest) {
@@ -315,7 +317,7 @@ const Game = (() => {
     } else {
       const customWorkouts = state.tasks.filter(t => t.kind === 'workout').length;
       const count = Math.max(1, req.workouts + 2 - Math.min(customWorkouts, 2));
-      pool = shuffle(WORKOUTS).slice(0, count).map(w => ({ w, scale: 1 }));
+      pool = shuffle(WORKOUTS).slice(0, count).map(w => ({ w, scale: comeback ? 0.75 : 1 }));
     }
     const workouts = pool.map(({ w, scale }) => makeWorkout(w, lv, diff, scale));
     state.tasks = state.tasks.filter(t => t.repeat !== 'once' || t.day >= key);
@@ -323,7 +325,7 @@ const Game = (() => {
     const enemy = makeEnemy(lv, diff);
     if (rest) { enemy.sleeping = true; enemy.attack = 0; }
     state.day = {
-      key, level: lv, req, workouts, rest,
+      key, level: lv, req, workouts, rest, sick: null, recovery: [], comeback: comeback && !rest,
       done: {}, enemy,
       challenge: { ...ch, xp: Math.round(effortXP('hard', lv, diff) * 1.5), gold: 40 + lv * 3 },
       lootGiven: false, bonusXP: 0, streakCounted: false,
@@ -331,7 +333,7 @@ const Game = (() => {
     };
   }
   function makeWorkout(w, lv, diff, scale = 1) {
-    return { id: uid(), exId: w.id, name: w.name, icon: w.icon, unit: w.unit, attr: w.attr, amount: workoutAmount(w, lv, diff, scale), xp: Math.round(workoutXP(w, lv, diff) * (scale < 1 ? 0.7 : 1)) };
+    return { id: uid(), exId: w.id, name: w.name, icon: w.icon, unit: w.unit, attr: w.attr, amount: workoutAmount(w, lv, diff, scale), xp: Math.round(workoutXP(w, lv, diff) * (scale < 0.7 ? 0.7 : 1)) };
   }
 
   function timerSeconds(unit, amount) {
@@ -349,12 +351,15 @@ const Game = (() => {
 
   function quests() {
     const d = state.day, diff = state.hero.difficulty;
-    const list = d.workouts.map(w => ({
+    const list = d.sick ? (d.recovery || []).map(id => RECOVERY_QUESTS.find(r => r.id === id)).filter(Boolean).map(r => ({
+      key: 'r:' + r.id, kind: 'recovery', title: r.title, icon: r.icon, attr: 'dis', detail: 'Recovery', xp: Math.round(effortXP('easy', d.level, diff) * 0.8), gold: 6, generated: true, timer: 0,
+    })) : d.workouts.map(w => ({
       key: 'w:' + w.id, kind: 'workout', title: w.name, icon: w.icon, exId: w.exId, attr: w.attr, amount: w.amount,
       detail: `${w.amount} ${w.unit}`, xp: w.xp, generated: true, timer: timerSeconds(w.unit, w.amount),
     }));
     for (const t of state.tasks) {
       if (!scheduledOn(t, d.key)) continue;
+      if (d.sick && t.kind === 'workout') continue;   // no workouts on a sick day; your tasks stay optional
       const ex = t.kind === 'workout' && t.exId ? exerciseInfo(t.exId) : null;
       const amt = ex && t.amount ? `${t.amount} ${ex.unit} · ` : '';
       list.push({
@@ -375,6 +380,12 @@ const Game = (() => {
   }
 
   function progress(day = state.day) {
+    if (day.sick) {
+      // Sick day: only recovery quests count, and you need 1 (Bad) or 2 (Mild).
+      const r = Object.values(day.done).filter(v => v.kind === 'recovery').length;
+      const need = SICK_LEVELS[day.sick].need;
+      return { workouts: 0, tasks: 0, recovery: r, need, pct: Math.min(1, r / need), met: r >= need };
+    }
     let w = 0, t = 0;
     for (const v of Object.values(day.done)) { if (v.quick) continue; v.kind === 'workout' ? w++ : t++; }
     const need = day.req.workouts + day.req.tasks;
@@ -472,6 +483,7 @@ const Game = (() => {
     state.hero.totalXP += xp;
     addGold(gold);
     state.stats[q.kind === 'workout' ? 'workouts' : 'tasks']++;
+    if (q.kind === 'recovery') state.stats.recoveryQuests = (state.stats.recoveryQuests || 0) + 1;
     state.attrs[q.attr] = (state.attrs[q.attr] || 0) + 1;
     if (q.exId && q.amount) state.stats.reps[q.exId] = Math.round(((state.stats.reps[q.exId] || 0) + q.amount) * 10) / 10;
     if (crit) state.stats.crits++;
@@ -538,11 +550,15 @@ const Game = (() => {
     const p = progress();
     if (p.met) {
       if (!d.bonusXP) {
-        d.bonusXP = goalBonusXP(d.level, state.hero.difficulty);
+        d.bonusXP = Math.round(goalBonusXP(d.level, state.hero.difficulty) * (d.sick ? 0.4 : 1));
         state.hero.totalXP += d.bonusXP;
         events.push({ type: 'bonus', amount: d.bonusXP });
       }
-      if (!d.streakCounted) {
+      if (!d.streakCounted && d.sick) {
+        // Sick days pause the streak: it doesn't break, but it doesn't grow either.
+        d.streakCounted = true;
+        state.stats.recoveries = (state.stats.recoveries || 0) + 1;
+      } else if (!d.streakCounted) {
         d.streakCounted = true;
         state.hero.streak++;
         state.hero.bestStreak = Math.max(state.hero.bestStreak, state.hero.streak);
@@ -555,7 +571,10 @@ const Game = (() => {
       }
       if (!d.lootGiven) {
         d.lootGiven = true;
-        if (d.rest) {
+        if (d.sick) {
+          addGold(20);
+          events.push({ type: 'defeat', enemy: d.enemy, item: null, gold: 20, rest: true, sick: true });
+        } else if (d.rest) {
           addGold(30);
           events.push({ type: 'defeat', enemy: d.enemy, item: null, gold: 30, rest: true });
         } else {
@@ -591,6 +610,7 @@ const Game = (() => {
     state.stats.goldEarned = Math.max(0, state.stats.goldEarned - (e.gold || 0));
     const k = e.kind === 'workout' ? 'workouts' : 'tasks';
     state.stats[k] = Math.max(0, state.stats[k] - 1);
+    if (e.kind === 'recovery') state.stats.recoveryQuests = Math.max(0, (state.stats.recoveryQuests || 0) - 1);
     if (e.attr) state.attrs[e.attr] = Math.max(0, (state.attrs[e.attr] || 0) - 1);
     if (e.exId) state.stats.reps[e.exId] = Math.max(0, Math.round(((state.stats.reps[e.exId] || 0) - (e.amount || 0)) * 10) / 10);
     if (e.crit) state.stats.crits = Math.max(0, state.stats.crits - 1);
@@ -958,9 +978,14 @@ const Game = (() => {
     const d = state.day;
     const report = { days: [], damage: 0, knockouts: 0, xpLost: 0, stolen: [], penalty: null, shieldUsed: 0 };
     const p = progress(d);
-    state.history.push({ key: d.key, met: p.met, workouts: p.workouts, tasks: p.tasks, done: p.workouts + p.tasks, enemy: d.enemy.name, rest: !!d.rest, items: dayItems(), reps: dayReps(d) });
+    state.history.push({ key: d.key, met: p.met, workouts: p.workouts, tasks: p.tasks, done: p.workouts + p.tasks, enemy: d.enemy.name, rest: !!d.rest, sick: d.sick || undefined, items: dayItems(), reps: dayReps(d) });
     logHabits(d.key, d.done);
-    if (p.met) {
+    if (d.sick) {
+      // Sick: never damage, never lose the streak. Recovering heals a lot.
+      const heal = p.met ? Math.round(heroMaxHP() * 0.4) : Math.round(heroMaxHP() * 0.1);
+      state.hero.hp = Math.min(heroMaxHP(), state.hero.hp + heal);
+      report.days.push({ key: d.key, met: p.met, enemy: d.enemy.name, heal, sick: true, dmg: 0 });
+    } else if (p.met) {
       const heal = d.rest ? Math.round(heroMaxHP() * 0.4) : Math.round(heroMaxHP() * 0.25);
       state.hero.hp = Math.min(heroMaxHP(), state.hero.hp + heal);
       report.days.push({ key: d.key, met: true, enemy: d.enemy.name, heal, rest: d.rest });
@@ -1007,7 +1032,7 @@ const Game = (() => {
   function stakes() {
     const p = progress();
     const info = levelInfo(state.hero.totalXP);
-    const dmg = p.met || state.day.rest ? 0 : armorReduce(Math.max(1, Math.round(state.day.enemy.attack * (1 - p.pct))));
+    const dmg = p.met || state.day.rest || state.day.sick ? 0 : armorReduce(Math.max(1, Math.round(state.day.enemy.attack * (1 - p.pct))));
     const hpAfter = state.hero.hp - dmg;
     const phoenix = gearStats().uniques.has('phoenix') && state.phoenixWeek !== weekKey();
     return { dmg, hpAfter, phoenix, knockout: hpAfter <= 0 && !phoenix, xpLoss: Math.floor(info.into / 2), met: p.met, shield: state.consumables.shield > 0 };
@@ -1025,6 +1050,44 @@ const Game = (() => {
   }
   function hasMotivation() { const m = state.motivation; return !!(m.why || m.dailyReward || m.streakReward || m.penalty); }
   function setSetting(k, v) { state.settings[k] = v; save(); }
+  /* ---------- sick day ---------- */
+  function sickDaysUsed() {
+    const today = state.day.key;
+    const recent = state.history.filter(h => h.sick && daysBetween(h.key, today) < 14 && h.key !== today).length;
+    return recent + (state.day.sick ? 1 : 0);
+  }
+  function sickLeft() { return Math.max(0, SICK_LIMIT - sickDaysUsed()); }
+  /* Why you can't switch to a sick day right now (or null if you can). */
+  function sickBlock() {
+    const d = state.day;
+    if (d.sick) return 'already';
+    if (d.rest) return 'rest';
+    if (Object.values(d.done).some(v => !v.quick)) return 'started';
+    if (sickLeft() <= 0) return 'limit';
+    return null;
+  }
+  function setSick(lvl) {
+    if (!SICK_LEVELS[lvl] || sickBlock()) return { ok: false, reason: sickBlock() };
+    const d = state.day, L = SICK_LEVELS[lvl];
+    const pool = shuffle(RECOVERY_QUESTS.filter(r => lvl === 'mild' || !r.mild));
+    // Always offer water + rest first; the rest are random.
+    const first = ['water', lvl === 'bad' ? 'nap' : 'warm'];
+    d.recovery = [...first, ...pool.map(r => r.id).filter(id => !first.includes(id))].slice(0, L.count);
+    d.sick = lvl;
+    d.enemy.sick = true;
+    d.combo = 0;
+    save();
+    return { ok: true };
+  }
+  function clearSick() {
+    const d = state.day;
+    if (!d.sick) return { ok: false };
+    if (Object.values(d.done).some(v => v.kind === 'recovery')) return { ok: false, reason: 'recovering' };
+    d.sick = null; d.recovery = []; d.enemy.sick = false;
+    save();
+    return { ok: true };
+  }
+
   function markDay(k) { if (state.day) { state.day[k] = true; save(); } }
 
   /* ---------- persistence ---------- */
@@ -1065,7 +1128,7 @@ const Game = (() => {
     if (s.day) {
       const d = s.day;
       d.quick ??= []; d.quickDone ??= 0;
-      d.combo ??= 0; d.lastAt ??= 0; d.swaps ??= 1; d.chest ??= 'closed'; d.rest ??= false;
+      d.combo ??= 0; d.lastAt ??= 0; d.swaps ??= 1; d.chest ??= 'closed'; d.rest ??= false; d.sick ??= null; d.recovery ??= [];
       if (!d.challenge) {
         const ch = CHALLENGES[hashStr(d.key + s.hero.name) % CHALLENGES.length];
         d.challenge = { ...ch, xp: Math.round(EFFORTS.hard.xp * 1.5 * DIFFICULTIES[s.hero.difficulty].xp), gold: 40 };
@@ -1147,7 +1210,7 @@ const Game = (() => {
   return {
     get state() { return state; },
     todayKey, keyToDate, weekKey, daysLeftInWeek, hashStr, levelInfo, xpToNext, rankFor, nextRank, maxHP, heroMaxHP, requirements,
-    gearBonus, gearStats, setCounts, hunterRank, makeSetItem, dropOdds, reforge, reforgePrice, setInfo, equippedItem, sellPrice, critChance, comboMult, comboActive, comboLeftMs,
+    gearBonus, gearStats, setCounts, hunterRank, setSick, clearSick, sickBlock, sickLeft, makeSetItem, dropOdds, reforge, reforgePrice, setInfo, equippedItem, sellPrice, critChance, comboMult, comboActive, comboLeftMs,
     quests, challengeQuest, quickQuests, rollQuick, acceptQuick, removeQuick, quickFullLeft, payGold, progress, complete, undo, swapWorkout, openChest, addTask, removeTask, equip, discard,
     buy, shopPrice, usePotion, skillPoints, spendSkill, resetSkills, lookUnlocked, setLook, checkAchievements,
     exerciseInfo, allExercises, resolveExercise, scheduledOn, upcomingTasks, tomorrowKey, habitInfo, setNote, dayItems, weekReview, lastWeekKey,

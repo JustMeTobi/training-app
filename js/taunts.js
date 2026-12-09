@@ -217,9 +217,19 @@ const Taunts = (() => {
   }
 
   /* situation: morning|day|evening|late|hit|crit|combo|idle|nervous|cocky|beaten|sleeping */
+  const SICK_LINES = [
+    'Ugh… not fair, I wanted to fight today… *sniff*',
+    '*achoo!* Don\'t look at me. I\'m on sick leave too.',
+    'Get better fast, {name}. I want a fair fight. *cough*',
+    'Fine. Truce. Drink your water. *blows nose*',
+    'Even villains need soup days… *shivers*',
+    'You rest, I rest. Tomorrow we fight. Deal?',
+  ];
   function line(situation, ctx) {
     const mode = ctx.mode || 'normal';
     if (mode === 'off') return null;
+    // Sick day: the enemy got sick too and is grumpy about it.
+    if (situation === 'sick') return fill(choose(SICK_LINES), ctx);
     const savage = mode === 'savage';
     const set = LINES[PERSONALITY[ctx.tier] || 'silly'];
     const greet = ['morning', 'day', 'evening', 'late'].includes(situation);

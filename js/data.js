@@ -455,3 +455,24 @@ const HUNTER_RANKS = [
   { rank: 'A', level: 28, color: '#ff8a1e', title: 'A-Rank Hunter', blurb: 'Elite. Your discipline is a weapon.' },
   { rank: 'S', level: 40, color: '#ffc93c', title: 'S-Rank Hunter', blurb: 'The strongest. Few ever reach S.' },
 ];
+
+/* Sick day: recovery quests instead of workouts. mild: only offered on a Mild sick day. */
+const SICK_LIMIT = 3;          // sick days per 14 days
+const SICK_LEVELS = {
+  mild: { label: 'Mild', icon: '🤧', desc: 'A cold, but still up and about', need: 2, count: 4 },
+  bad:  { label: 'Bad',  icon: '🤒', desc: 'Fever, staying in bed', need: 1, count: 3 },
+};
+const RECOVERY_QUESTS = [
+  { id: 'water',   icon: '💧', title: 'Drink 6 glasses of water' },
+  { id: 'nap',     icon: '😴', title: 'Take a nap or go to bed early' },
+  { id: 'warm',    icon: '🍵', title: 'Have tea, soup or something warm' },
+  { id: 'meds',    icon: '💊', title: 'Take your medicine or check your temperature' },
+  { id: 'air',     icon: '🪟', title: 'Air out your room for 10 minutes' },
+  { id: 'shower',  icon: '🚿', title: 'Take a warm shower' },
+  { id: 'fruit',   icon: '🍊', title: 'Eat some fruit or veggies' },
+  { id: 'screens', icon: '📵', title: '30 minutes of rest with no screens' },
+  { id: 'breathe', icon: '🧘', title: '5 minutes of slow breathing' },
+  { id: 'walk',    icon: '🚶', title: 'A short, gentle walk', mild: true },
+  { id: 'hands',   icon: '🤧', title: 'Wash your hands and clear the tissues' },
+];
+ACHIEVEMENTS.push({ id: 'sick_1', icon: '🩹', name: 'Get-Well Soon', desc: 'Finish your recovery quests on a sick day', test: s => (s.stats.recoveries || 0) >= 1 });
