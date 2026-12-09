@@ -235,6 +235,7 @@
         <b id="day-countdown">${countdownText()}</b>
       </div>
       ${stakesWrap(d.sick ? sickBox(p) : d.rest ? restBox(p) : stakesBox(), d, p)}
+      ${!d.sick && !Game.sickBlock() ? '<button type="button" class="link-btn sick-link" id="sick-link">🤒 Feeling sick?</button>' : ''}
       <button class="btn ${Game.hasMotivation() ? 'btn-ghost' : 'btn-primary'} btn-block-sm" id="reasons-btn">${Game.hasMotivation() ? '✏️ My reasons & rewards' : '🎯 Set your reason, rewards & forfeit'}</button>`;
     if (startPct !== pct) {
       // Drain the bar smoothly once the attack lands.
@@ -261,7 +262,7 @@
         <li>No workouts today, and the enemy is home sick too: <b>no damage tonight</b>.</li>
         <li>${p.met ? '✅ Recovery done. You\'ll heal 40% HP tomorrow.' : `Finish <b>${p.need} recovery quest${p.need > 1 ? 's' : ''}</b> to heal 40% HP tomorrow.`}</li>
         <li>🔥 Your streak is paused: it won't break, and it won't grow today.</li>
-        <li class="muted">${Game.sickLeft()} sick day${Game.sickLeft() === 1 ? '' : 's'} left in the last 2 weeks.</li>
+        ${d.sickDay >= LONG_SICK ? `<li>💚 Sick day ${d.sickDay}. No pressure: the only quest is getting better. When you're back, a welcome-back gift is waiting.</li>` : d.sickDay > 1 ? `<li class="muted">Sick day ${d.sickDay}. Hang in there.</li>` : ''}
       </ul>
       ${p.recovery ? '' : '<button class="btn btn-small btn-ghost" id="unsick-btn">💪 Feeling better? Back to a normal day</button>'}
     </div>`;
@@ -1351,7 +1352,8 @@ grant select, insert, update on public.saves to authenticated;`;
         <ul class="brief-goals">${row('💊', 'Recovery quests', p.recovery, p.need, 0)}</ul>
         <ul class="brief-list">${list.map((q, i) => `<li style="--i:${i + 1}">${q.icon} ${esc(q.title)}</li>`).join('')}</ul>
         <div class="brief-box reward"><b>REWARD</b><span>Heal 40% HP · a little XP and gold</span></div>
-        <div class="brief-box calm"><b>NOTE</b><span>No workouts and no penalty today. Your streak is paused, not lost. Rest well.</span></div>`;
+        <div class="brief-box calm"><b>NOTE</b><span>No workouts and no penalty today. Your streak is paused, not lost. Rest well.</span></div>
+        ${d.sickDay >= LONG_SICK ? `<div class="brief-box calm"><b>DAY ${d.sickDay}</b><span>Being sick this long is rough. Just one easy quest today, nothing else counts. If it doesn't get better, it's worth checking in with a doctor. A welcome-back gift is waiting when you're well.</span></div>` : ''}`;
     }
     const list = Game.quests().filter(q => !q.done).slice(0, 4);
     const rows = d.rest
@@ -1360,7 +1362,8 @@ grant select, insert, update on public.saves to authenticated;`;
     return `${top}
       <h2 class="brief-title">DAILY QUEST HAS ARRIVED</h2>
       <p class="brief-sub">${d.rest ? 'Recover your strength.' : `Defeat the <b>${esc(Art.enemyName(d.enemy))}</b>.`}</p>
-      ${d.comeback ? '<p class="brief-comeback">💚 Comeback day: workouts are 25% easier after being sick.</p>' : ''}
+      ${d.welcomeGift ? `<div class="brief-box reward welcome"><b>WELCOME BACK</b><span>You made it through ${d.welcomeGift.days} sick days. Here's a gift: <em>+${d.welcomeGift.gold} gold</em> and <em>a health potion</em>.</span></div>` : ''}
+      ${d.comeback ? `<p class="brief-comeback">💚 Comeback day: workouts are 25% easier${d.comebackLeft > 1 ? ' today and tomorrow' : ''} after being sick.</p>` : ''}
       <div class="brief-foe">${Art.enemy(d.enemy.tier, { sleeping: d.rest })}</div>
       <ul class="brief-goals">${rows.join('')}</ul>
       ${list.length && !d.rest ? `<ul class="brief-list">${list.map((q, i) => `<li style="--i:${i + 2}">${q.icon || '•'} ${esc(q.title)}${q.detail && q.generated ? ` <small>${esc(q.detail)}</small>` : ''}</li>`).join('')}</ul>` : ''}
@@ -1370,9 +1373,29 @@ grant select, insert, update on public.saves to authenticated;`;
   function briefActions() {
     const d = Game.state.day, block = Game.sickBlock();
     if (d.sick) return '<button class="btn btn-primary btn-block" data-close>Rest up</button>';
-    const left = Game.sickLeft();
+    const n = Game.sickDayNumber();
     return `<button class="btn btn-primary btn-block" data-close>Accept quest</button>
-      ${block === 'rest' ? '' : `<button class="btn btn-ghost btn-block sick-btn" id="brief-sick" ${block ? 'disabled' : ''}>🤒 I'm sick today <small>${block === 'limit' ? 'no sick days left (3 per 2 weeks)' : `${left} sick day${left === 1 ? '' : 's'} left`}</small></button>`}`;
+      ${block === 'rest' ? '' : `<button class="btn btn-ghost btn-block sick-btn" id="brief-sick" ${block ? 'disabled' : ''}>🤒 ${n > 1 ? 'Still sick' : 'I\'m sick today'} <small>${n > 1 ? `this would be sick day ${n}` : 'workouts off, recovery quests instead'}</small></button>`}`;
+  }
+  function sickChoiceHTML(backId) {
+    const long = Game.sickDayNumber() >= LONG_SICK;
+    return `<p class="sick-ask">How bad is it?</p>
+      <div class="sick-choice">${Object.entries(SICK_LEVELS).map(([k, L]) => { const need = long ? 1 : L.need; return `<button class="sick-opt" data-sick="${k}"><span>${L.icon}</span><b>${L.label}</b><small>${L.desc}</small><small class="muted">${need} recovery quest${need > 1 ? 's' : ''} needed</small></button>`; }).join('')}</div>
+      <button class="btn btn-ghost btn-small" id="${backId}">Never mind, I'm fine</button>`;
+  }
+  /* Called in sick later in the day (from the battle card). */
+  function sickModal() {
+    const m = modal(`<div class="modal-burst">🤒</div><h2>Feeling sick?</h2>
+      <p class="muted">Today turns into a sick day: workouts are removed, your tasks become optional, and the enemy won't attack tonight.</p>
+      <div class="modal-actions brief-actions">${sickChoiceHTML('sick-back')}</div>`, { sys: 'STATUS CHECK', cls: 'brief-window' });
+    m.root.querySelector('#sick-back').addEventListener('click', m.close);
+    m.root.querySelectorAll('[data-sick]').forEach(b => b.addEventListener('click', () => {
+      const r = Game.setSick(b.dataset.sick);
+      m.close();
+      if (!r.ok) { toast('A sick day isn\'t possible right now.'); return; }
+      Sound.play('potion'); renderAll(); Arena.update(Game.state); speak('sick');
+      toast('🤒 Sick day on. Rest up and drink some water!');
+    }));
   }
   function dailyBrief() {
     enqueueModal((done) => {
@@ -1384,9 +1407,7 @@ grant select, insert, update on public.saves to authenticated;`;
       actions.addEventListener('click', (e) => {
         if (e.target.closest('#brief-sick')) {
           Sound.play('click');
-          actions.innerHTML = `<p class="sick-ask">How bad is it?</p>
-            <div class="sick-choice">${Object.entries(SICK_LEVELS).map(([k, L]) => `<button class="sick-opt" data-sick="${k}"><span>${L.icon}</span><b>${L.label}</b><small>${L.desc}</small><small class="muted">${L.need} recovery quest${L.need > 1 ? 's' : ''} needed</small></button>`).join('')}</div>
-            <button class="btn btn-ghost btn-small" id="brief-back">Never mind, I'm fine</button>`;
+          actions.innerHTML = sickChoiceHTML('brief-back');
           return;
         }
         if (e.target.closest('#brief-back')) { actions.innerHTML = briefActions(); wireClose(); return; }
@@ -2029,6 +2050,7 @@ grant select, insert, update on public.saves to authenticated;`;
     $('#hero-card').addEventListener('click', (e) => { if (e.target.closest('#potion-btn')) drinkPotion(); });
     $('#battle-card').addEventListener('click', (e) => {
       if (e.target.closest('#reasons-btn')) reasonsModal();
+      if (e.target.closest('#sick-link')) { Sound.play('click'); sickModal(); return; }
       if (e.target.closest('#unsick-btn')) {
         const r = Game.clearSick();
         if (r.ok) { Sound.play('levelup'); renderAll(); Arena.update(Game.state); toast('💪 Glad you feel better! Back to a normal day.'); greet(); }

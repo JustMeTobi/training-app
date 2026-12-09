@@ -457,7 +457,7 @@ const HUNTER_RANKS = [
 ];
 
 /* Sick day: recovery quests instead of workouts. mild: only offered on a Mild sick day. */
-const SICK_LIMIT = 3;          // sick days per 14 days
+const LONG_SICK = 4;           // from sick day 4 on, sick mode is pure encouragement: only 1 easy quest, a welcome-back gift after
 const SICK_LEVELS = {
   mild: { label: 'Mild', icon: '🤧', desc: 'A cold, but still up and about', need: 2, count: 4 },
   bad:  { label: 'Bad',  icon: '🤒', desc: 'Fever, staying in bed', need: 1, count: 3 },
@@ -475,4 +475,5 @@ const RECOVERY_QUESTS = [
   { id: 'walk',    icon: '🚶', title: 'A short, gentle walk', mild: true },
   { id: 'hands',   icon: '🤧', title: 'Wash your hands and clear the tissues' },
 ];
+ACHIEVEMENTS.push({ id: 'sick_back', icon: '🌤️', name: 'Back on Your Feet', desc: 'Come back after being sick for 3 or more days', test: s => (s.stats.longRecoveries || 0) >= 1 });
 ACHIEVEMENTS.push({ id: 'sick_1', icon: '🩹', name: 'Get-Well Soon', desc: 'Finish your recovery quests on a sick day', test: s => (s.stats.recoveries || 0) >= 1 });

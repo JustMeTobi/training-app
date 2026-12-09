@@ -308,7 +308,20 @@ const Game = (() => {
   function newDay(key) {
     const lv = level(), diff = state.hero.difficulty;
     // The first day after a sick day is a little easier, so you can ease back in.
-    const comeback = !!(state.day && state.day.sick);
+    // After a long illness (3+ sick days) you get 2 easier days and a welcome-back gift.
+    const prev = state.day;
+    let comebackLeft = 0, gift = null;
+    if (prev && prev.sick) {
+      const run = sickRun(key);
+      comebackLeft = run >= 3 ? 2 : 1;
+      if (run >= 3) {
+        gift = { gold: 50 + lv * 5, potion: 1, days: run };
+        addGold(gift.gold, false);
+        state.consumables.potion = (state.consumables.potion || 0) + 1;
+        state.stats.longRecoveries = (state.stats.longRecoveries || 0) + 1;
+      }
+    } else if (prev && prev.comebackLeft > 1) comebackLeft = prev.comebackLeft - 1;
+    const comeback = comebackLeft > 0;
     const rest = state.settings.restDay !== null && keyToDate(key).getDay() === state.settings.restDay;
     let req = requirements(lv, diff), pool;
     if (rest) {
@@ -325,7 +338,7 @@ const Game = (() => {
     const enemy = makeEnemy(lv, diff);
     if (rest) { enemy.sleeping = true; enemy.attack = 0; }
     state.day = {
-      key, level: lv, req, workouts, rest, sick: null, recovery: [], comeback: comeback && !rest,
+      key, level: lv, req, workouts, rest, sick: null, recovery: [], comeback: comeback && !rest, comebackLeft, welcomeGift: gift,
       done: {}, enemy,
       challenge: { ...ch, xp: Math.round(effortXP('hard', lv, diff) * 1.5), gold: 40 + lv * 3 },
       lootGiven: false, bonusXP: 0, streakCounted: false,
@@ -383,7 +396,7 @@ const Game = (() => {
     if (day.sick) {
       // Sick day: only recovery quests count, and you need 1 (Bad) or 2 (Mild).
       const r = Object.values(day.done).filter(v => v.kind === 'recovery').length;
-      const need = SICK_LEVELS[day.sick].need;
+      const need = day.sickNeed || SICK_LEVELS[day.sick].need;
       return { workouts: 0, tasks: 0, recovery: r, need, pct: Math.min(1, r / need), met: r >= need };
     }
     let w = 0, t = 0;
@@ -1051,19 +1064,25 @@ const Game = (() => {
   function hasMotivation() { const m = state.motivation; return !!(m.why || m.dailyReward || m.streakReward || m.penalty); }
   function setSetting(k, v) { state.settings[k] = v; save(); }
   /* ---------- sick day ---------- */
-  function sickDaysUsed() {
-    const today = state.day.key;
-    const recent = state.history.filter(h => h.sick && daysBetween(h.key, today) < 14 && h.key !== today).length;
-    return recent + (state.day.sick ? 1 : 0);
+  /* How many sick days in a row, ending the day before `key` (from history). */
+  function sickRun(key = state.day.key) {
+    let n = 0, expect = key;
+    for (let i = state.history.length - 1; i >= 0; i--) {
+      const h = state.history[i];
+      const prevKey = (() => { const dt = keyToDate(expect); dt.setDate(dt.getDate() - 1); return todayKey(dt); })();
+      if (h.key !== prevKey || !h.sick) break;
+      n++; expect = h.key;
+    }
+    return n;
   }
-  function sickLeft() { return Math.max(0, SICK_LIMIT - sickDaysUsed()); }
-  /* Why you can't switch to a sick day right now (or null if you can). */
+  /* Which sick day today is (1 = first), or the one it would be if you called in sick. */
+  function sickDayNumber() { return sickRun(state.day.key) + 1; }
+  /* Why you can't switch to a sick day right now (or null if you can). There's no limit: being sick is never punished. */
   function sickBlock() {
     const d = state.day;
     if (d.sick) return 'already';
     if (d.rest) return 'rest';
     if (Object.values(d.done).some(v => !v.quick)) return 'started';
-    if (sickLeft() <= 0) return 'limit';
     return null;
   }
   function setSick(lvl) {
@@ -1074,6 +1093,9 @@ const Game = (() => {
     const first = ['water', lvl === 'bad' ? 'nap' : 'warm'];
     d.recovery = [...first, ...pool.map(r => r.id).filter(id => !first.includes(id))].slice(0, L.count);
     d.sick = lvl;
+    d.sickDay = sickDayNumber();
+    // A long illness (day 4+) only asks for 1 easy recovery quest: it's about getting better, nothing else.
+    d.sickNeed = d.sickDay >= LONG_SICK ? 1 : L.need;
     d.enemy.sick = true;
     d.combo = 0;
     save();
@@ -1210,7 +1232,7 @@ const Game = (() => {
   return {
     get state() { return state; },
     todayKey, keyToDate, weekKey, daysLeftInWeek, hashStr, levelInfo, xpToNext, rankFor, nextRank, maxHP, heroMaxHP, requirements,
-    gearBonus, gearStats, setCounts, hunterRank, setSick, clearSick, sickBlock, sickLeft, makeSetItem, dropOdds, reforge, reforgePrice, setInfo, equippedItem, sellPrice, critChance, comboMult, comboActive, comboLeftMs,
+    gearBonus, gearStats, setCounts, hunterRank, setSick, clearSick, sickBlock, sickDayNumber, makeSetItem, dropOdds, reforge, reforgePrice, setInfo, equippedItem, sellPrice, critChance, comboMult, comboActive, comboLeftMs,
     quests, challengeQuest, quickQuests, rollQuick, acceptQuick, removeQuick, quickFullLeft, payGold, progress, complete, undo, swapWorkout, openChest, addTask, removeTask, equip, discard,
     buy, shopPrice, usePotion, skillPoints, spendSkill, resetSkills, lookUnlocked, setLook, checkAchievements,
     exerciseInfo, allExercises, resolveExercise, scheduledOn, upcomingTasks, tomorrowKey, habitInfo, setNote, dayItems, weekReview, lastWeekKey,

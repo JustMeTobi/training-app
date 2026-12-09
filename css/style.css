@@ -1166,3 +1166,6 @@ body { background: radial-gradient(900px 500px at 15% -10%, #173a80 0%, transpar
 .foe-sick .thermo { position: absolute; width: 9%; min-width: 10px; top: 30%; left: 42%; transform: rotate(-35deg); }
 .foe-blanket { position: absolute; left: 6%; right: 6%; bottom: 2%; height: 34%; border-radius: 8px 8px 4px 4px; background: repeating-linear-gradient(90deg, #7a3e9a 0 10px, #9a5ac0 10px 20px); box-shadow: 0 0 0 2px #140c24; }
 .cal-cell.sick { background: #0b2a44; border-color: #2fb6ff88; }
+.sick-link { display: block; margin: -.2rem auto .5rem; font-size: .8rem; color: #9fe6ff; opacity: .85; }
+.sick-link:hover { opacity: 1; }
+.brief-box.welcome { animation-delay: .3s; }
