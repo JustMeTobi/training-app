@@ -1174,8 +1174,10 @@ body { background: radial-gradient(900px 500px at 15% -10%, #173a80 0%, transpar
 .push-note { font-size: .84rem; background: #0b2440; border: 1px dashed #2fb6ff88; border-radius: 10px; padding: .55rem .7rem; margin: .2rem 0; }
 .push-row { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; margin: .2rem 0 .3rem; }
 .push-on-chip { border-color: #22c55e; color: #86efac; }
-.push-times { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .4rem; margin: .3rem 0; }
-.push-times label { display: grid; gap: .15rem; }
-.push-times small { color: var(--muted); font-size: .7rem; }
-.push-times .time-input { width: 100%; min-width: 0; }
-@media (max-width: 420px) { .push-times { grid-template-columns: 1fr 1fr; } }
+.push-times { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem .6rem; margin: .4rem 0; }
+.push-times label { display: grid; gap: .2rem; min-width: 0; }
+.push-times small { color: var(--muted); font-size: .72rem; }
+/* iPhone/Android draw time pickers with their own minimum width; reset it so each box stays inside its column. */
+.push-times .time-input { display: block; box-sizing: border-box; width: 100%; min-width: 0; max-width: 100%; -webkit-appearance: none; appearance: none; text-align: left; padding: .5rem .6rem; min-height: 2.6rem; line-height: 1.4; }
+.push-times .time-input::-webkit-date-and-time-value { text-align: left; }
+@media (min-width: 900px) { .push-times { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
