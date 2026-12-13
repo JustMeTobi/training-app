@@ -887,12 +887,13 @@
     }).join('');
     $('#tab-hero').innerHTML = `
       ${fold('stats', '📊 Hero stats', '', `<p class="muted">These grow from what you actually do in real life.</p><div class="attrs">${attrs}</div>`, { cls: 'card' })}
-      ${fold('skills', '🌳 Skills', `<span class="chip ${sp.free ? 'chip-gold' : ''}">${sp.free} point${sp.free === 1 ? '' : 's'} to spend</span>`, `
+      ${fold('skills', '🌳 Skills', sp.free ? `<span class="chip chip-gold">${sp.free} to spend</span>` : '', `
         <p class="muted">You get a skill point every 5 levels (${sp.total} earned so far).${sp.total ? '' : ' Your first one comes at level 5.'}</p>
         <div class="skills">${skills}</div>
         ${sp.spent ? '<button class="btn btn-ghost btn-small mt" id="reset-skills">↩️ Reset skill points</button>' : ''}`, { cls: 'card' })}
       ${fold('achievements', '🏅 Achievements', `<span class="chip">${got} / ${ACHIEVEMENTS.length}</span>`, `<div class="ach-grid">${achs}</div>`, { cls: 'card', open: false })}
       ${fold('bestiary', '📖 Bestiary', `<span class="chip">${Object.keys(s.bestiary).length} / ${ENEMIES.length}</span>`, `<div class="beast-grid">${beasts}</div>`, { cls: 'card', open: false })}`;
+    sectionize($('#tab-hero'), 'hero', 'stats');
   }
 
   /* ================= journey tab ================= */
