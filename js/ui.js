@@ -2263,10 +2263,26 @@ grant select, insert, update on public.saves to authenticated;`;
 
   /* ================= events ================= */
   function switchTab(tab) {
+    const changed = currentTab !== tab;
     currentTab = tab;
-    document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === tab));
-    document.querySelectorAll('.tab-panel').forEach(p => { p.hidden = p.id !== `tab-${tab}`; });
+    document.querySelectorAll('.tab').forEach(t => { t.classList.toggle('active', t.dataset.tab === tab); t.setAttribute('aria-selected', t.dataset.tab === tab); });
+    document.querySelectorAll('.tab-panel').forEach(p => { p.hidden = p.id !== `tab-${tab}`; if (!p.hidden && changed) animate(p, 'sec-in'); });
+    placeTabGlider(changed);
   }
+  /* Main tab bar: the glowing highlight glides to the chosen tab. */
+  function placeTabGlider(smooth) {
+    const bar = document.querySelector('.tabs');
+    if (!bar) return;
+    let g = bar.querySelector('.tabs-glider');
+    if (!g) { g = document.createElement('span'); g.className = 'tabs-glider'; g.setAttribute('aria-hidden', 'true'); bar.prepend(g); }
+    const t = bar.querySelector('.tab.active');
+    if (!t || !t.offsetWidth) return;
+    g.style.transition = smooth ? '' : 'none';
+    g.style.width = t.offsetWidth + 'px'; g.style.height = t.offsetHeight + 'px';
+    g.style.transform = `translate(${t.offsetLeft}px, ${t.offsetTop}px)`;
+    if (!smooth) { void g.offsetWidth; g.style.transition = ''; }
+  }
+  window.addEventListener('resize', () => placeTabGlider(false));
   function renderSoundToggle() {
     const b = $('#sound-toggle');
     b.textContent = Sound.muted ? '🔇' : '🔊';
