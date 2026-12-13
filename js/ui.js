@@ -2266,7 +2266,13 @@ grant select, insert, update on public.saves to authenticated;`;
     const changed = currentTab !== tab;
     currentTab = tab;
     document.querySelectorAll('.tab').forEach(t => { t.classList.toggle('active', t.dataset.tab === tab); t.setAttribute('aria-selected', t.dataset.tab === tab); });
-    document.querySelectorAll('.tab-panel').forEach(p => { p.hidden = p.id !== `tab-${tab}`; if (!p.hidden && changed) animate(p, 'sec-in'); });
+    document.querySelectorAll('.tab-panel').forEach(p => {
+      p.hidden = p.id !== `tab-${tab}`;
+      if (p.hidden) return;
+      if (changed) animate(p, 'sec-in');
+      // Menus drawn while this tab was hidden have no size yet: place their highlights now.
+      requestAnimationFrame(() => p.querySelectorAll('.sec-bar, .lt-bar').forEach(bar => { const on = bar.querySelector('.sec-btn.on, .lt-btn.on'); glide(bar, on, false); centerIn(bar, on, false); }));
+    });
     placeTabGlider(changed);
   }
   /* Main tab bar: the glowing highlight glides to the chosen tab. */

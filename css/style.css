@@ -754,7 +754,7 @@ body.shake { animation: shake .4s ease-out; }
 @media (max-width: 480px) { .quest.done { grid-template-columns: auto 1fr auto; } }
 .cal-cell { color: inherit; font: inherit; cursor: pointer; padding: 0; }
 .cal-cell:disabled { cursor: default; }
-.cal-cell:not(:disabled):hover { border-color: var(--gold); }
+button.cal-cell:not(:disabled):hover { border-color: var(--gold); }
 .cal-note { position: absolute; bottom: 1px; right: 2px; font-size: .55rem; font-style: normal; }
 .day-items, .day-reps, .review-tips { text-align: left; padding: 0; list-style: none; display: grid; gap: .3rem; margin: .5rem 0; }
 .day-items li { background: #08112a; border: 1px solid var(--line); border-radius: 10px; padding: .45rem .65rem; display: grid; gap: .15rem; font-size: .88rem; }
@@ -1248,7 +1248,7 @@ body { background: radial-gradient(900px 500px at 15% -10%, #173a80 0%, transpar
   background: linear-gradient(180deg, rgba(23, 40, 86, .92), rgba(10, 18, 44, .92)); border: 1px solid rgba(120, 160, 255, .18);
   box-shadow: 0 10px 28px -12px #000c, inset 0 1px 0 rgba(255, 255, 255, .06); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
 .sec-bar, .lt-bar { position: relative; display: flex; flex-wrap: nowrap; gap: .2rem; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch;
-  mask-image: linear-gradient(90deg, transparent 0, #000 14px, #000 calc(100% - 14px), transparent 100%); -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 14px, #000 calc(100% - 14px), transparent 100%); padding: 0 6px; }
+  mask-image: linear-gradient(90deg, transparent 0, #000 8px, #000 calc(100% - 8px), transparent 100%); -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 8px, #000 calc(100% - 8px), transparent 100%); padding: 0 8px; }
 .sec-bar::-webkit-scrollbar, .lt-bar::-webkit-scrollbar { display: none; }
 .sec-glider, .lt-glider { position: absolute; left: 0; top: 0; width: 0; height: 0; border-radius: 13px; pointer-events: none; z-index: 0;
   background: linear-gradient(135deg, #ffb35c, #ff7a18 55%, #e0560a); box-shadow: 0 6px 18px -4px #ff7a18aa, inset 0 1px 0 rgba(255, 255, 255, .45);
@@ -1308,3 +1308,20 @@ body { background: radial-gradient(900px 500px at 15% -10%, #173a80 0%, transpar
 .quest-btn:hover { border-color: #ff9a3c; background: var(--card); box-shadow: 0 0 0 1px #ff9a3c55, 0 0 16px -4px #ff9a3c66, inset 0 1px 0 rgba(255, 255, 255, .05); }
 .quest-btn:hover .check { border-color: #ff9a3c; background: rgba(255, 154, 60, .12); }
 .quest-list { gap: .6rem; }
+
+/* ================= same polish across the app (matches the quest cards) ================= */
+/* Cards and panels: a faint top highlight. */
+:is(.item, .shop-item, .pet-card, .habit, .set-card, .ach, .beast, .skill, .attr, .supply, .power, .slot, .cal-cell, .chest-banner, .quick-btn, .diff-card, .sick-opt, .q-action) {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .04);
+  transition: transform .12s, border-color .2s, box-shadow .2s;
+}
+/* Anything you can tap: orange border and a soft orange glow on hover / press. */
+:is(.slot, button.cal-cell:not(:disabled), .chest-banner, .quick-btn, .q-action, .btn-ghost:not(:disabled), .look-opt:not(:disabled):not(.on), .diff-card, .sick-opt, .pet-move-btn.ready, .lt-panel .swatch):hover,
+:is(.slot, button.cal-cell:not(:disabled), .chest-banner, .quick-btn, .q-action, .btn-ghost:not(:disabled), .look-opt:not(:disabled):not(.on), .diff-card, .sick-opt, .pet-move-btn.ready):active {
+  border-color: #ff9a3c;
+  box-shadow: 0 0 0 1px #ff9a3c55, 0 0 16px -4px #ff9a3c66, inset 0 1px 0 rgba(255, 255, 255, .05);
+}
+.btn-ghost:not(:disabled):hover { color: var(--text); }
+/* A little more space between items in lists, like the quest list. */
+.items, .shop-list, .pets, .habits, .sets { gap: .6rem; }
+.ach-grid, .beast-grid, .skills, .attrs { gap: .6rem; }
