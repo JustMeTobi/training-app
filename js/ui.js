@@ -720,7 +720,10 @@
         <div class="look-grid">
           <div class="look-preview">${Art.hero(s, Game.levelInfo(s.hero.totalXP).level)}</div>
           <div class="look-controls">
+            <div class="look-row"><span>Body</span><div class="opts">${LOOKS.bodies.map((h, i) => `<button class="look-opt ${i === (L.body || 0) ? 'on' : ''}" data-look="body" data-val="${i}">${h}</button>`).join('')}</div></div>
             <div class="look-row"><span>Hair</span><div class="opts">${LOOKS.hairStyles.map((h, i) => `<button class="look-opt ${i === L.hair ? 'on' : ''}" data-look="hair" data-val="${i}">${h}</button>`).join('')}</div></div>
+            <div class="look-row"><span>Facial hair</span><div class="opts">${LOOKS.beards.map((h, i) => `<button class="look-opt ${i === (L.beard || 0) ? 'on' : ''}" data-look="beard" data-val="${i}">${h}</button>`).join('')}</div></div>
+            <div class="look-row"><span>Glasses</span><div class="opts">${LOOKS.glasses.map((h, i) => `<button class="look-opt ${i === (L.glasses || 0) ? 'on' : ''}" data-look="glasses" data-val="${i}">${h}</button>`).join('')}</div></div>
             <div class="look-row"><span>Hair color</span><div class="opts">${swatch('hairColor', LOOKS.hairColors, L.hairColor)}</div></div>
             <div class="look-row"><span>Eyes</span><div class="opts">${LOOKS.eyes.map(k => `<button class="swatch ${(L.eyes || 'blue') === k ? 'on' : ''}" style="background:${LOOKS.eyeColors[k]}" data-look="eyes" data-val="${k}" aria-label="${k} eyes"></button>`).join('')}</div></div>
             <div class="look-row"><span>Skin</span><div class="opts">${swatch('skin', LOOKS.skins, L.skin)}</div></div>
@@ -2129,23 +2132,27 @@ grant select, insert, update on public.saves to authenticated;`;
       m.root.querySelectorAll('[data-pick]').forEach(x => x.classList.toggle('selected', x === b));
     }));
     // Hero creator: live preview of the anime hero (no gear yet; the wooden sword comes after you start).
-    const look = { hair: 0, hairColor: 0, skin: 0, eyes: 'blue', scarf: LOOKS.scarves[0] };
+    const look = { hair: 0, hairColor: 0, skin: 0, eyes: 'blue', scarf: LOOKS.scarves[0], body: 0, beard: 0, glasses: 0 };
     const drawCreator = () => {
       m.root.querySelector('#creator-preview').innerHTML = Art.hero({ look }, 1, { noGear: true, mood: 'happy' });
       const sw = (attr, list, val, color = c => c) => list.map((c, i) => { const v = typeof val === 'number' ? i : c; return `<button type="button" class="swatch ${v === val ? 'on' : ''}" style="background:${color(c)}" data-cl="${attr}" data-val="${v}" aria-label="${attr} ${i + 1}"></button>`; }).join('');
       m.root.querySelector('#creator-controls').innerHTML = `
+        <div class="look-row"><span>Body</span><div class="opts">${LOOKS.bodies.map((h, i) => `<button type="button" class="look-opt ${i === look.body ? 'on' : ''}" data-cl="body" data-val="${i}">${h}</button>`).join('')}</div></div>
         <div class="look-row"><span>Hair</span><div class="opts">${LOOKS.hairStyles.map((h, i) => `<button type="button" class="look-opt ${i === look.hair ? 'on' : ''}" data-cl="hair" data-val="${i}">${h}</button>`).join('')}</div></div>
         <div class="look-row"><span>Hair color</span><div class="opts">${sw('hairColor', LOOKS.hairColors, look.hairColor)}</div></div>
         <div class="look-row"><span>Eyes</span><div class="opts">${sw('eyes', LOOKS.eyes, look.eyes, k => LOOKS.eyeColors[k])}</div></div>
         <div class="look-row"><span>Skin</span><div class="opts">${sw('skin', LOOKS.skins, look.skin)}</div></div>
-        <div class="look-row"><span>Scarf</span><div class="opts">${sw('scarf', LOOKS.scarves, look.scarf)}</div></div>`;
+        <div class="look-row"><span>Scarf</span><div class="opts">${sw('scarf', LOOKS.scarves, look.scarf)}</div></div>
+        <div class="look-row"><span>Facial hair</span><div class="opts">${LOOKS.beards.map((h, i) => `<button type="button" class="look-opt ${i === look.beard ? 'on' : ''}" data-cl="beard" data-val="${i}">${h}</button>`).join('')}</div></div>
+        <div class="look-row"><span>Glasses</span><div class="opts">${LOOKS.glasses.map((h, i) => `<button type="button" class="look-opt ${i === look.glasses ? 'on' : ''}" data-cl="glasses" data-val="${i}">${h}</button>`).join('')}</div></div>`;
     };
     drawCreator();
     m.root.querySelector('#creator-controls').addEventListener('click', (e) => {
       const b = e.target.closest('[data-cl]');
       if (!b) return;
       const k = b.dataset.cl;
-      look[k] = ['hair', 'hairColor', 'skin'].includes(k) ? +b.dataset.val : b.dataset.val;
+      look[k] = ['hair', 'hairColor', 'skin', 'body', 'beard', 'glasses'].includes(k) ? +b.dataset.val : b.dataset.val;
+      if (k === 'body') { look.hair = +b.dataset.val === 1 ? 2 : 0; if (+b.dataset.val === 1) look.beard = 0; }   // a sensible default hairstyle
       Sound.play('click');
       drawCreator();
     });

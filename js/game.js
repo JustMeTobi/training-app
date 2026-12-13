@@ -1040,6 +1040,9 @@ const Game = (() => {
     if ('hair' in patch) L.hair = clamp(+patch.hair, 0, LOOKS.hairStyles.length - 1);
     if ('hairColor' in patch) L.hairColor = clamp(+patch.hairColor, 0, LOOKS.hairColors.length - 1);
     if ('skin' in patch) L.skin = clamp(+patch.skin, 0, LOOKS.skins.length - 1);
+    if ('body' in patch) L.body = clamp(+patch.body || 0, 0, LOOKS.bodies.length - 1);
+    if ('beard' in patch) L.beard = clamp(+patch.beard || 0, 0, LOOKS.beards.length - 1);
+    if ('glasses' in patch) L.glasses = clamp(+patch.glasses || 0, 0, LOOKS.glasses.length - 1);
     if ('eyes' in patch) L.eyes = LOOKS.eyes.includes(patch.eyes) ? patch.eyes : 'blue';
     if ('scarf' in patch) L.scarf = LOOKS.scarves.includes(patch.scarf) ? patch.scarf : LOOKS.scarves[0];
     if ('cape' in patch) { const c = LOOKS.capes.find(x => x.id === patch.cape); L.cape = c && lookUnlocked(c.req) ? c.id : null; }
@@ -1235,7 +1238,7 @@ const Game = (() => {
       if (s.look && s.look.pet) s.pets[s.look.pet] = { status: 'hatched', level: 1, xp: 0 };
     }
     s.achievements ??= {};
-    s.look = { hair: 0, hairColor: 0, skin: 0, cape: null, pet: null, ...(s.look || {}) };
+    s.look = { hair: 0, hairColor: 0, skin: 0, cape: null, pet: null, body: 0, beard: 0, glasses: 0, ...(s.look || {}) };
     for (const p of Object.values(s.pets || {})) { p.mood ??= 60; p.quests ??= 0; }
     s.petAcc ??= { owned: [] };
     s.settings = { restDay: null, reminders: false, reminderTime: '18:00', lastReminded: null, taunts: 'normal', jumpToBattle: true, pushTimes: ['09:00', '13:00', '17:00', '20:30'], ...(s.settings || {}) };

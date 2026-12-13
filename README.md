@@ -38,7 +38,7 @@ Open `index.html` in a browser, or host it free on **GitHub Pages** (Settings �
 - 🎖️ **Hunter rank:** a rank badge next to your name, from E up to S (levels 1, 5, 10, 18, 28 and 40), with a System popup when you rank up.
 - 🔔 **Daily Quest notification:** the first time you open the app each day, a System window shows today's enemy, your quests, the reward and the penalty.
 - 💫 **Premium feel:** pixel-art icons instead of emojis, a loot reveal (shaking chest, rarity beam, card flip, gold flash for Legendary, SET PIECE banner), XP and gold that count up, coins that fly into your purse, a check-off with a drawn tick and sparks, a breathing hero with a blade glint, and weapon-shaped slash trails.
-- 🧑‍🎨 **Hero creator:** pick hair, hair color, eye color, skin and scarf color when you start (change them later under Gear → Appearance).
+- 🧑‍🎨 **Hero creator:** pick body (boy/girl), hair (8 styles), hair color, eye color, skin, scarf color, facial hair and glasses when you start (change them later under Gear → Appearance).
 - 🎨 **Appearance:** hair styles and colors, skin tones, plus capes and pets you unlock.
 
 **Progress**

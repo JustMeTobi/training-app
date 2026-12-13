@@ -258,7 +258,8 @@ const Art = (() => {
   /* ================= face & hair ================= */
   const IRIS = { brown: ['#8a5a2b', '#4a2f14'], blue: ['#2f8bff', '#123e8a'], green: ['#2fbf6a', '#145a32'], amber: ['#ff9a2e', '#8a4a0a'], purple: ['#9a5aff', '#4a1a8a'], red: ['#ff4a5a', '#8a1a24'] };
   let olSeq = 0;
-  function animeFace(skin, hairC, mood, irisKey = 'blue') {
+  function animeFace(skin, hairC, mood, irisKey = 'blue', look = {}) {
+    const girl = look.body === 1;
     const [ic, id] = IRIS[irisKey] || IRIS.blue, ink = '#1f1a2e';
     let s = '';
     // brows
@@ -273,6 +274,8 @@ const Art = (() => {
       s += r(35, 21, 5, 1, ink) + r(40, 21, 1, 1, ink) + r(36, 22, 3, 4, ic) + r(36, 23, 2, 3, id) + r(38, 22, 1, 1, '#fff') + r(36, 25, 1, 1, '#ffffffb0') + r(36, 26, 3, 1, ink, 'opacity=".55"');
       if (mood === 'hurt') s += r(25, 22, 5, 1, skin) + r(35, 22, 5, 1, skin) + r(25, 22, 5, 1, ink, 'opacity=".5"') + r(35, 22, 5, 1, ink, 'opacity=".5"');
       if (mood === 'sick') s += r(25, 21, 5, 2, skin) + r(35, 21, 5, 2, skin) + r(25, 23, 5, 1, ink) + r(35, 23, 5, 1, ink);
+      // Girl: lashes that flick out at the outer corners.
+      if (girl) s += r(23, 20, 1, 1, ink) + r(24, 20, 1, 1, ink) + r(41, 20, 1, 1, ink) + r(40, 20, 1, 1, ink) + r(25, 20, 1, 1, ink) + r(39, 20, 1, 1, ink);
       // blink: lids that close for a moment every few seconds
       s += `<g class="anime-lids">${r(25, 21, 5, 5, skin)}${r(35, 21, 5, 5, skin)}${r(25, 25, 5, 1, ink)}${r(35, 25, 5, 1, ink)}</g>`;
     }
@@ -280,8 +283,27 @@ const Art = (() => {
     if (mood === 'happy') s += r(30, 28, 1, 1, '#9a3412') + r(31, 29, 2, 1, '#9a3412') + r(33, 28, 1, 1, '#9a3412');
     else if (mood === 'sick') s += r(23, 26, 4, 2, '#ff6a6a', 'opacity=".75"') + r(38, 26, 4, 2, '#ff6a6a', 'opacity=".75"') + r(30, 30, 1, 1, '#9a3412') + r(31, 29, 2, 1, '#9a3412') + r(33, 30, 1, 1, '#9a3412');
     else if (mood === 'hurt') s += r(31, 29, 2, 2, '#9a3412') + r(43, 15, 1, 1, '#bfe9ff') + r(42, 16, 3, 3, '#7dd3fc') + r(43, 16, 1, 1, '#ffffff');
-    else s += r(31, 29, 2, 1, '#9a3412');
+    else s += girl ? r(31, 29, 2, 1, '#d9465f') + r(31, 30, 2, 1, '#e8798c', 'opacity=".7"') : r(31, 29, 2, 1, '#9a3412');
+    if (girl) s += r(24, 27, 2, 1, '#ff8a8a', 'opacity=".5"') + r(39, 27, 2, 1, '#ff8a8a', 'opacity=".5"');
+    s += facialHair(look.beard, hairC) + glassesArt(look.glasses);
     return s;
+  }
+  /* Facial hair takes the hair color. */
+  function facialHair(kind, h) {
+    const must = r(28, 28, 3, 1, h) + r(33, 28, 3, 1, h) + r(27, 29, 1, 1, h) + r(36, 29, 1, 1, h);
+    if (kind === 1) { let s = ''; for (const [x, y] of [[24, 29], [26, 31], [28, 32], [30, 30], [33, 31], [35, 32], [37, 30], [39, 29], [29, 33], [34, 33], [25, 31], [38, 31]]) s += r(x, y, 1, 1, h, 'opacity=".5"'); return s; }
+    if (kind === 2) return must;
+    if (kind === 3) return must + r(30, 31, 4, 2, h) + r(31, 33, 2, 1, h);
+    if (kind === 4) return must + r(22, 26, 2, 5, h) + r(40, 26, 2, 5, h) + r(23, 30, 7, 3, h) + r(34, 30, 7, 3, h) + r(29, 31, 6, 2, h) + r(25, 33, 14, 1, h) + r(28, 34, 8, 1, h);
+    return '';
+  }
+  function glassesArt(kind) {
+    const k = '#1f1a2e';
+    const frame = (x, c, t = 1) => r(x, 21, 7, t, c) + r(x, 26, 7, t, c) + r(x, 21, t, 6, c) + r(x + 6, 21, t, 6, c);
+    if (kind === 1) return frame(24, '#8a5a2b') + frame(34, '#8a5a2b') + r(31, 23, 3, 1, '#8a5a2b') + r(25, 22, 1, 1, '#ffffff', 'opacity=".6"') + r(35, 22, 1, 1, '#ffffff', 'opacity=".6"');
+    if (kind === 2) return frame(24, k) + frame(34, k) + r(24, 21, 7, 2, k) + r(34, 21, 7, 2, k) + r(31, 22, 3, 1, k) + r(22, 22, 2, 1, k) + r(41, 22, 2, 1, k);
+    if (kind === 3) return r(24, 21, 7, 5, '#14141c') + r(34, 21, 7, 5, '#14141c') + r(31, 22, 3, 1, '#14141c') + r(22, 21, 2, 1, '#14141c') + r(41, 21, 2, 1, '#14141c') + r(25, 22, 2, 1, '#ffffff', 'opacity=".55"') + r(35, 22, 2, 1, '#ffffff', 'opacity=".55"');
+    return '';
   }
   function animeHair(style, h, crown) {
     const bangs = `<path d="M22 15 H42 V19 L40.5 22 L38.5 18 L36.5 21 L34.5 18 L32 22 L29.5 18 L27.5 21 L25.5 18 L23.5 22 L22 19 Z" fill="${h}"/>`;
@@ -292,6 +314,8 @@ const Art = (() => {
     if (style === 'Long') return cap + bangs + r(20, 14, 3, 24, h) + r(41, 14, 3, 24, h);
     if (style === 'Ponytail') return cap + bangs + locks + r(42, 12, 3, 3, '#ff7a18');
     if (style === 'Bald') return r(27, 15, 4, 2, '#ffffff', 'opacity=".3"');
+    if (style === 'Bob') return cap + bangs + r(20, 13, 3, 16, h) + r(41, 13, 3, 16, h) + r(19, 27, 4, 2, h) + r(41, 27, 4, 2, h);
+    if (style === 'Buns') return (crown ? '' : `<circle cx="22" cy="10" r="4" fill="${h}"/><circle cx="42" cy="10" r="4" fill="${h}"/>`) + cap + bangs + locks + r(20, 12, 3, 1, '#ff7a18') + r(41, 12, 3, 1, '#ff7a18');
     return cap + bangs + locks;
   }
 
@@ -338,7 +362,7 @@ const Art = (() => {
     s += r(29, 33, 6, 2, skin) + r(29, 33, 6, 1, '#000', 'opacity=".15"');
     if (!faceHidden) {
       s += r(23, 13, 18, 1, skin) + r(22, 14, 20, 18, skin) + r(23, 32, 18, 1, skin) + r(25, 33, 14, 1, skin) + r(21, 22, 1, 4, skin) + r(42, 22, 1, 4, skin);
-      s += animeFace(skin, hairC, mood, look.eyes);
+      s += animeFace(skin, hairC, mood, look.eyes, look);
     }
     if (hairVisible) s += animeHair(style, hairC, helmet && !helmet.set && baseName(helmet) === 'Crown');
     if (helmet) s += drawHelmet(helmet);

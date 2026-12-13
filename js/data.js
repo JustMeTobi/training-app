@@ -154,7 +154,10 @@ const TAUNTS = {
 };
 
 const LOOKS = {
-  hairStyles: ['Short', 'Spiky', 'Long', 'Mohawk', 'Ponytail', 'Bald'],
+  hairStyles: ['Short', 'Spiky', 'Long', 'Mohawk', 'Ponytail', 'Bald', 'Bob', 'Buns'],
+  bodies: ['Boy', 'Girl'],
+  beards: ['None', 'Stubble', 'Mustache', 'Goatee', 'Full beard'],
+  glasses: ['None', 'Round', 'Square', 'Shades'],
   hairColors: ['#5b3a1e', '#1f1f1f', '#e8c15a', '#b4441e', '#e5e7eb', '#3b82f6', '#ec4899', '#22c55e'],
   skins: ['#f2c29b', '#e0a87a', '#c68642', '#8d5524', '#5c3a1e'],
   capes: [
