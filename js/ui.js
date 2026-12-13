@@ -160,20 +160,24 @@
   function tauntCtx() {
     const s = Game.state, m = s.motivation, d = s.day, p = Game.progress();
     const weakest = Object.entries(s.attrs).sort((a, b) => a[1] - b[1])[0];
-    const pet = s.look.pet ? (LOOKS.pets.find(x => x.id === s.look.pet) || {}).name : '';
+    const pet = Game.activePet() ? Game.petName(s.look.pet) : '';
     const left = Math.max(0, d.req.workouts - p.workouts) + Math.max(0, d.req.tasks - p.tasks);
     return {
       tier: d.enemy.tier, mode: s.settings.taunts || 'normal', name: s.hero.name,
       forfeit: m.penalty || null, reward: m.dailyReward || null, why: m.why || null,
       streak: s.hero.streak >= 2 ? s.hero.streak : null,
       stat: weakest && weakest[1] < 20 ? ATTRS[weakest[0]].label : null, statLv: weakest ? Math.floor(weakest[1] / 10) + 1 : 1,
-      left: left || null, pet: pet ? pet.toLowerCase() : null,
+      left: left || null, pet: pet || null,
     };
   }
   function speak(situation) {
     const line = Taunts.line(situation, tauntCtx());
     lastTauntAt = Date.now();
     if (line) Arena.say(line, { shout: ['crit', 'cocky', 'combo'].includes(situation) }); else Arena.hideBubble();
+    // Your pet sometimes answers the enemy.
+    const d = Game.state.day, ap = Game.activePet();
+    if (line && ap && !d.rest && !d.sick && !['beaten', 'sleeping', 'sick'].includes(situation) && Math.random() < 0.35)
+      setTimeout(() => Arena.petSay(Taunts.petLine(ap.id, 'reply', { name: Game.state.hero.name })), 1700);
   }
   function greet() {
     const d = Game.state.day, p = Game.progress(), st = Game.stakes();
@@ -229,6 +233,7 @@
           ${meter('Tasks', '📜', p.tasks, d.req.tasks)}
         </div>`}
       </div>
+      ${petMoveButton()}
       <div class="combo-meter" id="combo-meter" ${comboText() ? '' : 'hidden'}>${comboText()}</div>
       <div class="countdown ${defeated || d.rest || d.sick ? 'safe' : ''}" title="When today's quests reset">
         <span>${defeated || d.rest || d.sick ? '🌙 New day in' : '⏳ Enemy strikes in'}</span>
@@ -253,6 +258,15 @@
     else if (p.met) summary = '🏆 Goal complete · rewards earned';
     else summary = `<span class="sum-win">Win: 🎒 gear · 🪙 · 🔥→${Game.state.hero.streak + 1}</span><span class="sum-lose ${st.knockout ? 'ko' : ''}">Lose: ${st.knockout ? '💀 KNOCKOUT' : `💔 −${st.dmg} HP`}</span>`;
     return `<details class="stakes-wrap" id="stakes-wrap" ${stakesOpen ? 'open' : ''}><summary>${summary}</summary>${inner}</details>`;
+  }
+  function petMoveButton() {
+    const ap = Game.activePet();
+    if (!ap) return '';
+    const P = PETS[ap.id], ready = Game.petMoveReady();
+    return `<button type="button" class="pet-move-btn ${ready ? 'ready' : ''}" id="pet-move-btn" ${ready ? '' : 'disabled'} title="${esc(P.move.desc)}">
+      <span class="pm-art">${petArt(ap.id, ap.level, { acc: ap.acc })}</span>
+      <span class="pm-text"><b>${P.move.icon} ${P.move.name}</b><small>${ready ? esc(P.move.desc) : `${esc(Game.petName(ap.id))} is resting. Ready again tomorrow.`}</small></span>
+    </button>`;
   }
   function sickBox(p) {
     const d = Game.state.day, L = SICK_LEVELS[d.sick];
@@ -612,18 +626,25 @@
     return a ? `Earn “${a.name}”` : 'Locked';
   }
 
-  function petArt(id, lv) { return `<svg viewBox="-19 48 24 30" class="pet-svg" shape-rendering="crispEdges" aria-hidden="true">${Art.pet(id, lv)}</svg>`; }
+  function petArt(id, lv, opts = {}) { return PetArt.svg(id, lv, opts); }
   function petsHTML() {
     const s = Game.state;
     return Object.entries(PETS).map(([id, P]) => {
       const p = s.pets[id];
       if (p && p.status === 'hatched') {
-        const active = s.look.pet === id, max = p.level >= PET_MAX_LEVEL;
+        const active = s.look.pet === id, max = p.level >= PET_MAX_LEVEL, mood = Game.petMood(id);
+        const form = Game.petForm(id, p.level), name = Game.petName(id);
+        const nextEvo = p.level < 5 ? `evolves at Lv 5 into ${PETS[id].forms[1]}` : p.level < 10 ? `evolves at Lv 10 into ${PETS[id].forms[2]}` : 'fully evolved';
         return `<div class="pet-card ${active ? 'active' : ''}">
-          <div class="pet-art">${petArt(id, p.level)}</div>
-          <div class="pet-body"><b>${P.icon} ${P.name} <span class="pet-lv">Lv ${p.level}</span></b>
+          <div class="pet-art big">${petArt(id, p.level, { acc: p.acc })}</div>
+          <div class="pet-body">
+            <b>${esc(name)} <button type="button" class="pet-rename" data-rename="${id}" title="Rename" aria-label="Rename ${esc(name)}">✏️</button> <span class="pet-lv">Lv ${p.level}</span></b>
+            <small class="pet-species">${P.icon} ${esc(form)} · ${nextEvo}</small>
             <div class="bar pet-bar"><div class="fill" style="width:${max ? 100 : Math.round(p.xp / petXpNeed(p.level) * 100)}%"></div></div>
-            <small>${max ? 'Max level!' : `${p.xp}/${petXpNeed(p.level)} quests to Lv ${p.level + 1}`} · <b>${P.bonusText(p.level)}</b></small></div>
+            <small>${max ? 'Max level!' : `${p.xp}/${petXpNeed(p.level)} quests to Lv ${p.level + 1}`} · <b>${P.bonusText(p.level)}${mood.happy ? ' (+25% happy)' : ''}</b></small>
+            <small class="pet-mood">${mood.icon} ${mood.label} <span class="mood-bar"><i style="width:${mood.value}%"></i></span></small>
+            <small class="pet-move-info">${P.move.icon} <b>${P.move.name}:</b> ${P.move.desc} (once a day)</small>
+          </div>
           ${active ? '<button class="btn btn-small btn-ghost" data-pet="">With you ✓</button>' : `<button class="btn btn-small btn-primary" data-pet="${id}">Bring along</button>`}
         </div>`;
       }
@@ -632,9 +653,21 @@
           <div class="pet-body"><b>${P.name} egg</b><div class="bar pet-bar"><div class="fill egg-fill" style="width:${Math.round(p.progress / PET_HATCH * 100)}%"></div></div>
           <small>Hatches after ${PET_HATCH - p.progress} more quest${PET_HATCH - p.progress === 1 ? '' : 's'}</small></div></div>`;
       }
-      return `<div class="pet-card locked"><div class="pet-art egg-art">🔒</div><div class="pet-body"><b>??? egg</b><small>Earn it: ${esc(P.egg)}</small><small class="muted">Bonus when raised: ${P.bonusText(1).replace(/\d+(\.\d+)?/, '…')}</small></div></div>`;
+      return `<div class="pet-card locked"><div class="pet-art egg-art">🔒</div><div class="pet-body"><b>??? egg${P.legendary ? ' <span class="legend-tag">legendary</span>' : ''}</b><small>Earn it: ${esc(P.egg)}</small><small class="muted">Bonus when raised: ${P.bonusText(1).replace(/\d+(\.\d+)?/, '…')}</small></div></div>`;
     }).join('');
   }
+  function petAccHTML() {
+    const s = Game.state, ap = Game.activePet(), owned = (s.petAcc && s.petAcc.owned) || [];
+    return `<div class="pet-acc-row">
+      <small class="muted">🎀 Accessories ${ap ? `for <b>${esc(Game.petName(ap.id))}</b>` : '(bring a pet along to try them on)'}</small>
+      <div class="opts">${PET_ACCESSORIES.map(a => {
+        const have = owned.includes(a.id), ok = Game.accUnlocked(a), worn = ap && s.pets[ap.id].acc === a.id;
+        if (have) return `<button type="button" class="look-opt ${worn ? 'on' : ''}" data-acc-wear="${a.id}" ${ap ? '' : 'disabled'}>${a.icon} ${a.name}</button>`;
+        if (!ok) return `<button type="button" class="look-opt locked" disabled title="Find a ${GEAR_SETS[a.needSet].name} set piece first">🔒 ${a.name}<small>needs a ${GEAR_SETS[a.needSet].name} piece</small></button>`;
+        return `<button type="button" class="look-opt" data-acc-buy="${a.id}">${a.icon} ${a.name} <small>🪙 ${a.price}</small></button>`;
+      }).join('')}</div></div>`;
+  }
+
 
   function renderGear() {
     const s = Game.state, L = s.look;
@@ -662,7 +695,7 @@
       .map(([k, l, n]) => `<button class="look-opt ${backpackFilter === k ? 'on' : ''}" data-bp-filter="${k}" ${n || k === 'all' ? '' : 'disabled'}>${l} <small>${n}</small></button>`).join('');
     const powers = Game.gearStats();
     const powerCount = Object.keys(EFFECTS).filter(k => powers[k] > 0).length + powers.uniques.size;
-    const pet = s.look.pet && s.pets[s.look.pet] ? `${PETS[s.look.pet].icon} ${PETS[s.look.pet].name} Lv ${s.pets[s.look.pet].level}` : '';
+    const pet = Game.activePet() ? `${PETS[s.look.pet].icon} ${esc(Game.petName(s.look.pet))} Lv ${s.pets[s.look.pet].level}` : '';
     const eggs = Object.values(s.pets).filter(p => p.status === 'egg').length;
 
     $('#tab-gear').innerHTML = `
@@ -680,7 +713,8 @@
       ${fold('sets', '🎌 Special sets', (() => { const w = Object.values(Game.setCounts()).filter(n => n >= 3).length; return w ? `<span class="chip chip-gold">${w} bonus active</span>` : ''; })(), specialSetsHTML(), { cls: 'card', open: false })}
       ${fold('pets', '🐾 Pets', pet ? `<span class="chip">${pet}</span>` : eggs ? `<span class="chip">🥚 ×${eggs}</span>` : '', `
         <p class="muted tiny">Earn eggs, hatch them with quests, raise your pet to level ${PET_MAX_LEVEL}.</p>
-        <div class="pets">${petsHTML()}</div>`, { cls: 'card', elId: 'pets-card' })}
+        <div class="pets">${petsHTML()}</div>
+        ${Object.values(s.pets).some(p => p.status === 'hatched') ? petAccHTML() : ''}`, { cls: 'card', elId: 'pets-card' })}
       ${fold('powers', '⚡ Gear powers', powerCount ? `<span class="chip">${powerCount} active</span>` : '', gearPowersHTML(), { cls: 'card', open: false })}
       ${fold('appearance', '🎨 Appearance', '', `
         <div class="look-grid">
@@ -1141,6 +1175,32 @@ grant select, insert, update on public.saves to authenticated;`;
       ${effectsList(it)}
     </div>`;
   }
+  /* Evolution cutscene: the old form glows white, flashes, and the new form appears. */
+  function petEvolveModal(ev) {
+    enqueueModal((done) => {
+      const P = PETS[ev.id], from = P.forms[ev.level >= 10 ? 1 : 0], to = P.forms[ev.level >= 10 ? 2 : 1];
+      const acc = Game.state.pets[ev.id].acc, custom = Game.state.pets[ev.id].name;
+      Sound.play('charge', 2);
+      const m = modal(`<div class="evo-stage">
+          <div class="evo-old">${petArt(ev.id, ev.level - 1, { acc })}</div>
+          <div class="evo-new">${petArt(ev.id, ev.level, { acc })}</div>
+          <div class="evo-flash"></div>
+        </div>
+        <h2 class="pixel">EVOLUTION!</h2>
+        <p class="evo-text">${custom ? `<b>${esc(custom)}</b>` : `Your <b>${esc(from)}</b>`} evolved into <b>${esc(to)}</b>!</p>
+        <p class="muted">Bonus now: ${P.bonusText(ev.level)}</p>
+        <div class="modal-actions"><button class="btn btn-primary" data-close>Amazing!</button></div>`, { onClose: () => { renderAll(); done(); }, sys: 'EVOLUTION', cls: 'evo-window' });
+      setTimeout(() => { if (!m.root.isConnected) return; Sound.play('reveal', ev.level >= 10 ? 'legendary' : 'epic'); Anime.impact(); Anime.vibrate([60, 40, 140]); }, 1600);
+    });
+  }
+  function renamePetModal(id) {
+    const m = modal(`<h2>Rename your pet</h2>
+      <div class="pet-art big center-art">${petArt(id, Game.state.pets[id].level, { acc: Game.state.pets[id].acc })}</div>
+      <label class="field"><span>Name</span><input id="pet-rename-input" maxlength="16" value="${esc(Game.state.pets[id].name || '')}" placeholder="${esc(Game.petForm(id, Game.state.pets[id].level))}"></label>
+      <div class="modal-actions"><button class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-primary" id="pet-rename-save">Save</button></div>`);
+    m.root.querySelector('#pet-rename-save').addEventListener('click', () => { Game.renamePet(id, m.root.querySelector('#pet-rename-input').value); m.close(); renderAll(); toast('🐾 Name saved'); });
+  }
+
   /* Loot reveal: the chest shakes, a beam in the rarity's color shoots up and the card flips over.
      Legendary gets a slow build-up and a gold flash; set pieces get a SET PIECE banner. */
   function revealBlock(it, burst) {
@@ -1222,6 +1282,8 @@ grant select, insert, update on public.saves to authenticated;`;
           speak(ev.crit ? 'crit' : ev.combo >= 3 ? 'combo' : p.pct >= 0.66 ? 'nervous' : 'hit');
         });
         if (ev.healed) setTimeout(() => floatText($('#hero-art'), `+${ev.healed} HP`, 'heal'), 300);
+        const ap = Game.activePet();
+        if (ap && Math.random() < 0.2) setTimeout(() => Arena.petSay(Taunts.petLine(ap.id, 'cheer', { name: Game.state.hero.name })), 900);
         if (ev.speed) summary.push('⚡ Speed bonus: +25% XP');
         if (ev.secondWind) summary.push('🌬️ Second Wind: ×1.5 XP, double damage');
         if (ev.crit) { Sound.play('crit'); summary.push(ev.critMult === 3 ? '🪓 Executioner crit: triple XP & gold' : '💥 Critical hit: double XP & gold'); }
@@ -1239,17 +1301,30 @@ grant select, insert, update on public.saves to authenticated;`;
       } else if (ev.type === 'egg') {
         summary.push(`🥚 You earned a ${PETS[ev.id].name} egg! Do ${PET_HATCH} quests to hatch it`);
       } else if (ev.type === 'petLevel') {
-        summary.push(`🐾 ${PETS[ev.id].name} grew to level ${ev.level}: ${PETS[ev.id].bonusText(ev.level)}`);
+        summary.push(`🐾 ${esc(Game.petName(ev.id))} grew to level ${ev.level}: ${PETS[ev.id].bonusText(ev.level)}`);
+      } else if (ev.type === 'petEvolve') {
+        petEvolveModal(ev);
+      } else if (ev.type === 'petMove') {
+        const P = PETS[ev.id], name = esc(Game.petName(ev.id));
+        Arena.petMove(); Sound.play('achievement'); Anime.vibrate([30, 30, 60]);
+        const what = { fetch: `dug up <b>${ev.gold} gold</b>!`, absorb: 'will soak up half of tonight\'s damage.', pounce: 'is ready: your next quest is a <b>guaranteed crit</b>.',
+          wisdom: 'shares its wisdom: your next task gives <b>double XP</b>.', firebreath: `blasted the weekly boss for <b>${ev.dmg} damage</b>!`, foxfire: 'lit a lucky fire: today\'s enemy drops <b>Rare or better</b>.',
+          shellup: `shielded you and healed <b>${ev.healed} HP</b>.`, hop: 'started a <b>×3 combo</b>. Do a quest now!', overclock: 'is overclocked: your next quest gives <b>+50% XP and gold</b>.', rebirth: `glowed and healed <b>${ev.healed} HP</b>.` }[ev.move];
+        toast(`${P.move.icon} ${P.move.name}! ${name} ${what.replace(/<[^>]+>/g, '')}`, '', 4200);
+        if (ev.gold) setTimeout(() => flyCoins($('#pet-move-btn') || $('#arena'), ev.gold), 200);
+        if (ev.dmg) setTimeout(() => { animate($('#boss-art'), 'hit'); floatText($('#boss-art'), `-${ev.dmg}`, 'dmg', 10); }, 300);
+        setTimeout(() => Arena.petSay(Taunts.petLine(ev.id, 'cheer', { name: Game.state.hero.name })), 600);
       } else if (ev.type === 'habitLevel') {
         summary.push(`${ev.level.icon} “${esc(ev.title)}” is now a ${ev.level.name} habit!`);
       } else if (ev.type === 'petHatch') {
         enqueueModal((done) => {
           Sound.play('chest');
           const P = PETS[ev.id];
-          modal(`<div class="hatch-anim"><span class="hatch-egg">🥚</span><div class="hatch-pet">${petArt(ev.id, 1)}</div></div>
-            <h2>Your egg hatched!</h2><p>Say hi to your new <b>${P.name}</b>! It grows as you complete quests together.</p>
-            <p class="muted">Bonus: ${P.bonusText(1)} (grows every level, up to level ${PET_MAX_LEVEL})</p>
-            <div class="modal-actions"><button class="btn btn-primary" data-close>Welcome! 🐾</button></div>`, { onClose: () => { renderAll(); done(); }, sys: 'NEW COMPANION' });
+          const m = modal(`<div class="hatch-anim"><span class="hatch-egg">🥚</span><div class="hatch-pet">${petArt(ev.id, 1)}</div></div>
+            <h2>Your egg hatched!</h2><p>Say hi to your new <b>${P.name}</b>! It grows and evolves as you complete quests together.</p>
+            <label class="field"><span>Give it a name</span><input id="pet-name" maxlength="16" placeholder="${esc(P.name)}"></label>
+            <p class="muted">Bonus: ${P.bonusText(1)} · Special move: ${P.move.icon} ${P.move.name} (${P.move.desc.toLowerCase()})</p>
+            <div class="modal-actions"><button class="btn btn-primary" data-close>Welcome! 🐾</button></div>`, { onClose: () => { const n = m.root.querySelector('#pet-name'); if (n && n.value.trim()) Game.renamePet(ev.id, n.value); renderAll(); done(); }, sys: 'NEW COMPANION' });
         });
       } else if (ev.type === 'defeat') {
         Arena.defeat(ev.enemy.tier, ev.rest).then(() => { speak(ev.sick ? 'sick' : ev.rest ? 'sleeping' : 'beaten'); renderBattle(); });
@@ -1443,12 +1518,13 @@ grant select, insert, update on public.saves to authenticated;`;
         : d.met
         ? `<li class="win">${d.rest ? '😴 Rest day done' : `🏆 You beat the ${esc(d.enemy)}`} and recovered ${d.heal} HP</li>`
         : d.rest ? '<li class="loss">😴 You skipped your light activity on rest day (no damage)</li>'
-        : `<li class="loss">💀 ${d.key === 'skipped' ? 'Skipped day — the' : 'The'} ${esc(d.enemy)} hit you for <b>${d.dmg}</b> damage</li>`).join('');
+        : `<li class="loss">💀 ${d.key === 'skipped' ? 'Skipped day — the' : 'The'} ${esc(d.enemy)} hit you for <b>${d.dmg}</b> damage${d.absorbed ? ' (half was absorbed by your pet 🫧)' : ''}</li>`).join('');
       modal(`
         <div class="modal-burst">🌅</div>
         <h2>A new day begins</h2>
         <ul class="report">${lines}
           ${report.phoenix ? '<li class="win">🔥 <b>Phoenix!</b> Your gear saved you from a knockout with 1 HP left.</li>' : ''}
+          ${report.petSaved ? `<li class="win">🐦‍🔥 <b>${esc(Game.petName('phoenix'))}</b> saved your streak! (once a month)</li>` : ''}
           ${report.shieldUsed ? `<li class="win">🛡️ A streak shield saved your streak${report.shieldUsed > 1 ? ` (${report.shieldUsed} used)` : ''}!</li>` : ''}
           ${report.bossEscaped ? `<li class="loss">👑 The ${esc(report.bossEscaped)} escaped at the end of the week.</li>` : ''}
           ${report.newBoss ? `<li>👑 A new weekly boss appears: <b>${esc(report.newBoss)}</b></li>` : ''}
@@ -2011,7 +2087,7 @@ grant select, insert, update on public.saves to authenticated;`;
         ${sec('🔁 Habits', 'Your own quests are your habits. Set them to every day or certain weekdays. Each has its own streak and success rate, and levels up at 7, 30, 100 and 365 completions. See them in Journey → My habits.')}
         ${sec('💪 Getting stronger', 'After you do a workout 10 times at the same amount, the app suggests a little more. You decide whether to raise it.')}
         ${sec('🎲 Quick Quests', 'Random 2–15 minute challenges for spare time. They give bonus XP and gold but don\'t count toward the daily goal. The first 5 per day give full rewards.')}
-        ${sec('🐾 Pets', 'Earn eggs by reaching goals (see Gear → Pets). An egg hatches after 10 quests. Bring a pet along and it grows with every quest, giving a bonus up to level 10.')}
+        ${sec('🐾 Pets', 'Earn eggs by reaching goals (see Gear → Pets). An egg hatches after 10 quests. Bring a pet along and it grows with every quest, giving a bonus up to level 10. Pets evolve at level 5 and 10, have a special move you can use once a day (on the battle card), and talk back to the enemy. Doing quests makes them happy (+25% bonus); treats from the shop help too.')}
         ${sec('🎒 Gear & gold', 'Gear gives bonus XP and special effects. Spend gold in the shop on potions, streak shields, crates and eggs. Reforge gear to re-roll its effects.')}
         ${sec('👑 Weekly boss', 'Every quest during the week damages the weekly boss. Beat it by Sunday midnight for Epic+ gear and lots of gold.')}
         ${sec('📝 Notes', 'Tap 📝 on a finished quest to add a note. You can read your notes later by tapping a day in the calendar.')}
@@ -2116,6 +2192,12 @@ grant select, insert, update on public.saves to authenticated;`;
     $('#battle-card').addEventListener('click', (e) => {
       if (e.target.closest('#reasons-btn')) reasonsModal();
       if (e.target.closest('#sick-link')) { Sound.play('click'); sickModal(); return; }
+      if (e.target.closest('#pet-move-btn')) {
+        const r = Game.usePetMove();
+        if (!r.ok) { Sound.play('error'); toast({ nodamage: 'No damage is coming tonight: nothing to absorb!', noboss: 'The weekly boss is already beaten.', nodrop: 'Today\'s drop is already given.' }[r.reason] || 'Not possible right now.'); return; }
+        renderAll(); handleEvents(r.events);
+        return;
+      }
       if (e.target.closest('#unsick-btn')) {
         const r = Game.clearSick();
         if (r.ok) { Sound.play('levelup'); renderAll(); Arena.update(Game.state); toast('💪 Glad you feel better! Back to a normal day.'); greet(); }
@@ -2225,8 +2307,14 @@ grant select, insert, update on public.saves to authenticated;`;
       }
       const bf = e.target.closest('[data-bp-filter]');
       if (bf) { backpackFilter = bf.dataset.bpFilter; Sound.play('click'); renderGear(); return; }
+      const rn = e.target.closest('[data-rename]');
+      if (rn) { renamePetModal(rn.dataset.rename); return; }
+      const ab = e.target.closest('[data-acc-buy]');
+      if (ab) { const r = Game.buyAccessory(ab.dataset.accBuy); if (r.ok) { Sound.play('buy'); toast('🎀 New accessory!'); } else { Sound.play('error'); toast(r.reason === 'gold' ? 'Not enough gold yet.' : 'Not available yet.'); } renderAll(); return; }
+      const aw = e.target.closest('[data-acc-wear]');
+      if (aw) { const ap = Game.activePet(); if (ap) { Game.wearAccessory(ap.id, aw.dataset.accWear); Sound.play('click'); renderAll(); } return; }
       const pt = e.target.closest('[data-pet]');
-      if (pt) { Game.setPet(pt.dataset.pet || null); Sound.play('click'); renderAll(); toast(pt.dataset.pet ? `🐾 ${PETS[pt.dataset.pet].name} is coming along!` : 'Your pet is resting at home'); return; }
+      if (pt) { Game.setPet(pt.dataset.pet || null); Sound.play('click'); renderAll(); toast(pt.dataset.pet ? `🐾 ${Game.petName(pt.dataset.pet)} is coming along!` : 'Your pet is resting at home'); return; }
       const lk = e.target.closest('[data-look]');
       if (lk) { Game.setLook({ [lk.dataset.look]: lk.dataset.val || null }); Sound.play('click'); renderAll(); }
     });
@@ -2235,7 +2323,8 @@ grant select, insert, update on public.saves to authenticated;`;
       const b = e.target.closest('[data-buy]');
       if (b) {
         const res = Game.buy(b.dataset.buy);
-        if (!res.ok) { Sound.play('error'); toast(res.reason === 'max' ? 'You already have the maximum.' : 'Not enough gold yet.'); return; }
+        if (!res.ok) { Sound.play('error'); toast(res.reason === 'max' ? 'You already have the maximum.' : res.reason === 'nopet' ? 'Bring a pet along first (Gear → Pets).' : 'Not enough gold yet.'); return; }
+        if (res.id === 'treat') { Sound.play('potion'); renderAll(); toast(`🍖 ${Game.petName(res.pet)} loved it! Mood: ${Game.petMood(res.pet).label}`); setTimeout(() => Arena.petSay(Taunts.petLine(res.pet, 'cheer', { name: Game.state.hero.name })), 300); handleEvents(res.events); return; }
         Sound.play('buy');
         renderAll();
         if (res.item) lootModal({ burst: b.dataset.buy === 'epic' ? '💎' : b.dataset.buy === 'anime' ? '🎌' : '📦', title: 'Crate opened!', intro: res.item.set ? `A ${GEAR_SETS[res.item.set].name} set piece:` : 'You got:', item: res.item, autoEquip: res.autoEquip, sound: 'chest' });

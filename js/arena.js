@@ -67,7 +67,8 @@ const Arena = (() => {
     el.innerHTML = `<div class="arena-bg"></div><div class="arena-fire" hidden>${campfire}</div>
       <div class="arena-hero"></div><div class="arena-enemy enemy-art" id="enemy-art"></div>
       <div class="arena-fx" aria-hidden="true"></div>
-      <div class="arena-bubble" role="status" aria-live="polite" hidden><span></span></div>`;
+      <div class="arena-bubble" role="status" aria-live="polite" hidden><span></span></div>
+      <div class="arena-pet-bubble" aria-live="polite" hidden><span></span></div>`;
     bgEl = el.querySelector('.arena-bg'); heroEl = el.querySelector('.arena-hero'); enemyEl = el.querySelector('.arena-enemy');
     fxEl = el.querySelector('.arena-fx'); bubbleEl = el.querySelector('.arena-bubble'); fireEl = el.querySelector('.arena-fire');
     return el;
@@ -75,7 +76,8 @@ const Arena = (() => {
 
   function heroSig(s, level) {
     const eq = Object.values(s.equipped).join(',');
-    return `${eq}|${JSON.stringify(s.look)}|${level >= 30 ? 4 : level >= 15 ? 3 : level >= 10 ? 2 : level >= 6 ? 1 : 0}`;
+    const pp = s.look.pet && s.pets[s.look.pet];
+    return `${eq}|${JSON.stringify(s.look)}|${pp ? `${pp.status}${PetArt.formOf(pp.level)}${pp.acc}` : ''}|${level >= 30 ? 4 : level >= 15 ? 3 : level >= 10 ? 2 : level >= 6 ? 1 : 0}`;
   }
   /* Re-draw the scene only when something visible changed, and never in the middle of an animation. */
   function update(s) {
@@ -90,7 +92,7 @@ const Arena = (() => {
     const themeChanged = sig.split('|')[0] !== String(d.enemy.tier) || !sig;
     sig = next;
     if (themeChanged) { bgEl.innerHTML = background(THEMES[d.enemy.tier] || 'meadow'); el.dataset.theme = THEMES[d.enemy.tier]; }
-    heroEl.innerHTML = Art.hero(s, level, { mood, sick: !!d.sick });
+    heroEl.innerHTML = Art.hero(s, level, { mood, sick: !!d.sick, petSleep: !!d.rest });
     heroEl.className = `arena-hero ${d.rest ? 'resting' : ''} ${d.sick ? 'sick' : ''} ${down ? 'proud' : ''}`;
     fireEl.hidden = !d.rest;
     el.classList.toggle('sick-day', !!d.sick);
@@ -173,6 +175,26 @@ const Arena = (() => {
     } else spawn('fx-trail', {}, arcSvg(ARC.sword, color, w), 460);
   }
 
+  /* Your pet answers the enemy (or cheers) in its own little bubble. */
+  let petBubbleTimer = null;
+  function petSay(text, ms = 3200) {
+    if (!el || !el.isConnected || !text) return;
+    const b = el.querySelector('.arena-pet-bubble');
+    if (!b) return;
+    b.querySelector('span').textContent = text;
+    b.hidden = false;
+    b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop');
+    cls(heroEl, 'pet-talk', 900);
+    clearTimeout(petBubbleTimer);
+    petBubbleTimer = setTimeout(() => { b.hidden = true; }, ms);
+  }
+  /* The pet's special move: a quick flash and jump. */
+  function petMove(color = '#ffd23f') {
+    if (!el || !el.isConnected) return;
+    cls(heroEl, 'pet-cast', 1100);
+    spawn('fx-orb pet-orb', { '--c': color }, '', 800);
+  }
+
   /* One quest = one attack: run in, strike with the equipped weapon, enemy reels, run back. */
   function attack({ damage = 100, crit = false, combo = 1 }) {
     return queue(async () => {
@@ -186,6 +208,7 @@ const Arena = (() => {
       cls(heroEl, `strike-${base}`, 420);
       await wait(130);
       trail(base, color, crit);
+      cls(heroEl, 'pet-cheer', 700);
       if (combo >= 5) spawn('fx-bolt', {}, '⚡', 600);
       cls(enemyEl, crit ? 'hit-crit' : 'hit', 600);
       Anime.sfx(crit ? 'crit' : base === 'hammer' ? 'hammer' : 'hit', fxEl, { cls: crit ? 'big' : '' });
@@ -258,5 +281,5 @@ const Arena = (() => {
   }
   function hideBubble() { clearInterval(typingTimer); if (bubbleEl) bubbleEl.hidden = true; }
 
-  return { heal, mount, update, attack, defeat, monster, say, hideBubble, whenIdle, isBusy };
+  return { petSay, petMove, heal, mount, update, attack, defeat, monster, say, hideBubble, whenIdle, isBusy };
 })();

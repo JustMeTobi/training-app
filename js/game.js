@@ -110,7 +110,8 @@ const Game = (() => {
       if (it.unique) out.uniques.add(it.unique);
     }
     const pet = activePet();
-    if (pet) for (const [k, v] of Object.entries(PETS[pet.id].bonus(pet.level))) out[k] = (out[k] || 0) + v;
+    // A happy pet (mood 65+) gives +25% bonus.
+    if (pet) for (const [k, v] of Object.entries(PETS[pet.id].bonus(pet.level))) out[k] = (out[k] || 0) + v * ((pet.mood ?? 60) >= 65 ? 1.25 : 1);
     // Special set bonuses: 3 pieces and 5 pieces of the same set.
     out.sets = setCounts();
     for (const [id, n] of Object.entries(out.sets)) {
@@ -226,7 +227,7 @@ const Game = (() => {
     if (autoEquip) state.equipped[item.slot] = item.id;
     return autoEquip;
   }
-  function equip(itemId) { const it = state.inventory.find(i => i.id === itemId); if (it) { state.equipped[it.slot] = it.id; state.hero.hp = Math.min(state.hero.hp, heroMaxHP()); save(); } return checkAchievements(); }
+  function equip(itemId) { const it = state.inventory.find(i => i.id === itemId); if (it) { state.equipped[it.slot] = it.id; if (Object.values(setCounts()).some(n => n >= 5)) state.stats.fullSet = true; state.hero.hp = Math.min(state.hero.hp, heroMaxHP()); save(); } return checkAchievements(); }
   function discard(itemId) {
     const it = state.inventory.find(i => i.id === itemId);
     if (!it) return;
@@ -252,10 +253,16 @@ const Game = (() => {
     state.hero.gold -= price;
     const res = { ok: true, id };
     if (id === 'egg') {
-      const left = Object.keys(PETS).filter(p => !state.pets[p]);
+      const left = Object.keys(PETS).filter(p => !state.pets[p] && !PETS[p].legendary);
       if (!left.length) { state.hero.gold += price; return { ok: false, reason: 'max' }; }
       res.pet = pick(left);
       state.pets[res.pet] = { status: 'egg', progress: 0, level: 0, xp: 0 };
+    } else if (id === 'treat') {
+      const ap = activePet();
+      if (!ap) { state.hero.gold += price; return { ok: false, reason: 'nopet' }; }
+      const p = state.pets[ap.id];
+      p.mood = Math.min(100, (p.mood ?? 60) + 25);
+      res.pet = ap.id;
     } else if (id === 'potion' || id === 'shield') state.consumables[id] = (state.consumables[id] || 0) + 1;
     else if (id === 'anime') {
       res.item = makeSetItem(level());
@@ -311,6 +318,12 @@ const Game = (() => {
     // After a long illness (3+ sick days) you get 2 easier days and a welcome-back gift.
     const prev = state.day;
     let comebackLeft = 0, gift = null;
+    // Pet mood: a won (or rest/sick) day keeps it up; a lost day calms it down a little. Never below 30.
+    const ap = activePet();
+    if (prev && ap) {
+      const p = state.pets[ap.id], won = prev.rest || prev.sick || progress(prev).met;
+      p.mood = Math.max(30, Math.min(100, (p.mood ?? 60) + (won ? 2 : -6)));
+    }
     if (prev && prev.sick) {
       const run = sickRun(key);
       comebackLeft = run >= 3 ? 2 : 1;
@@ -478,14 +491,20 @@ const Game = (() => {
     state.stats.maxCombo = Math.max(state.stats.maxCombo, d.combo);
     const gs = gearStats();
     const first = Object.keys(d.done).length === 0 && gs.uniques.has('secondwind');
-    const crit = Math.random() < critChance();
+    const buff = d.petBuff || {};
+    const crit = buff.crit || Math.random() < critChance();
+    const wise = buff.wisdom && (q.kind === 'task' || q.kind === 'recovery');
+    const over = !!buff.overclock;
+    if (buff.crit) delete buff.crit;
+    if (wise) delete buff.wisdom;
+    if (over) delete buff.overclock;
     const critMult = crit ? (gs.uniques.has('executioner') ? 3 : 2) : 1;
     const skill = q.kind === 'workout' ? state.skills.warrior : state.skills.scholar;
     const speed = q.quick && now <= q.speedUntil;
     const halfQuick = q.quick && quickFullLeft() === 0;
     const mult = (1 + gearBonus() / 100 + skill * 0.05 + (q.kind === 'task' ? gs.taskXp / 100 : 0) + gs.xp / 100) * comboMult(d.combo) * critMult * (first ? 1.5 : 1) * (speed ? 1.25 : 1);
-    const xp = Math.round(q.xp * mult);
-    const gold = Math.round((q.gold || Math.max(2, q.xp / 4)) * critMult * (1 + gs.gold / 100) * (halfQuick ? 0.5 : 1));
+    const xp = Math.round(q.xp * mult * (wise ? 2 : 1) * (over ? 1.5 : 1));
+    const gold = Math.round((q.gold || Math.max(2, q.xp / 4)) * critMult * (1 + gs.gold / 100) * (halfQuick ? 0.5 : 1) * (over ? 1.5 : 1));
     const damage = Math.round(100 * (1 + gs.power / 100) * critMult * (first ? 2 : 1));
     const bossDmg = state.boss && !state.boss.defeated ? Math.min(state.boss.hp, damage) : 0;
     const hpBefore = state.hero.hp;
@@ -514,18 +533,26 @@ const Game = (() => {
     // Pets: the active pet gains XP, eggs incubate
     const petEvents = [];
     const ap = activePet();
-    if (ap && ap.level < PET_MAX_LEVEL) {
+    if (ap) {
       const p = state.pets[ap.id];
-      p.xp++;
+      p.mood = Math.min(100, (p.mood ?? 60) + 4);
+      p.quests = (p.quests || 0) + 1;
       d.done[key].pet = ap.id;
-      if (p.xp >= petXpNeed(p.level)) { p.xp = 0; p.level++; petEvents.push({ type: 'petLevel', id: ap.id, level: p.level }); }
+      if (p.level < PET_MAX_LEVEL) {
+        p.xp++;
+        if (p.xp >= petXpNeed(p.level)) {
+          p.xp = 0; p.level++;
+          // Level 5 and 10 are evolutions.
+          petEvents.push(p.level === 5 || p.level === 10 ? { type: 'petEvolve', id: ap.id, level: p.level } : { type: 'petLevel', id: ap.id, level: p.level });
+        }
+      }
     }
     d.done[key].eggs = [];
     for (const [id, p] of Object.entries(state.pets)) {
       if (p.status !== 'egg') continue;
       p.progress++;
       d.done[key].eggs.push(id);
-      if (p.progress >= PET_HATCH) { p.status = 'hatched'; p.level = 1; p.xp = 0; if (!state.look.pet) state.look.pet = id; petEvents.push({ type: 'petHatch', id }); }
+      if (p.progress >= PET_HATCH) { p.status = 'hatched'; p.level = 1; p.xp = 0; p.mood = 70; if (!state.look.pet) state.look.pet = id; petEvents.push({ type: 'petHatch', id }); }
     }
     events.push({ type: 'xp', amount: xp, gold, crit, critMult, combo: d.combo, kind: q.kind, damage, healed, secondWind: first, speed, halfQuick });
     // A wandering monster rides along with some quick quests.
@@ -593,7 +620,7 @@ const Game = (() => {
         } else {
           state.stats.enemies++;
           state.bestiary[d.enemy.tier] = (state.bestiary[d.enemy.tier] || 0) + 1;
-          const item = makeItem(d.level, state.hero.difficulty);
+          const item = makeItem(d.level, state.hero.difficulty, d.petBuff && d.petBuff.rareDrop ? { minRarity: 'rare' } : {});
           const autoEquip = giveItem(item);
           const g = Math.round((25 + d.level * 3) * (1 + gs.gold / 100) * (gs.uniques.has('midas') ? 2 : 1));
           addGold(g);
@@ -644,6 +671,7 @@ const Game = (() => {
     }
     if (e.pet && state.pets[e.pet]) {
       const p = state.pets[e.pet];
+      p.quests = Math.max(0, (p.quests || 0) - 1);
       if (p.xp > 0) p.xp--; else if (p.level > 1) { p.level--; p.xp = petXpNeed(p.level) - 1; }
     }
     for (const id of e.eggs || []) { const p = state.pets[id]; if (p && p.status === 'egg') p.progress = Math.max(0, p.progress - 1); }
@@ -911,6 +939,75 @@ const Game = (() => {
     }
     return out;
   }
+  function petMood(id) {
+    const m = state.pets[id] ? (state.pets[id].mood ?? 60) : 60;
+    const [, label, icon] = PET_MOODS.find(([min]) => m >= min);
+    return { value: m, label, icon, happy: m >= 65 };
+  }
+  const petForm = (id, lv) => PETS[id].forms[lv >= 10 ? 2 : lv >= 5 ? 1 : 0];
+  function petName(id) { const p = state.pets[id]; return (p && p.name) || petForm(id, p ? p.level || 1 : 1); }
+  function renamePet(id, name) {
+    const p = state.pets[id];
+    if (!p) return;
+    p.name = String(name || '').trim().slice(0, 16) || null;
+    save();
+  }
+  /* The active pet's special move: once a day, you tap it. */
+  function petMoveReady() { const ap = activePet(); return !!ap && state.day.petMove !== todayKey(); }
+  function usePetMove() {
+    const ap = activePet(), d = state.day;
+    if (!ap || d.petMove === todayKey()) return { ok: false };
+    const M = PETS[ap.id].move, lv = ap.level, ev = { type: 'petMove', id: ap.id, move: M.id };
+    d.petBuff = d.petBuff || {};
+    const max = heroMaxHP(), heal = (f) => { const b = state.hero.hp; state.hero.hp = Math.min(max, state.hero.hp + Math.round(max * f)); return state.hero.hp - b; };
+    switch (M.id) {
+      case 'fetch': ev.gold = 20 + lv * 6; addGold(ev.gold); break;
+      case 'absorb': if (d.rest || d.sick || progress().met) return { ok: false, reason: 'nodamage' }; d.petBuff.halfDmg = true; break;
+      case 'pounce': d.petBuff.crit = true; break;
+      case 'wisdom': d.petBuff.wisdom = true; break;
+      case 'firebreath':
+        if (!state.boss || state.boss.defeated) return { ok: false, reason: 'noboss' };
+        ev.dmg = Math.min(state.boss.hp, 150 + lv * 60); state.boss.hp -= ev.dmg; break;
+      case 'foxfire': if (d.lootGiven || d.rest || d.sick) return { ok: false, reason: 'nodrop' }; d.petBuff.rareDrop = true; break;
+      case 'shellup': ev.healed = heal(0.3); break;
+      case 'hop': d.combo = Math.max(d.combo, 3); d.lastAt = Date.now(); break;
+      case 'overclock': d.petBuff.overclock = true; break;
+      case 'rebirth': ev.healed = heal(0.5); break;
+    }
+    d.petMove = todayKey();
+    state.stats.petMoves = (state.stats.petMoves || 0) + 1;
+    const events = [ev];
+    if (M.id === 'firebreath' && state.boss.hp <= 0) {
+      state.boss.hp = 0; state.boss.defeated = true; state.stats.bosses++;
+      const item = Math.random() < 0.4 ? makeSetItem(level(), { legendaryChance: 0.15 }) : makeItem(level(), state.hero.difficulty, { minRarity: 'epic', legendaryChance: 0.15 });
+      const autoEquip = giveItem(item), g = 200 + level() * 15;
+      addGold(g);
+      events.push({ type: 'bossDefeat', boss: state.boss, item, autoEquip, gold: g });
+    }
+    save();
+    return { ok: true, events: [...events, ...checkAchievements()] };
+  }
+  /* Accessories: buy once, any pet can wear them. */
+  function accUnlocked(a) { return !a.needSet || state.inventory.some(i => i.set === a.needSet); }
+  function buyAccessory(accId) {
+    const a = PET_ACCESSORIES.find(x => x.id === accId);
+    state.petAcc = state.petAcc || { owned: [] };
+    if (!a || state.petAcc.owned.includes(accId)) return { ok: false };
+    if (!accUnlocked(a)) return { ok: false, reason: 'locked' };
+    if (state.hero.gold < a.price) return { ok: false, reason: 'gold' };
+    state.hero.gold -= a.price;
+    state.petAcc.owned.push(accId);
+    const ap = activePet();
+    if (ap) state.pets[ap.id].acc = accId;
+    save();
+    return { ok: true };
+  }
+  function wearAccessory(petId, accId) {
+    const p = state.pets[petId];
+    if (!p || (accId && !(state.petAcc && state.petAcc.owned.includes(accId)))) return;
+    p.acc = p.acc === accId ? null : accId;
+    save();
+  }
   function setPet(id) {
     if (id && (!state.pets[id] || state.pets[id].status !== 'hatched')) return;
     state.look.pet = id || null;
@@ -980,6 +1077,12 @@ const Game = (() => {
     return amount;
   }
   function loseStreak(report) {
+    const ap = activePet(), month = todayKey().slice(0, 7);
+    if (state.hero.streak > 0 && ap && ap.id === 'phoenix' && state.phoenixPetMonth !== month) {
+      state.phoenixPetMonth = month;
+      report.petSaved = 'phoenix';
+      return;
+    }
     if (state.hero.streak > 0 && state.consumables.shield > 0) {
       state.consumables.shield--;
       report.shieldUsed++;
@@ -1007,8 +1110,9 @@ const Game = (() => {
       report.days.push({ key: d.key, met: false, enemy: d.enemy.name, dmg: 0, rest: true });
     } else {
       loseStreak(report);
-      const dmg = damageHero(Math.max(1, Math.round(d.enemy.attack * (1 - p.pct))), report);
-      report.days.push({ key: d.key, met: false, enemy: d.enemy.name, dmg });
+      const absorb = d.petBuff && d.petBuff.halfDmg ? 0.5 : 1;
+      const dmg = damageHero(Math.max(1, Math.round(d.enemy.attack * (1 - p.pct) * absorb)), report);
+      report.days.push({ key: d.key, met: false, enemy: d.enemy.name, dmg, absorbed: absorb < 1 });
     }
     const missed = Math.min(3, daysBetween(d.key, today) - 1);
     for (let i = 0; i < missed; i++) {
@@ -1045,7 +1149,8 @@ const Game = (() => {
   function stakes() {
     const p = progress();
     const info = levelInfo(state.hero.totalXP);
-    const dmg = p.met || state.day.rest || state.day.sick ? 0 : armorReduce(Math.max(1, Math.round(state.day.enemy.attack * (1 - p.pct))));
+    const absorb = state.day.petBuff && state.day.petBuff.halfDmg ? 0.5 : 1;
+    const dmg = p.met || state.day.rest || state.day.sick ? 0 : armorReduce(Math.max(1, Math.round(state.day.enemy.attack * (1 - p.pct) * absorb)));
     const hpAfter = state.hero.hp - dmg;
     const phoenix = gearStats().uniques.has('phoenix') && state.phoenixWeek !== weekKey();
     return { dmg, hpAfter, phoenix, knockout: hpAfter <= 0 && !phoenix, xpLoss: Math.floor(info.into / 2), met: p.met, shield: state.consumables.shield > 0 };
@@ -1131,6 +1236,8 @@ const Game = (() => {
     }
     s.achievements ??= {};
     s.look = { hair: 0, hairColor: 0, skin: 0, cape: null, pet: null, ...(s.look || {}) };
+    for (const p of Object.values(s.pets || {})) { p.mood ??= 60; p.quests ??= 0; }
+    s.petAcc ??= { owned: [] };
     s.settings = { restDay: null, reminders: false, reminderTime: '18:00', lastReminded: null, taunts: 'normal', jumpToBattle: true, pushTimes: ['09:00', '13:00', '17:00', '20:30'], ...(s.settings || {}) };
     s.boss ??= null;
     const rename = (name) => { if (!name) return name; const i = OLD_ENEMY_NAMES.findIndex(o => name.includes(o)); return i >= 0 ? name.replace(OLD_ENEMY_NAMES[i], ENEMIES[i].name) : name; };
@@ -1232,7 +1339,7 @@ const Game = (() => {
   return {
     get state() { return state; },
     todayKey, keyToDate, weekKey, daysLeftInWeek, hashStr, levelInfo, xpToNext, rankFor, nextRank, maxHP, heroMaxHP, requirements,
-    gearBonus, gearStats, setCounts, hunterRank, setSick, clearSick, sickBlock, sickDayNumber, makeSetItem, dropOdds, reforge, reforgePrice, setInfo, equippedItem, sellPrice, critChance, comboMult, comboActive, comboLeftMs,
+    gearBonus, gearStats, setCounts, hunterRank, setSick, clearSick, sickBlock, sickDayNumber, petMood, petName, petForm, renamePet, petMoveReady, usePetMove, buyAccessory, wearAccessory, accUnlocked, makeSetItem, dropOdds, reforge, reforgePrice, setInfo, equippedItem, sellPrice, critChance, comboMult, comboActive, comboLeftMs,
     quests, challengeQuest, quickQuests, rollQuick, acceptQuick, removeQuick, quickFullLeft, payGold, progress, complete, undo, swapWorkout, openChest, addTask, removeTask, equip, discard,
     buy, shopPrice, usePotion, skillPoints, spendSkill, resetSkills, lookUnlocked, setLook, checkAchievements,
     exerciseInfo, allExercises, resolveExercise, scheduledOn, upcomingTasks, tomorrowKey, habitInfo, setNote, dayItems, weekReview, lastWeekKey,

@@ -12,8 +12,9 @@ const FALLBACK = {
   line: (_s: string, ctx: any) => `${ctx.name}, your quests are waiting. Or are you scared?`,
   greetSituation: (h: number) => h < 11 ? "morning" : h < 17 ? "day" : h < 21 ? "evening" : "late",
 };
-let tauntsP: Promise<any> | null = null;
+let tauntsP: Promise<any> | null = null, tauntsAt = 0;
 function loadTaunts() {
+  if (Date.now() - tauntsAt > 3600_000) { tauntsP = null; tauntsAt = Date.now(); }   // refresh the lines every hour
   return tauntsP ||= (async () => {
     try {
       const code = await (await fetch(TAUNTS_URL)).text();
@@ -86,6 +87,12 @@ function message(save: any, today: string, hour: number, slot: number) {
     streak: (save.hero?.streak || 0) >= 2 ? save.hero.streak : null, stat: null, statLv: 1,
     left: fresh ? (st.left || null) : null, pet: null,
   };
+  // Sometimes the reminder comes from your pet instead (always at midday, otherwise 1 in 4).
+  const petId = save.look?.pet, pet = petId && save.pets?.[petId];
+  if (fresh && pet?.status === "hatched" && Taunts.petLine && (slot === 1 || Math.random() < 0.25)) {
+    const P = Taunts.petInfo(petId, pet), left = st.left;
+    return { title: `${P.icon} ${P.name}`, body: `${P.name} ${Taunts.petLine(petId, "remind", ctx)} · ${left} quest${left === 1 ? "" : "s"} left today` };
+  }
   const situation = slot === 1 ? "idle" : slot === 3 ? (hour >= 21 ? "late" : "cocky") : Taunts.greetSituation(hour);
   const line = Taunts.line(situation, ctx) || Taunts.line("idle", { ...ctx, mode: "normal" }) || "Your quests are waiting!";
   if (!fresh) return { title: "⚔️ A new enemy awaits!", body: `“${line}” Open QuestFit to start your day.` };

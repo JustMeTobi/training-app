@@ -245,5 +245,38 @@ const Taunts = (() => {
   function greetSituation(hour) { return hour < 11 ? 'morning' : hour < 17 ? 'day' : hour < 21 ? 'evening' : 'late'; }
   const count = () => Object.values(LINES).reduce((n, p) => n + Object.values(p).reduce((a, l) => a + l.length, 0), 0) + PERSONAL.length + SAVAGE.personal.length + SAVAGE.idle.length + SAVAGE.hit.length + SAVAGE.greet.length;
 
-  return { line, greetSituation, count };
+  /* ---------- your pet's voice: answers the enemy, cheers, reminds you ---------- */
+  const PET_LINES = {
+    dog:     { reply: ['Woof! Leave my hero alone!', 'Grrr… *bark bark*!', 'Don\'t listen to it, {name}! Let\'s GO!'], cheer: ['WOOF! Good job, {name}!', '*happy tail wagging*', 'Again! Again!'],
+               remind: ['is waiting by the door… quest time?', 'brought you your shoes. Hint hint.', 'wants to go on an adventure with you!'] },
+    slime:   { reply: ['Blub! *wobbles angrily*', 'Bloop bloop! You\'re mean!', 'Blub… {name} is strong, blub!'], cheer: ['Blub blub! *jiggles happily*', 'BLOOP! Nice one!', '*bounces around*'],
+               remind: ['is wobbling impatiently. Blub?', 'made a puddle of worry. Quests?', 'is jiggling at your door. Blub!'] },
+    cat:     { reply: ['*yawns at you* Boring.', 'Hiss. My human could beat you asleep.', 'Meow. Talk is cheap, villain.'], cheer: ['Purr… acceptable.', '*slow blink* Well done.', 'Mrrp! Fine, I\'m impressed.'],
+               remind: ['knocked your phone off the table. Do your quests.', 'is judging you from the couch.', 'is staring at you. Quest. Now.'] },
+    owl:     { reply: ['Hoo! A wise hero ignores such noise.', 'Statistically, you will lose. Hoo.', 'Hoo hoo, {name} has studied your weakness.'], cheer: ['Hoo! Knowledge is power!', 'A wise move, {name}.', 'Hoo-ray!'],
+               remind: ['says: small steps today, big results tomorrow. Hoo.', 'has prepared your quest list. Hoo.', 'reminds you: discipline beats motivation.'] },
+    dragon:  { reply: ['RAWR! Say that again and I\'ll toast you!', '*puffs smoke* Watch it!', 'My hero eats villains for breakfast!'], cheer: ['RAWR! Burn it down, {name}!', '*happy fire sneeze*', 'Hot streak! Literally!'],
+               remind: ['is breathing small fires. Quest time!', 'is ready to burn some excuses.', 'wants a battle. RAWR!'] },
+    fox:     { reply: ['Hehe, foxes don\'t fall for tricks.', '*giggles* You\'re all bark, no bite.', 'My hero is cleverer than you!'], cheer: ['Foxy move, {name}!', '*spins happily*', 'Hehe, too easy!'],
+               remind: ['hid a reward somewhere… go find it with a quest!', 'is grinning mysteriously. Quests?', 'thinks you\'re too clever to skip today.'] },
+    turtle:  { reply: ['Slow… and… steady… beats you.', '*retreats into shell* …rude.', 'We\'ll… get there… villain.'], cheer: ['Nice… very nice…', '*slow happy nod*', 'Steady wins… the race…'],
+               remind: ['says: one quest at a time. Slowly.', 'is slowly walking to you… quest?', 'believes in you. Slowly. Steadily.'] },
+    bunny:   { reply: ['Hop hop! Can\'t catch us!', 'You\'re too SLOW! Hehe!', '*thumps foot angrily*'], cheer: ['HOP HOP HOORAY!', '*zooms in circles*', 'Faster, {name}! Faster!'],
+               remind: ['is bouncing off the walls. Quest time!', 'can\'t sit still. Go go go!', 'zoomed in to remind you: QUESTS!'] },
+    drone:   { reply: ['ERROR: villain logic invalid.', 'Beep. Threat level: low.', 'Analysis: {name} wins. Beep boop.'], cheer: ['QUEST COMPLETE. Efficiency: excellent.', 'Beep boop! Good job!', '*happy whirring*'],
+               remind: ['ALERT: quests pending. Beep.', 'detected 0 quests done today. Please fix.', 'has calculated: now is a good time.'] },
+    phoenix: { reply: ['I have risen from worse than you.', 'Your words turn to ash.', '*flares brightly* Silence!'], cheer: ['Rise, {name}! Rise!', '*sings a fiery song*', 'Burning bright today!'],
+               remind: ['is glowing softly… your quests await.', 'says: every day is a new rebirth.', 'is waiting to rise with you today.'] },
+  };
+  const PET_FORMS = { dog: ['Puppy', 'Wolf Pup', 'Spirit Wolf'], slime: ['Pet Slime', 'Jelly Knight', 'King Slime'], cat: ['Cat', 'Shadow Cat', 'Nekomata'], owl: ['Owl', 'Scholar Owl', 'Arcane Owl'],
+    dragon: ['Baby Dragon', 'Drake', 'Ember Dragon'], fox: ['Kit', 'Spirit Fox', 'Nine-Tail Fox'], turtle: ['Turtle', 'Shell Guard', 'Ancient Tortoise'], bunny: ['Bunny', 'Swift Hare', 'Moon Rabbit'],
+    drone: ['Drone Bot', 'Scout Mech', 'Titan Core'], phoenix: ['Phoenix Chick', 'Firebird', 'Phoenix'] };
+  const PET_ICONS = { dog: '🐶', slime: '🟢', cat: '🐱', owl: '🦉', dragon: '🐲', fox: '🦊', turtle: '🐢', bunny: '🐰', drone: '🤖', phoenix: '🔥' };
+  /* Used by the reminder notifications too (they run on the server). */
+  function petInfo(id, pet) { const f = (PET_FORMS[id] || PET_FORMS.dog)[pet && pet.level >= 10 ? 2 : pet && pet.level >= 5 ? 1 : 0]; return { name: (pet && pet.name) || f, icon: PET_ICONS[id] || '🐾' }; }
+  function petLine(id, situation, ctx = {}) {
+    const set = PET_LINES[id] || PET_LINES.dog;
+    return fill(choose(set[situation] || set.cheer), ctx);
+  }
+  return { line, greetSituation, count, petLine, petInfo };
 })();

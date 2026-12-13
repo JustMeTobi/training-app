@@ -119,6 +119,7 @@ const SHOP = [
   { id: 'potion', name: 'Health potion', icon: '🧪', desc: 'Restores 40% of your HP.', price: () => 50 },
   { id: 'shield', name: 'Streak shield', icon: '🛡️', desc: 'Saves your streak once if you lose a day. Used automatically. Max 3.', price: () => 150, max: 3 },
   { id: 'crate',  name: 'Gear crate',    icon: '📦', desc: 'A random piece of gear for your level.', price: (lvl) => 120 + lvl * 10 },
+  { id: 'treat',  name: 'Pet treat',     icon: '🍖', desc: 'Your pet gets happier (+25 mood). Happy pets give +25% bonus.', price: () => 40 },
   { id: 'egg',    name: 'Mystery egg',   icon: '🥚', desc: 'A random pet egg you don\'t have yet. Hatches after 10 quests.', price: () => 600 },
   { id: 'epic',   name: 'Epic crate',    icon: '💎', desc: 'Guaranteed Epic or Legendary gear.', price: (lvl) => 450 + lvl * 20 },
 ];
@@ -401,12 +402,47 @@ const CUSTOM_UNITS = ['reps', 'sec', 'min', 'km', 'times'];
 /* ---------- v7: pets, habits ---------- */
 /* Pets hatch from eggs you earn, then grow (max level 10) as you complete quests while they're with you. */
 const PETS = {
-  dog:    { name: 'Puppy',       icon: '🐶', egg: 'Reach a 3-day streak',           test: s => s.hero.bestStreak >= 3,           bonus: lv => ({ gold: lv }),                  bonusText: lv => `+${lv}% gold` },
-  slime:  { name: 'Pet Slime',   icon: '🟢', egg: 'Defeat a wandering monster',     test: s => (s.stats.monsters || 0) >= 1,     bonus: lv => ({ regen: Math.ceil(lv / 2) }),   bonusText: lv => `Heal ${Math.ceil(lv / 2)} HP per quest` },
-  cat:    { name: 'Cat',         icon: '🐱', egg: 'Reach a 7-day streak',           test: s => s.hero.bestStreak >= 7,           bonus: lv => ({ crit: lv * 0.5 }),            bonusText: lv => `+${lv * 0.5}% crit chance` },
-  owl:    { name: 'Owl',         icon: '🦉', egg: 'Complete 50 tasks',              test: s => s.stats.tasks >= 50,              bonus: lv => ({ taskXp: lv * 2 }),            bonusText: lv => `+${lv * 2}% XP from tasks` },
-  dragon: { name: 'Baby Dragon', icon: '🐲', egg: 'Defeat 3 weekly bosses',         test: s => s.stats.bosses >= 3,              bonus: lv => ({ power: lv * 3 }),             bonusText: lv => `+${lv * 3}% boss damage` },
+  dog:     { name: 'Puppy',       forms: ['Puppy', 'Wolf Pup', 'Spirit Wolf'],          icon: '🐶', egg: 'Reach a 3-day streak',                 test: s => s.hero.bestStreak >= 3,
+             bonus: lv => ({ gold: lv }),                   bonusText: lv => `+${lv}% gold`,
+             move: { id: 'fetch', name: 'Fetch', icon: '🦴', desc: 'Digs up some gold right now' } },
+  slime:   { name: 'Pet Slime',   forms: ['Pet Slime', 'Jelly Knight', 'King Slime'],   icon: '🟢', egg: 'Defeat a wandering monster',           test: s => (s.stats.monsters || 0) >= 1,
+             bonus: lv => ({ regen: Math.ceil(lv / 2) }),    bonusText: lv => `Heal ${Math.ceil(lv / 2)} HP per quest`,
+             move: { id: 'absorb', name: 'Absorb', icon: '🫧', desc: 'Soaks up half of tonight\'s damage' } },
+  cat:     { name: 'Cat',         forms: ['Cat', 'Shadow Cat', 'Nekomata'],             icon: '🐱', egg: 'Reach a 7-day streak',                 test: s => s.hero.bestStreak >= 7,
+             bonus: lv => ({ crit: lv * 0.5 }),             bonusText: lv => `+${lv * 0.5}% crit chance`,
+             move: { id: 'pounce', name: 'Pounce', icon: '🐾', desc: 'Your next quest is a guaranteed crit' } },
+  owl:     { name: 'Owl',         forms: ['Owl', 'Scholar Owl', 'Arcane Owl'],          icon: '🦉', egg: 'Complete 50 tasks',                    test: s => s.stats.tasks >= 50,
+             bonus: lv => ({ taskXp: lv * 2 }),             bonusText: lv => `+${lv * 2}% XP from tasks`,
+             move: { id: 'wisdom', name: 'Wisdom', icon: '📖', desc: 'Your next task gives double XP' } },
+  dragon:  { name: 'Baby Dragon', forms: ['Baby Dragon', 'Drake', 'Ember Dragon'],      icon: '🐲', egg: 'Defeat 3 weekly bosses',               test: s => s.stats.bosses >= 3,
+             bonus: lv => ({ power: lv * 3 }),              bonusText: lv => `+${lv * 3}% boss damage`,
+             move: { id: 'firebreath', name: 'Fire Breath', icon: '🔥', desc: 'A big blast of fire at the weekly boss' } },
+  fox:     { name: 'Spirit Fox',  forms: ['Kit', 'Spirit Fox', 'Nine-Tail Fox'],        icon: '🦊', egg: 'Reach a 14-day streak',                test: s => s.hero.bestStreak >= 14,
+             bonus: lv => ({ luck: lv }),                   bonusText: lv => `+${lv} luck (better drops)`,
+             move: { id: 'foxfire', name: 'Fox Fire', icon: '✨', desc: 'Today\'s enemy drops at least Rare gear' } },
+  turtle:  { name: 'Turtle',      forms: ['Turtle', 'Shell Guard', 'Ancient Tortoise'], icon: '🐢', egg: 'Finish 5 rest or sick days',           test: s => (s.history || []).filter(h => (h.rest || h.sick) && h.met).length >= 5,
+             bonus: lv => ({ hp: lv * 3 }),                 bonusText: lv => `+${lv * 3} max HP`,
+             move: { id: 'shellup', name: 'Shell Up', icon: '🛡️', desc: 'Heals 30% of your HP' } },
+  bunny:   { name: 'Bunny',       forms: ['Bunny', 'Swift Hare', 'Moon Rabbit'],        icon: '🐰', egg: 'Beat the enemy before noon 10 times',  test: s => (s.stats.earlyWins || 0) >= 10,
+             bonus: lv => ({ combo: Math.ceil(lv / 2) }),    bonusText: lv => `Combo window +${Math.ceil(lv / 2)} min`,
+             move: { id: 'hop', name: 'Hop Hop', icon: '💨', desc: 'Starts a ×3 combo for your next quest' } },
+  drone:   { name: 'Drone Bot',   forms: ['Drone Bot', 'Scout Mech', 'Titan Core'],     icon: '🤖', egg: 'Wear a full special set (5 pieces)',   test: s => !!s.stats.fullSet,
+             bonus: lv => ({ armor: Math.round(lv * 1.5) }), bonusText: lv => `−${Math.round(lv * 1.5)}% damage taken`,
+             move: { id: 'overclock', name: 'Overclock', icon: '⚡', desc: 'Your next quest gives +50% XP and gold' } },
+  phoenix: { name: 'Phoenix',     forms: ['Phoenix Chick', 'Firebird', 'Phoenix'],      icon: '🐦‍🔥', egg: 'Reach a 30-day streak (legendary)',   test: s => s.hero.bestStreak >= 30, legendary: true,
+             bonus: lv => ({ regen: Math.ceil(lv / 2) }),    bonusText: lv => `Heal ${Math.ceil(lv / 2)} HP per quest · saves your streak once a month`,
+             move: { id: 'rebirth', name: 'Rebirth', icon: '🔥', desc: 'Heals 50% of your HP' } },
 };
+/* Pet accessories: bought once, worn by any pet. Some need a special-set piece first. */
+const PET_ACCESSORIES = [
+  { id: 'party',    name: 'Party hat',     icon: '🎉', price: 150 },
+  { id: 'bow',      name: 'Bow',           icon: '🎀', price: 150 },
+  { id: 'flower',   name: 'Flower',        icon: '🌼', price: 120 },
+  { id: 'glasses',  name: 'Cool shades',   icon: '🕶️', price: 220 },
+  { id: 'pirate',   name: 'Pirate hat',    icon: '🏴‍☠️', price: 260, needSet: 'rover' },
+  { id: 'headband', name: 'Ki headband',   icon: '🥋', price: 260, needSet: 'ki' },
+];
+const PET_MOODS = [[85, 'Ecstatic', '💖'], [65, 'Happy', '😊'], [45, 'Content', '🙂'], [0, 'Calm', '😌']];
 const PET_HATCH = 10;          // quests needed to hatch an egg
 const PET_MAX_LEVEL = 10;
 const petXpNeed = (lv) => 4 + lv * 3;

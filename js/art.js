@@ -298,7 +298,7 @@ const Art = (() => {
   /* ================= hero ================= */
   /* Anime chibi hero: big head, anime eyes that blink and show moods, anime hairstyles, a fluttering scarf,
      the weapon held at an angle, and the same bold pixel outline as the enemies. */
-  function hero(state, level, { mood = 'normal', noGear = false, sick = false } = {}) {
+  function hero(state, level, { mood = 'normal', noGear = false, sick = false, petSleep = false } = {}) {
     if (sick) mood = 'sick';
     const eq = (slot) => (noGear ? null : sick && (slot === 'weapon' || slot === 'shield') ? null : Game.equippedItem(slot));
     const weapon = eq('weapon'), helmet = eq('helmet'), armor = eq('armor'), shield = eq('shield'), boots = eq('boots');
@@ -353,9 +353,10 @@ const Art = (() => {
     if (shield) s += drawShield(shield);
     if (weapon) s += drawWeapon(weapon, weapon.set === 'ki' || weapon.set === 'mech' ? 0 : 24) + (weapon.set === 'ki' || weapon.set === 'mech' ? '' : r(43, 50, 6, 5, skin) + r(43, 52, 6, 1, '#000', 'opacity=".18"'));
     const petData = look.pet && state.pets ? state.pets[look.pet] : null;
-    if (look.pet && (!state.pets || (petData && petData.status === 'hatched'))) s += pet(look.pet, petData ? petData.level : 1);
+    // The pet stands outside the outline filter: it has its own pixel outline.
+    const petSvg = look.pet && petData && petData.status === 'hatched' ? pet(look.pet, petData.level, { sleeping: sick || petSleep, acc: petData.acc, sick }) : '';
     const filter = `<filter id="${fid}" x="-10%" y="-10%" width="120%" height="120%"><feMorphology in="SourceAlpha" operator="dilate" radius="0.9" result="d"/><feFlood flood-color="#0b0d1a"/><feComposite in2="d" operator="in" result="o"/><feMerge><feMergeNode in="o"/><feMergeNode in="SourceGraphic"/></feMerge></filter>`;
-    return `<svg viewBox="-16 0 96 80" class="hero-svg hero-v2 mood-${mood}" shape-rendering="crispEdges" role="img" aria-label="Your character"><defs>${filter}</defs>${back}<g filter="url(#${fid})">${s}</g></svg>`;
+    return `<svg viewBox="-16 0 96 80" class="hero-svg hero-v2 mood-${mood}" shape-rendering="crispEdges" role="img" aria-label="Your character"><defs>${filter}</defs>${back}<g filter="url(#${fid})">${s}</g>${petSvg}</svg>`;
   }
 
   /* A single item on its own, cropped from the hero layout. */
@@ -374,18 +375,13 @@ const Art = (() => {
   }
 
   /* Small companion drawn next to the hero (left side). */
-  function pet(id, lv = 1) {
-    // Pets grow at level 5 and get a little crown at level 10.
-    const scale = lv >= 10 ? 1.3 : lv >= 5 ? 1.15 : 1;
-    let p = `<g class="pet" transform="translate(-8 76) scale(${scale}) translate(8 -76)">`;
-    if (id === 'dog') p += r(-13, 66, 12, 7, '#c08a4e') + r(-15, 62, 6, 6, '#c08a4e') + r(-16, 61, 2, 4, '#7a4f25') + r(-12, 63, 1, 1, '#111') + r(-12, 73, 2, 3, '#7a4f25') + r(-4, 73, 2, 3, '#7a4f25') + r(-1, 64, 2, 4, '#c08a4e');
-    else if (id === 'cat') p += r(-13, 67, 11, 6, '#6b7280') + r(-15, 62, 7, 6, '#6b7280') + `<path d="M-15 62 L-15 59 L-13 62 Z M-10 62 L-8 59 L-8 62 Z" fill="#6b7280"/>` + r(-14, 64, 1, 1, '#facc15') + r(-11, 64, 1, 1, '#facc15') + r(-2, 61, 2, 8, '#6b7280');
-    else if (id === 'slime') p += `<rect x="-14" y="64" width="14" height="11" rx="5" fill="#4ade80"/><circle cx="-10" cy="69" r="1.6" fill="#111"/><circle cx="-4" cy="69" r="1.6" fill="#111"/><rect x="-12" y="65" width="4" height="2" fill="#fff" opacity=".5"/>`;
-    else if (id === 'owl') p += `<rect x="-13" y="58" width="11" height="14" rx="4" fill="#92400e"/><circle cx="-10" cy="63" r="2.4" fill="#fde68a"/><circle cx="-5" cy="63" r="2.4" fill="#fde68a"/><circle cx="-10" cy="63" r="1" fill="#111"/><circle cx="-5" cy="63" r="1" fill="#111"/><path d="M-8.5 65 L-6.5 65 L-7.5 67 Z" fill="#f59e0b"/>` + r(-9, 72, 1, 3, '#f59e0b') + r(-6, 72, 1, 3, '#f59e0b');
-    else if (id === 'dragon') p += `<path d="M-16 60 L-12 64 L-16 66 Z M2 58 L-2 64 L2 66 Z" fill="#fb7185" opacity=".85"/><rect x="-13" y="60" width="12" height="13" rx="4" fill="#ef4444"/><path d="M-12 60 L-11 56 L-9 60 M-5 60 L-3 56 L-2 60" fill="#fde68a"/><circle cx="-10" cy="64" r="1.4" fill="#fde047"/><circle cx="-4" cy="64" r="1.4" fill="#fde047"/>` + r(-11, 73, 2, 3, '#b91c1c') + r(-5, 73, 2, 3, '#b91c1c');
-    if (lv >= 10) p += `<path d="M-12 57 L-11 53 L-9 55 L-7.5 52 L-6 55 L-4 53 L-3 57 Z" fill="#facc15" stroke="#b45309" stroke-width=".5"/>`;
-    return p + '</g>';
+  /* The pet next to the hero (left side). Bigger forms after evolving; on sick days it curls up on the bed. */
+  function pet(id, lv = 1, { sleeping = false, acc = null, sick = false } = {}) {
+    const f = PetArt.formOf(lv), sc = [1.5, 1.65, 1.8][f];
+    const x = sick ? 42 : -16, y = sick ? 49 - 14 * sc : 76 - 14 * sc;
+    return `<g class="pet ${sleeping ? 'sleeping' : ''}" transform="translate(${x} ${y}) scale(${sc})"><g class="pet-bob">${PetArt.draw(id, lv, { sleeping, acc })}</g></g>`;
   }
+
 
 
 
