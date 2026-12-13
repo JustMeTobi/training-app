@@ -1241,3 +1241,10 @@ body { background: radial-gradient(900px 500px at 15% -10%, #173a80 0%, transpar
 @keyframes evoOld { 0% { filter: none; } 20%, 40%, 60%, 80% { filter: brightness(3) saturate(0); } 30%, 50%, 70% { filter: none; } 95% { filter: brightness(4) saturate(0); opacity: 1; transform: scale(1.1); } 100% { opacity: 0; transform: scale(1.1); } }
 @keyframes evoNew { from { opacity: 0; transform: scale(.4); filter: brightness(4) saturate(0); } to { opacity: 1; transform: none; filter: none; } }
 @keyframes evoFlash { 0% { opacity: 0; } 30% { opacity: 1; } 100% { opacity: 0; } }
+
+/* Character options as category buttons */
+.look-tabs { display: grid; gap: .5rem; }
+.lt-bar { display: flex; flex-wrap: wrap; gap: .3rem; }
+.lt-btn { background: #08112a; border: 1px solid var(--line); color: var(--muted); border-radius: 999px; padding: .3rem .65rem; font-size: .78rem; font-weight: 800; cursor: pointer; }
+.lt-btn.on { background: #2e1806; border-color: var(--gold); color: var(--gold); }
+.lt-panel { background: #08112a; border: 1px solid var(--line); border-radius: 12px; padding: .5rem; min-height: 2.8rem; }

@@ -720,18 +720,39 @@
         <div class="look-grid">
           <div class="look-preview">${Art.hero(s, Game.levelInfo(s.hero.totalXP).level)}</div>
           <div class="look-controls">
-            <div class="look-row"><span>Body</span><div class="opts">${LOOKS.bodies.map((h, i) => `<button class="look-opt ${i === (L.body || 0) ? 'on' : ''}" data-look="body" data-val="${i}">${h}</button>`).join('')}</div></div>
-            <div class="look-row"><span>Hair</span><div class="opts">${LOOKS.hairStyles.map((h, i) => `<button class="look-opt ${i === L.hair ? 'on' : ''}" data-look="hair" data-val="${i}">${h}</button>`).join('')}</div></div>
-            <div class="look-row"><span>Facial hair</span><div class="opts">${LOOKS.beards.map((h, i) => `<button class="look-opt ${i === (L.beard || 0) ? 'on' : ''}" data-look="beard" data-val="${i}">${h}</button>`).join('')}</div></div>
-            <div class="look-row"><span>Glasses</span><div class="opts">${LOOKS.glasses.map((h, i) => `<button class="look-opt ${i === (L.glasses || 0) ? 'on' : ''}" data-look="glasses" data-val="${i}">${h}</button>`).join('')}</div></div>
-            <div class="look-row"><span>Hair color</span><div class="opts">${swatch('hairColor', LOOKS.hairColors, L.hairColor)}</div></div>
-            <div class="look-row"><span>Eyes</span><div class="opts">${LOOKS.eyes.map(k => `<button class="swatch ${(L.eyes || 'blue') === k ? 'on' : ''}" style="background:${LOOKS.eyeColors[k]}" data-look="eyes" data-val="${k}" aria-label="${k} eyes"></button>`).join('')}</div></div>
-            <div class="look-row"><span>Skin</span><div class="opts">${swatch('skin', LOOKS.skins, L.skin)}</div></div>
-            <div class="look-row"><span>Scarf</span><div class="opts">${LOOKS.scarves.map(c => `<button class="swatch ${(L.scarf || LOOKS.scarves[0]) === c ? 'on' : ''}" style="background:${c}" data-look="scarf" data-val="${c}" aria-label="scarf color"></button>`).join('')}</div></div>
-            <div class="look-row"><span>Cape</span><div class="opts">${unlockList('cape', LOOKS.capes, L.cape)}</div></div>
+            ${lookTabs('app', [
+              ['Body', `<div class="opts">${LOOKS.bodies.map((h, i) => `<button class="look-opt ${i === (L.body || 0) ? 'on' : ''}" data-look="body" data-val="${i}">${h}</button>`).join('')}</div>`],
+              ['Hair', `<div class="opts">${LOOKS.hairStyles.map((h, i) => `<button class="look-opt ${i === L.hair ? 'on' : ''}" data-look="hair" data-val="${i}">${h}</button>`).join('')}</div>`],
+              ['Facial hair', `<div class="opts">${LOOKS.beards.map((h, i) => `<button class="look-opt ${i === (L.beard || 0) ? 'on' : ''}" data-look="beard" data-val="${i}">${h}</button>`).join('')}</div>`],
+              ['Glasses', `<div class="opts">${LOOKS.glasses.map((h, i) => `<button class="look-opt ${i === (L.glasses || 0) ? 'on' : ''}" data-look="glasses" data-val="${i}">${h}</button>`).join('')}</div>`],
+              ['Hair color', `<div class="opts">${swatch('hairColor', LOOKS.hairColors, L.hairColor)}</div>`],
+              ['Eyes', `<div class="opts">${LOOKS.eyes.map(k => `<button class="swatch ${(L.eyes || 'blue') === k ? 'on' : ''}" style="background:${LOOKS.eyeColors[k]}" data-look="eyes" data-val="${k}" aria-label="${k} eyes"></button>`).join('')}</div>`],
+              ['Skin', `<div class="opts">${swatch('skin', LOOKS.skins, L.skin)}</div>`],
+              ['Scarf', `<div class="opts">${LOOKS.scarves.map(c => `<button class="swatch ${(L.scarf || LOOKS.scarves[0]) === c ? 'on' : ''}" style="background:${c}" data-look="scarf" data-val="${c}" aria-label="scarf color"></button>`).join('')}</div>`],
+              ['Cape', `<div class="opts">${unlockList('cape', LOOKS.capes, L.cape)}</div>`],
+            ])}
           </div>
         </div>`, { cls: 'card', open: false })}`;
   }
+
+  /* Character options as buttons: tap a category to show only its choices. */
+  const lookTabState = {};
+  function lookTabs(id, rows) {
+    const on = Math.min(lookTabState[id] || 0, rows.length - 1);
+    return `<div class="look-tabs" data-lt="${id}">
+      <div class="lt-bar">${rows.map(([l], i) => `<button type="button" class="lt-btn ${i === on ? 'on' : ''}" data-lt-tab="${i}">${l}</button>`).join('')}</div>
+      ${rows.map(([, html], i) => `<div class="lt-panel" data-lt-panel="${i}" ${i === on ? '' : 'hidden'}>${html}</div>`).join('')}
+    </div>`;
+  }
+  document.addEventListener('click', (e) => {
+    const t = e.target.closest('[data-lt-tab]');
+    if (!t) return;
+    const box = t.closest('.look-tabs'), i = +t.dataset.ltTab;
+    lookTabState[box.dataset.lt] = i;
+    box.querySelectorAll('[data-lt-tab]').forEach(b => b.classList.toggle('on', +b.dataset.ltTab === i));
+    box.querySelectorAll('[data-lt-panel]').forEach(pn => { pn.hidden = +pn.dataset.ltPanel !== i; });
+    Sound.play('click');
+  });
 
   /* ================= shop tab ================= */
   function renderShop() {
@@ -2137,14 +2158,16 @@ grant select, insert, update on public.saves to authenticated;`;
       m.root.querySelector('#creator-preview').innerHTML = Art.hero({ look }, 1, { noGear: true, mood: 'happy' });
       const sw = (attr, list, val, color = c => c) => list.map((c, i) => { const v = typeof val === 'number' ? i : c; return `<button type="button" class="swatch ${v === val ? 'on' : ''}" style="background:${color(c)}" data-cl="${attr}" data-val="${v}" aria-label="${attr} ${i + 1}"></button>`; }).join('');
       m.root.querySelector('#creator-controls').innerHTML = `
-        <div class="look-row"><span>Body</span><div class="opts">${LOOKS.bodies.map((h, i) => `<button type="button" class="look-opt ${i === look.body ? 'on' : ''}" data-cl="body" data-val="${i}">${h}</button>`).join('')}</div></div>
-        <div class="look-row"><span>Hair</span><div class="opts">${LOOKS.hairStyles.map((h, i) => `<button type="button" class="look-opt ${i === look.hair ? 'on' : ''}" data-cl="hair" data-val="${i}">${h}</button>`).join('')}</div></div>
-        <div class="look-row"><span>Hair color</span><div class="opts">${sw('hairColor', LOOKS.hairColors, look.hairColor)}</div></div>
-        <div class="look-row"><span>Eyes</span><div class="opts">${sw('eyes', LOOKS.eyes, look.eyes, k => LOOKS.eyeColors[k])}</div></div>
-        <div class="look-row"><span>Skin</span><div class="opts">${sw('skin', LOOKS.skins, look.skin)}</div></div>
-        <div class="look-row"><span>Scarf</span><div class="opts">${sw('scarf', LOOKS.scarves, look.scarf)}</div></div>
-        <div class="look-row"><span>Facial hair</span><div class="opts">${LOOKS.beards.map((h, i) => `<button type="button" class="look-opt ${i === look.beard ? 'on' : ''}" data-cl="beard" data-val="${i}">${h}</button>`).join('')}</div></div>
-        <div class="look-row"><span>Glasses</span><div class="opts">${LOOKS.glasses.map((h, i) => `<button type="button" class="look-opt ${i === look.glasses ? 'on' : ''}" data-cl="glasses" data-val="${i}">${h}</button>`).join('')}</div></div>`;
+        ${lookTabs('creator', [
+          ['Body', `<div class="opts">${LOOKS.bodies.map((h, i) => `<button type="button" class="look-opt ${i === look.body ? 'on' : ''}" data-cl="body" data-val="${i}">${h}</button>`).join('')}</div>`],
+          ['Hair', `<div class="opts">${LOOKS.hairStyles.map((h, i) => `<button type="button" class="look-opt ${i === look.hair ? 'on' : ''}" data-cl="hair" data-val="${i}">${h}</button>`).join('')}</div>`],
+          ['Hair color', `<div class="opts">${sw('hairColor', LOOKS.hairColors, look.hairColor)}</div>`],
+          ['Eyes', `<div class="opts">${sw('eyes', LOOKS.eyes, look.eyes, k => LOOKS.eyeColors[k])}</div>`],
+          ['Skin', `<div class="opts">${sw('skin', LOOKS.skins, look.skin)}</div>`],
+          ['Scarf', `<div class="opts">${sw('scarf', LOOKS.scarves, look.scarf)}</div>`],
+          ['Facial hair', `<div class="opts">${LOOKS.beards.map((h, i) => `<button type="button" class="look-opt ${i === look.beard ? 'on' : ''}" data-cl="beard" data-val="${i}">${h}</button>`).join('')}</div>`],
+          ['Glasses', `<div class="opts">${LOOKS.glasses.map((h, i) => `<button type="button" class="look-opt ${i === look.glasses ? 'on' : ''}" data-cl="glasses" data-val="${i}">${h}</button>`).join('')}</div>`],
+        ])}`;
     };
     drawCreator();
     m.root.querySelector('#creator-controls').addEventListener('click', (e) => {
