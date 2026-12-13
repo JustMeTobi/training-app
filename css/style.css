@@ -1242,18 +1242,46 @@ body { background: radial-gradient(900px 500px at 15% -10%, #173a80 0%, transpar
 @keyframes evoNew { from { opacity: 0; transform: scale(.4); filter: brightness(4) saturate(0); } to { opacity: 1; transform: none; filter: none; } }
 @keyframes evoFlash { 0% { opacity: 0; } 30% { opacity: 1; } 100% { opacity: 0; } }
 
-/* Character options as category buttons */
-.look-tabs { display: grid; gap: .5rem; }
-.lt-bar { display: flex; flex-wrap: wrap; gap: .3rem; }
-.lt-btn { background: #08112a; border: 1px solid var(--line); color: var(--muted); border-radius: 999px; padding: .3rem .65rem; font-size: .78rem; font-weight: 800; cursor: pointer; }
-.lt-btn.on { background: #2e1806; border-color: var(--gold); color: var(--gold); }
-.lt-panel { background: #08112a; border: 1px solid var(--line); border-radius: 12px; padding: .5rem; min-height: 2.8rem; }
+/* ================= premium section menus ================= */
+/* Gear & Journey: one glassy, swipeable row of section buttons with a glowing highlight that glides. */
+.sec-wrap { position: relative; margin: 0 0 .8rem; padding: .3rem; border-radius: 18px;
+  background: linear-gradient(180deg, rgba(23, 40, 86, .92), rgba(10, 18, 44, .92)); border: 1px solid rgba(120, 160, 255, .18);
+  box-shadow: 0 10px 28px -12px #000c, inset 0 1px 0 rgba(255, 255, 255, .06); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+.sec-bar, .lt-bar { position: relative; display: flex; flex-wrap: nowrap; gap: .2rem; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch;
+  mask-image: linear-gradient(90deg, transparent 0, #000 14px, #000 calc(100% - 14px), transparent 100%); -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 14px, #000 calc(100% - 14px), transparent 100%); padding: 0 6px; }
+.sec-bar::-webkit-scrollbar, .lt-bar::-webkit-scrollbar { display: none; }
+.sec-glider, .lt-glider { position: absolute; left: 0; top: 0; width: 0; height: 0; border-radius: 13px; pointer-events: none; z-index: 0;
+  background: linear-gradient(135deg, #ffb35c, #ff7a18 55%, #e0560a); box-shadow: 0 6px 18px -4px #ff7a18aa, inset 0 1px 0 rgba(255, 255, 255, .45);
+  transition: transform .38s cubic-bezier(.2, .9, .25, 1.15), width .38s cubic-bezier(.2, .9, .25, 1.15); }
+.sec-btn, .lt-btn { position: relative; z-index: 1; flex: 0 0 auto; display: inline-flex; align-items: center; gap: .4rem; white-space: nowrap; background: transparent; border: 0;
+  color: #b9c6e8; border-radius: 13px; padding: .55rem .85rem; font-family: var(--head); font-size: .82rem; letter-spacing: .01em; cursor: pointer; transition: color .25s, transform .15s; }
+.sec-btn:hover, .lt-btn:hover { color: #fff; }
+.sec-btn:active, .lt-btn:active { transform: scale(.96); }
+.sec-btn.on, .lt-btn.on { color: #2a1200; text-shadow: 0 1px 0 rgba(255, 255, 255, .35); }
+.sec-btn .ico svg { width: 1.15em; height: 1.15em; filter: drop-shadow(0 1px 0 #0006); }
+.sec-btn small { font-family: 'Nunito', sans-serif; font-size: .66rem; font-weight: 900; color: #9fb4e8; background: rgba(255, 255, 255, .07); border: 1px solid rgba(255, 255, 255, .08); border-radius: 999px; padding: .05rem .45rem; }
+.sec-btn.on small { color: #3a1a00; background: rgba(255, 255, 255, .35); border-color: transparent; }
+.sec-btn:focus-visible, .lt-btn:focus-visible { outline: 2px solid #9fe6ff; outline-offset: 1px; }
 
-/* Gear and Journey: section buttons, one card at a time */
-.sec-bar { display: flex; flex-wrap: wrap; gap: .35rem; margin: 0 0 .7rem; }
-.sec-btn { display: inline-flex; align-items: center; gap: .35rem; background: var(--card); border: 1px solid var(--line); color: var(--text); border-radius: 999px; padding: .4rem .75rem; font-family: var(--head); font-size: .82rem; cursor: pointer; }
-.sec-btn small { font-family: 'Nunito', sans-serif; font-size: .68rem; font-weight: 800; color: var(--muted); background: #08112a; border-radius: 999px; padding: .05rem .4rem; }
-.sec-btn.on { background: #2e1806; border-color: var(--gold); color: var(--gold); box-shadow: 0 0 10px #ff9a3c33; }
-.sec-btn.on small { color: var(--gold); }
-.fold.sec-card > summary.fold-head { pointer-events: none; }
-.fold.sec-card > summary.fold-head::after, .fold.sec-card > summary.fold-head::-webkit-details-marker { display: none; }
+/* The card under the menu: slimmer header (the menu already names it) and a soft entrance. */
+.fold.sec-card > summary.fold-head { pointer-events: none; padding: .85rem 1rem .4rem; }
+.fold.sec-card > summary.fold-head::after { display: none; }
+.fold.sec-card > summary.fold-head h2 { font-size: .72rem; font-family: 'Nunito', sans-serif; font-weight: 900; text-transform: uppercase; letter-spacing: .14em; color: #8fa3d6; display: flex; align-items: center; gap: .6rem; }
+.fold.sec-card > summary.fold-head h2::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, rgba(143, 163, 214, .4), transparent); }
+.fold.sec-card { border-color: rgba(120, 160, 255, .16); box-shadow: 0 14px 34px -18px #000, inset 0 1px 0 rgba(255, 255, 255, .04); }
+.sec-in { animation: secIn .32s cubic-bezier(.2, .8, .25, 1); }
+@keyframes secIn { from { opacity: 0; transform: translateY(8px) scale(.99); } to { opacity: 1; transform: none; } }
+
+/* Character options: same style, smaller */
+.look-tabs { display: grid; gap: .55rem; }
+.lt-bar { padding: .25rem 6px; border-radius: 16px; background: linear-gradient(180deg, rgba(23, 40, 86, .8), rgba(10, 18, 44, .8)); border: 1px solid rgba(120, 160, 255, .16); }
+.lt-btn { font-size: .76rem; padding: .45rem .75rem; }
+.lt-glider { border-radius: 11px; }
+.lt-panel { background: rgba(8, 17, 42, .7); border: 1px solid rgba(120, 160, 255, .14); border-radius: 14px; padding: .6rem; min-height: 2.8rem; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .04); }
+@media (prefers-reduced-motion: reduce) { .sec-glider, .lt-glider { transition: none; } .sec-in { animation: none; } }
+.look-tabs .look-opt { border-radius: 11px; border-color: rgba(120, 160, 255, .22); background: rgba(255, 255, 255, .03); transition: border-color .2s, background .2s, transform .12s; }
+.look-tabs .look-opt:hover { border-color: rgba(159, 230, 255, .5); }
+.look-tabs .look-opt:active { transform: scale(.96); }
+.look-tabs .look-opt.on { background: linear-gradient(135deg, rgba(255, 179, 92, .22), rgba(255, 122, 24, .12)); border-color: #ff9a3c; color: #ffd2a1; box-shadow: 0 0 14px -4px #ff7a18aa; }
+.look-tabs .swatch { transition: transform .15s; }
+.look-tabs .swatch.on { transform: scale(1.12); box-shadow: 0 0 0 2px #0b1430, 0 0 0 4px #ff9a3c, 0 0 14px #ff7a18aa; }

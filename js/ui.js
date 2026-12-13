@@ -573,6 +573,20 @@
   const SEC_KEY = 'questfit.sections';
   let secState = {}, secWant = null;
   try { secState = JSON.parse(localStorage.getItem(SEC_KEY) || '{}'); } catch { secState = {}; }
+  /* The glowing highlight slides under the chosen button. */
+  function glide(bar, btn, smooth) {
+    const g = bar.querySelector('.sec-glider, .lt-glider');
+    if (!g || !btn) return;
+    g.style.transition = smooth ? '' : 'none';
+    g.style.width = btn.offsetWidth + 'px';
+    g.style.height = btn.offsetHeight + 'px';
+    g.style.transform = `translate(${btn.offsetLeft}px, ${btn.offsetTop}px)`;
+    if (!smooth) { void g.offsetWidth; g.style.transition = ''; }
+  }
+  function centerIn(bar, btn, smooth) {
+    if (!btn || bar.scrollWidth <= bar.clientWidth) return;
+    bar.scrollTo({ left: btn.offsetLeft - (bar.clientWidth - btn.offsetWidth) / 2, behavior: smooth ? 'smooth' : 'auto' });
+  }
   function sectionize(root, key, def) {
     const cards = [...root.querySelectorAll(':scope > .fold')];
     if (cards.length < 2) return;
@@ -581,20 +595,32 @@
     const active = ids.includes(secState[key]) ? secState[key] : (ids.includes(def) ? def : ids[0]);
     const bar = document.createElement('div');
     bar.className = 'sec-bar';
-    bar.innerHTML = cards.map(f => {
+    bar.setAttribute('role', 'tablist');
+    bar.innerHTML = '<span class="sec-glider" aria-hidden="true"></span>' + cards.map(f => {
       const title = f.querySelector('.fold-head h2').innerHTML, right = f.querySelector('.fold-right');
       const badge = right && right.textContent.trim().length <= 10 ? `<small>${right.textContent.trim()}</small>` : '';
-      return `<button type="button" class="sec-btn ${f.dataset.fold === active ? 'on' : ''}" data-sec="${f.dataset.fold}">${title}${badge}</button>`;
+      return `<button type="button" role="tab" class="sec-btn ${f.dataset.fold === active ? 'on' : ''}" data-sec="${f.dataset.fold}" aria-selected="${f.dataset.fold === active}">${title}${badge}</button>`;
     }).join('');
-    cards[0].before(bar);
+    const wrap = document.createElement('div');
+    wrap.className = 'sec-wrap';
+    wrap.appendChild(bar);
+    cards[0].before(wrap);
     cards.forEach(f => { f.classList.add('sec-card'); f.open = true; f.hidden = f.dataset.fold !== active; });
+    const on = () => bar.querySelector('.sec-btn.on');
+    requestAnimationFrame(() => { glide(bar, on(), false); centerIn(bar, on(), false); });
     bar.addEventListener('click', (e) => {
       const b = e.target.closest('[data-sec]');
-      if (!b) return;
+      if (!b || b.classList.contains('on')) return;
       secState[key] = b.dataset.sec;
       try { localStorage.setItem(SEC_KEY, JSON.stringify(secState)); } catch { /* ignore */ }
-      bar.querySelectorAll('[data-sec]').forEach(x => x.classList.toggle('on', x === b));
-      cards.forEach(f => { f.hidden = f.dataset.fold !== b.dataset.sec; });
+      bar.querySelectorAll('[data-sec]').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-selected', x === b); });
+      cards.forEach(f => {
+        f.hidden = f.dataset.fold !== b.dataset.sec;
+        if (f.hidden) return;
+        animate(f, 'sec-in');
+        f.querySelectorAll('.lt-bar').forEach(lb => { const ab = lb.querySelector('.lt-btn.on'); glide(lb, ab, false); centerIn(lb, ab, false); });
+      });
+      glide(bar, b, true); centerIn(bar, b, true);
       Sound.play('click');
     });
   }
@@ -771,17 +797,29 @@
   function lookTabs(id, rows) {
     const on = Math.min(lookTabState[id] || 0, rows.length - 1);
     return `<div class="look-tabs" data-lt="${id}">
-      <div class="lt-bar">${rows.map(([l], i) => `<button type="button" class="lt-btn ${i === on ? 'on' : ''}" data-lt-tab="${i}">${l}</button>`).join('')}</div>
+      <div class="lt-bar"><span class="lt-glider" aria-hidden="true"></span>${rows.map(([l], i) => `<button type="button" class="lt-btn ${i === on ? 'on' : ''}" data-lt-tab="${i}">${l}</button>`).join('')}</div>
       ${rows.map(([, html], i) => `<div class="lt-panel" data-lt-panel="${i}" ${i === on ? '' : 'hidden'}>${html}</div>`).join('')}
     </div>`;
   }
+  // Place each character-option highlight when its bar appears (bars are re-drawn on every change).
+  new MutationObserver(() => document.querySelectorAll('.lt-bar').forEach(bar => {
+    if (bar.dataset.placed || !bar.offsetWidth) return;   // hidden bars are placed when their card opens
+    bar.dataset.placed = '1';
+    requestAnimationFrame(() => { const b = bar.querySelector('.lt-btn.on'); glide(bar, b, false); centerIn(bar, b, false); });
+  })).observe(document.body, { childList: true, subtree: true });
+  window.addEventListener('resize', () => {
+    document.querySelectorAll('.sec-bar').forEach(bar => glide(bar, bar.querySelector('.sec-btn.on'), false));
+    document.querySelectorAll('.lt-bar').forEach(bar => glide(bar, bar.querySelector('.lt-btn.on'), false));
+  });
   document.addEventListener('click', (e) => {
     const t = e.target.closest('[data-lt-tab]');
     if (!t) return;
     const box = t.closest('.look-tabs'), i = +t.dataset.ltTab;
     lookTabState[box.dataset.lt] = i;
     box.querySelectorAll('[data-lt-tab]').forEach(b => b.classList.toggle('on', +b.dataset.ltTab === i));
-    box.querySelectorAll('[data-lt-panel]').forEach(pn => { pn.hidden = +pn.dataset.ltPanel !== i; });
+    box.querySelectorAll('[data-lt-panel]').forEach(pn => { pn.hidden = +pn.dataset.ltPanel !== i; if (!pn.hidden) animate(pn, 'sec-in'); });
+    const bar = box.querySelector('.lt-bar');
+    glide(bar, t, true); centerIn(bar, t, true);
     Sound.play('click');
   });
 
