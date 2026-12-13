@@ -382,10 +382,9 @@
     }
     if (q.quick) detail = `${q.go ? '🚌 On the go' : `🎲 Quick ${kindLabel.toLowerCase()}`} · ${QUICK_TIMES[q.time].label}${q.monster && !q.done ? ` · 👾 ${esc(q.monster.name)}` : ''}${q.done ? '' : ` · <span class="speed" data-speed="${q.speedUntil}">${speedText(q.speedUntil)}</span>`}`;
     if (q.done) {
-      return `<li class="quest done kind-${q.challenge ? 'challenge' : q.quick ? 'quick' : q.kind} ${q.challenge ? 'challenge' : ''} ${q.quick ? 'quick' : ''} ${q.key === justDone ? 'just-done' : ''}" data-key="${q.key}">
+      return `<li class="quest done ${q.challenge ? 'challenge' : ''} ${q.quick ? 'quick' : ''} ${q.key === justDone ? 'just-done' : ''}" data-key="${q.key}">
         <span class="check" aria-hidden="true">✓</span>
-        <span class="q-icon" aria-hidden="true">${q.icon}</span>
-        <div class="q-body"><div class="q-title">${esc(q.title)}</div><div class="q-detail">${detail}${q.crit ? ' · <b class="crit-tag">💥 CRIT</b>' : ''}</div>${noteOf(q.key) ? `<div class="q-note">📝 ${esc(noteOf(q.key))}</div>` : ''}</div>
+        <div class="q-body"><div class="q-title">${q.icon} ${esc(q.title)}</div><div class="q-detail">${detail}${q.crit ? ' · <b class="crit-tag">💥 CRIT</b>' : ''}</div>${noteOf(q.key) ? `<div class="q-note">📝 ${esc(noteOf(q.key))}</div>` : ''}</div>
         <span class="xp-chip earned">+${q.awarded} XP</span>
         <span class="done-actions"><button class="note-btn" data-note="${q.key}" aria-label="Add a note to ${esc(q.title)}" title="Add a note">📝</button><button class="undo-btn" data-undo="${q.key}" aria-label="Undo ${esc(q.title)}">Undo</button></span>
       </li>`;
@@ -397,11 +396,10 @@
     if (q.quick) actions.push(`<button class="q-action del" data-unquick="${q.quickId}" title="Remove this Quick Quest" aria-label="Remove ${esc(q.title)}">✖</button>`);
     if (editingTasks && !q.generated && !q.challenge && !q.quick) actions.push(`<button class="q-action" data-edit="${q.taskId}" aria-label="Edit ${esc(q.title)}">✏️</button>`);
     if (editingTasks && !q.generated && !q.challenge && !q.quick) actions.push(`<button class="q-action del" data-del="${q.taskId}" aria-label="Delete ${esc(q.title)}">🗑️</button>`);
-    return `<li class="quest kind-${q.challenge ? 'challenge' : q.quick ? 'quick' : q.kind} ${q.challenge ? 'challenge' : ''} ${q.quick ? 'quick' : ''}" data-key="${q.key}">
+    return `<li class="quest ${q.challenge ? 'challenge' : ''} ${q.quick ? 'quick' : ''}" data-key="${q.key}">
       <button class="quest-btn" data-complete="${q.key}" aria-label="Complete ${esc(q.title)}">
         <span class="check" aria-hidden="true"></span>
-        <span class="q-icon" aria-hidden="true">${q.icon}</span>
-        <span class="q-body"><span class="q-title">${esc(q.title)}</span><span class="q-detail">${detail}</span></span>
+        <span class="q-body"><span class="q-title">${q.icon} ${esc(q.title)}</span><span class="q-detail">${detail}</span></span>
         <span class="xp-chip">+${q.xp} XP</span>
       </button>${actions.length ? `<div class="q-actions">${actions.join('')}</div>` : ''}
     </li>`;
