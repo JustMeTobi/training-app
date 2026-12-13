@@ -1248,3 +1248,12 @@ body { background: radial-gradient(900px 500px at 15% -10%, #173a80 0%, transpar
 .lt-btn { background: #08112a; border: 1px solid var(--line); color: var(--muted); border-radius: 999px; padding: .3rem .65rem; font-size: .78rem; font-weight: 800; cursor: pointer; }
 .lt-btn.on { background: #2e1806; border-color: var(--gold); color: var(--gold); }
 .lt-panel { background: #08112a; border: 1px solid var(--line); border-radius: 12px; padding: .5rem; min-height: 2.8rem; }
+
+/* Gear and Journey: section buttons, one card at a time */
+.sec-bar { display: flex; flex-wrap: wrap; gap: .35rem; margin: 0 0 .7rem; }
+.sec-btn { display: inline-flex; align-items: center; gap: .35rem; background: var(--card); border: 1px solid var(--line); color: var(--text); border-radius: 999px; padding: .4rem .75rem; font-family: var(--head); font-size: .82rem; cursor: pointer; }
+.sec-btn small { font-family: 'Nunito', sans-serif; font-size: .68rem; font-weight: 800; color: var(--muted); background: #08112a; border-radius: 999px; padding: .05rem .4rem; }
+.sec-btn.on { background: #2e1806; border-color: var(--gold); color: var(--gold); box-shadow: 0 0 10px #ff9a3c33; }
+.sec-btn.on small { color: var(--gold); }
+.fold.sec-card > summary.fold-head { pointer-events: none; }
+.fold.sec-card > summary.fold-head::after, .fold.sec-card > summary.fold-head::-webkit-details-marker { display: none; }

@@ -567,7 +567,37 @@
       <summary class="fold-head"><h2>${title}</h2>${right ? `<span class="fold-right">${right}</span>` : ''}</summary>
       <div class="fold-body">${body}</div></${tag}>`;
   }
-  function openFold(id) { folds[id] = true; try { localStorage.setItem(FOLD_KEY, JSON.stringify(folds)); } catch { /* ignore */ } }
+  function openFold(id) { folds[id] = true; secWant = id; try { localStorage.setItem(FOLD_KEY, JSON.stringify(folds)); } catch { /* ignore */ } }
+
+  /* Gear and Journey: one row of section buttons, and only the chosen card is shown (saves a lot of scrolling). */
+  const SEC_KEY = 'questfit.sections';
+  let secState = {}, secWant = null;
+  try { secState = JSON.parse(localStorage.getItem(SEC_KEY) || '{}'); } catch { secState = {}; }
+  function sectionize(root, key, def) {
+    const cards = [...root.querySelectorAll(':scope > .fold')];
+    if (cards.length < 2) return;
+    const ids = cards.map(f => f.dataset.fold);
+    if (secWant && ids.includes(secWant)) { secState[key] = secWant; secWant = null; }
+    const active = ids.includes(secState[key]) ? secState[key] : (ids.includes(def) ? def : ids[0]);
+    const bar = document.createElement('div');
+    bar.className = 'sec-bar';
+    bar.innerHTML = cards.map(f => {
+      const title = f.querySelector('.fold-head h2').innerHTML, right = f.querySelector('.fold-right');
+      const badge = right && right.textContent.trim().length <= 10 ? `<small>${right.textContent.trim()}</small>` : '';
+      return `<button type="button" class="sec-btn ${f.dataset.fold === active ? 'on' : ''}" data-sec="${f.dataset.fold}">${title}${badge}</button>`;
+    }).join('');
+    cards[0].before(bar);
+    cards.forEach(f => { f.classList.add('sec-card'); f.open = true; f.hidden = f.dataset.fold !== active; });
+    bar.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-sec]');
+      if (!b) return;
+      secState[key] = b.dataset.sec;
+      try { localStorage.setItem(SEC_KEY, JSON.stringify(secState)); } catch { /* ignore */ }
+      bar.querySelectorAll('[data-sec]').forEach(x => x.classList.toggle('on', x === b));
+      cards.forEach(f => { f.hidden = f.dataset.fold !== b.dataset.sec; });
+      Sound.play('click');
+    });
+  }
 
   /* ================= gear tab ================= */
   function effectsList(it) {
@@ -733,6 +763,7 @@
             ])}
           </div>
         </div>`, { cls: 'card', open: false })}`;
+    sectionize($('#tab-gear'), 'gear', 'equipped');
   }
 
   /* Character options as buttons: tap a category to show only its choices. */
@@ -994,6 +1025,7 @@
         </div>
       `, { cls: 'card', open: false, elId: 'sync-card' })}
       ${fold('install', '📲 App & data', '', `${installHTML()}<button class="btn btn-danger mt" id="reset-btn">Start over</button>`, { cls: 'card', open: false })}`;
+    sectionize($('#tab-journey'), 'journey', 'habits');
   }
 
   /* ---------- cloud sync ---------- */
