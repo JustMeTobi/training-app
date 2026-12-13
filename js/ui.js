@@ -574,9 +574,18 @@
   let secState = {}, secWant = null;
   try { secState = JSON.parse(localStorage.getItem(SEC_KEY) || '{}'); } catch { secState = {}; }
   /* The glowing highlight slides under the chosen button. */
+  // Keep every menu highlight in place when its size changes (tab opened, font loaded, phone rotated).
+  const menuRO = typeof ResizeObserver !== 'undefined' ? new ResizeObserver((entries) => entries.forEach(({ target: bar }) => {
+    const on = bar.querySelector('.sec-btn.on, .lt-btn.on, .tab.active');
+    if (bar.classList.contains('tabs')) placeTabGlider(false); else glide(bar, on, false);
+  })) : null;
+  function watchMenu(bar) { if (menuRO && bar && !bar.dataset.ro) { bar.dataset.ro = '1'; menuRO.observe(bar); } }
   function glide(bar, btn, smooth) {
+    watchMenu(bar);
     const g = bar.querySelector('.sec-glider, .lt-glider');
-    if (!g || !btn) return;
+    // Until the highlight can be measured, the chosen button paints its own orange background (never dark on dark).
+    bar.classList.toggle('glided', !!(g && btn && btn.offsetWidth));
+    if (!g || !btn || !btn.offsetWidth) return;
     g.style.transition = smooth ? '' : 'none';
     g.style.width = btn.offsetWidth + 'px';
     g.style.height = btn.offsetHeight + 'px';
@@ -2281,7 +2290,9 @@ grant select, insert, update on public.saves to authenticated;`;
     if (!bar) return;
     let g = bar.querySelector('.tabs-glider');
     if (!g) { g = document.createElement('span'); g.className = 'tabs-glider'; g.setAttribute('aria-hidden', 'true'); bar.prepend(g); }
+    watchMenu(bar);
     const t = bar.querySelector('.tab.active');
+    bar.classList.toggle('glided', !!(t && t.offsetWidth));
     if (!t || !t.offsetWidth) return;
     g.style.transition = smooth ? '' : 'none';
     g.style.width = t.offsetWidth + 'px'; g.style.height = t.offsetHeight + 'px';

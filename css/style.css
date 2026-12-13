@@ -1325,3 +1325,8 @@ body { background: radial-gradient(900px 500px at 15% -10%, #173a80 0%, transpar
 /* A little more space between items in lists, like the quest list. */
 .items, .shop-list, .pets, .habits, .sets { gap: .6rem; }
 .ach-grid, .beast-grid, .skills, .attrs { gap: .6rem; }
+
+/* Fallback: if the sliding highlight isn't placed yet, the chosen button carries the orange itself. */
+.sec-bar:not(.glided) .sec-btn.on, .lt-bar:not(.glided) .lt-btn.on, .tabs:not(.glided) .tab.active {
+  background: linear-gradient(135deg, #ffb35c, #ff7a18 55%, #e0560a) !important; box-shadow: 0 6px 18px -4px #ff7a18aa, inset 0 1px 0 rgba(255, 255, 255, .45) !important; }
+.sec-bar:not(.glided) .sec-glider, .lt-bar:not(.glided) .lt-glider, .tabs:not(.glided) .tabs-glider { opacity: 0; }
