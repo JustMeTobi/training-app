@@ -134,7 +134,7 @@
   }
 
   /* ---------- jump to the battle when a quest is done ---------- */
-  /* If the arena is off-screen, scroll it into view, play the attack, then return to where you were. */
+  /* If the arena is off-screen, scroll it into view and play the attack. It stays there afterwards. */
   function withArenaInView(run) {
     const arena = document.getElementById('arena');
     const enabled = Game.state.settings.jumpToBattle !== false && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -143,16 +143,10 @@
     const r = arena.getBoundingClientRect();
     const visible = r.top >= header - 10 && r.bottom <= window.innerHeight + 10;
     if (visible) { run(); return; }
-    const back = window.scrollY;
+    // Scroll up to the fight and stay there; you scroll back down yourself.
     const target = Math.max(0, window.scrollY + r.top - header - 12);
     window.scrollTo({ top: target, behavior: 'smooth' });
-    setTimeout(() => {
-      run();
-      Arena.whenIdle().then(() => setTimeout(() => {
-        // Only scroll back if you haven't scrolled somewhere else yourself, and no popup is open.
-        if (Math.abs(window.scrollY - target) < 80 && !$('#modal-root').children.length) window.scrollTo({ top: back, behavior: 'smooth' });
-      }, 900));
-    }, 420);
+    setTimeout(run, 420);
   }
 
   /* ---------- enemy voice ---------- */
