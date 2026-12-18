@@ -97,8 +97,8 @@ const Arena = (() => {
     fireEl.hidden = !d.rest;
     el.classList.toggle('sick-day', !!d.sick);
     // A sick day sends the enemy home sick too: eyes closed, a thermometer and a blanket.
-    enemyEl.innerHTML = Art.enemy(d.enemy.tier, { sleeping: d.rest || !!d.sick }) + (d.sick ? `<div class="foe-sick">${SICK_PROPS}</div>` : '');
-    enemyEl.className = `arena-enemy enemy-art ${down ? 'down down-' + (DEATH[d.enemy.tier] || 'fall') : ''}`;
+    enemyEl.innerHTML = Art.enemy(d.enemy.tier, { sleeping: d.rest || !!d.sick, down, stage: true }) + (d.sick ? `<div class="foe-sick">${SICK_PROPS}</div>` : '');
+    enemyEl.className = `arena-enemy enemy-art ${d.enemy.tier >= 10 ? 'wide' : ''} ${down ? 'down down-' + (DEATH[d.enemy.tier] || 'fall') : ''}`;
   }
 
   const SICK_PROPS = `<svg class="thermo" viewBox="0 0 6 16" shape-rendering="crispEdges"><rect x="1" y="0" width="4" height="12" fill="#140c24"/><rect x="2" y="1" width="2" height="10" fill="#fff"/><rect x="2" y="5" width="2" height="6" fill="#ff4a4a"/><rect x="0" y="11" width="6" height="5" fill="#140c24"/><rect x="1" y="12" width="4" height="3" fill="#ff4a4a"/></svg><div class="foe-blanket"></div>`;
@@ -204,6 +204,7 @@ const Arena = (() => {
       heroEl.classList.toggle('glow', combo >= 3);
       Sound.play('whoosh');
       heroEl.classList.add('run');
+      Art.playHero(heroEl, 'attack', RM() ? 1 : 90);
       await wait(300);
       cls(heroEl, `strike-${base}`, 420);
       await wait(130);
@@ -211,6 +212,7 @@ const Arena = (() => {
       cls(heroEl, 'pet-cheer', 700);
       if (combo >= 5) spawn('fx-bolt', {}, '⚡', 600);
       cls(enemyEl, crit ? 'hit-crit' : 'hit', 600);
+      Art.playFoe(enemyEl, 'hit', crit ? 160 : 130);
       Anime.sfx(crit ? 'crit' : base === 'hammer' ? 'hammer' : 'hit', fxEl, { cls: crit ? 'big' : '' });
       if (crit) {
         cls(el, 'crit-zoom', 700); document.body.classList.remove('shake'); void document.body.offsetWidth; document.body.classList.add('shake');
@@ -231,12 +233,14 @@ const Arena = (() => {
       if (!el || !el.isConnected || rest) return;
       const how = DEATH[tier] || 'fall';
       enemyEl.classList.add(`die-${how}`);
+      Art.playFoe(enemyEl, 'defeat', 230, 'ko');
       Sound.play('poof');
       Anime.sfx('defeat', fxEl, { cls: 'big', ms: 1400 });
       Anime.vibrate([60, 40, 120]);
       for (let i = 0; i < 9; i++) spawn('arena-coin', { '--dx': `${Math.round((Math.random() - 0.5) * 120)}px`, '--dy': `${-30 - Math.round(Math.random() * 40)}px`, 'animation-delay': `${i * 40}ms` }, '🪙', 1300);
       await wait(700);
       heroEl.classList.add('victory');
+      Art.playHero(heroEl, 'victory', 200, 800);
       Sound.play('coin');
       await wait(800);
       heroEl.classList.remove('victory');

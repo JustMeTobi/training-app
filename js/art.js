@@ -319,26 +319,81 @@ const Art = (() => {
     return cap + bangs + locks;
   }
 
-  /* ================= hero ================= */
-  /* Anime chibi hero: big head, anime eyes that blink and show moods, anime hairstyles, a fluttering scarf,
-     the weapon held at an angle, and the same bold pixel outline as the enemies. */
-  function hero(state, level, { mood = 'normal', noGear = false, sick = false, petSleep = false } = {}) {
-    if (sick) mood = 'sick';
+  /* ================= hero (pixel art, see pixelhero.js) ================= */
+  /* The hero is a pixel sprite strip inside an SVG, so it keeps working everywhere the old SVG hero did.
+     PX = SVG units per art pixel. The feet stand on y=76 like before; x=32 is the middle of the head. */
+  const PX = 1.375, HX = 32 - 32 * PX, HY = 76 - 92 * PX;
+  const IRIS_PX = { brown: ['#b07a3e', '#5a3412'], blue: ['#3d9bff', '#123e8a'], green: ['#3ad17a', '#145a32'], amber: ['#ffb03a', '#8a4a0a'], purple: ['#b07aff', '#4a1a8a'], red: ['#ff5a6a', '#8a1a24'] };
+  const SET_TOP = {
+    rover:     { K: '#8a1e2a', k: '#5e121c', G: '#b8323e', A: '#e6c27a', a: '#b8923e', D: '#5e121c', O: '#e6c27a', P: '#8a1e2a', R: '#d8b04a', Y: '#8a1e2a' },
+    ki:        { K: '#d93a2a', k: '#a82a1c', G: '#ff6a4a', A: '#d93a2a', a: '#a82a1c', D: '#a82a1c', O: '#d93a2a', P: '#a82a1c', R: '#1f1f1f', Y: '#1f1f1f', skinFore: true },
+    shinobi:   { K: '#2a3446', k: '#1a2030', G: '#3a4660', A: '#4a5a3a', a: '#3a4a2e', D: '#1a2030', O: '#4a5a3a', P: '#1a2030', R: '#1a2030', Y: '#ff7a18', fore: '#2a3446' },
+    shadow:    { K: '#1b1f2e', k: '#0b0d16', G: '#2a2f44', A: '#151824', a: '#0b0d16', D: '#0b0d16', O: '#7a5cff', P: '#0b0d16', R: '#0b0d16', Y: '#7a5cff' },
+    diver:     { K: '#5a6a3a', k: '#3a4a24', G: '#7a8a4a', A: '#c46a2a', a: '#a85a22', D: '#3a4a24', O: '#e6b85a', P: '#3a4a24', R: '#5a3a1e', Y: '#b8c4cc' },
+    mech:      { K: '#8a4a2a', k: '#5a2c16', G: '#b86a3a', A: '#7a3e22', a: '#4a2614', D: '#5a2c16', O: '#ffb35c', P: '#5a2c16', R: '#4a2614', Y: '#b86a3a' },
+    alchemist: { K: '#2a2a1e', k: '#1a1a12', G: '#3a3a2a', A: '#5a5a32', a: '#3a3a20', D: '#1a1a12', O: '#5a5a32', P: '#1a1a12', R: '#5a3a1e', Y: '#c9a86a' },
+  };
+  const SET_LEGS = { rover: ['#d8d0b8', '#a89f86'], ki: ['#d93a2a', '#a82a1c'], shinobi: ['#2a3446', '#1a2030'], shadow: ['#151824', '#0b0d16'], diver: ['#5a6a3a', '#3a4a24'], mech: ['#7a3e22', '#4a2614'], alchemist: ['#3a3a2a', '#24241a'] };
+  const SET_FEET = {
+    rover: ['#1c1410', '#0e0a08', '#e6c27a'], ki: ['#1d3a8a', '#f2f2f2', '#e33b3b'], shinobi: ['#e8e2d0', '#1f2a44', '#1f2a44'], shadow: ['#151824', '#0b0d16', '#7a5cff'],
+    diver: ['#2a2a2a', '#c46a2a', '#c46a2a'], mech: ['#7a3e22', '#4a2614', '#ffb35c'], alchemist: ['#3a2a1e', '#1f1810', '#7a5a3a'],
+  };
+  const SET_WEAPON = { rover: 'cutlass', ki: 'fists', shinobi: 'kunai', shadow: 'twin', diver: 'anchor', mech: 'arcfist', alchemist: 'potionstaff' };
+  const matOf = (it) => { const P = pal(it); return { c: P.c, d: P.d, l: P.l, a: P.a, fam: fam(it), tier: tierOf(it) }; };
+  function heroSpec(state, { mood = 'normal', noGear = false, sick = false } = {}) {
     const eq = (slot) => (noGear ? null : sick && (slot === 'weapon' || slot === 'shield') ? null : Game.equippedItem(slot));
     const weapon = eq('weapon'), helmet = eq('helmet'), armor = eq('armor'), shield = eq('shield'), boots = eq('boots');
     const look = state.look || { hair: 0, hairColor: 0, skin: 0 };
     const skin = LOOKS.skins[look.skin] || LOOKS.skins[0];
-    const hairC = LOOKS.hairColors[look.hairColor] || LOOKS.hairColors[0];
-    const style = LOOKS.hairStyles[look.hair] || 'Short';
     const cape = look.cape ? LOOKS.capes.find(c => c.id === look.cape) : null;
+    const sp = {
+      girl: look.body === 1, skin, hair: LOOKS.hairColors[look.hairColor] || LOOKS.hairColors[0], style: LOOKS.hairStyles[look.hair] || 'Short',
+      eyes: IRIS_PX[look.eyes] || IRIS_PX.blue, beard: look.beard || 0, glasses: look.glasses || 0,
+      scarf: look.scarf || '#ff7a18', cape: cape ? cape.color : null, mood: sick ? 'sick' : mood,
+    };
+    if (!armor) sp.top = { kind: 'plain', K: '#1d4fd1', k: '#123a9a', G: '#3b82f6', A: '#2a5ee0', a: '#1d4fd1', D: '#123a9a', O: '#ff9a3c', P: '#c2560a', R: '#4a2a12', Y: '#ff9a3c', fore: '#1d4fd1' };
+    else if (armor.set) { sp.top = { kind: armor.set, ...SET_TOP[armor.set] }; if (sp.top.skinFore) sp.top.fore = skin; const L = SET_LEGS[armor.set]; sp.legs = { N: L[0], n: L[1] }; }
+    else {
+      const M = matOf(armor), b = baseName(armor);
+      sp.top = { kind: { Tunic: 'tunic', Mail: 'mail', Cuirass: 'cuirass' }[b] || 'plate', fam: M.fam, K: M.c, k: M.d, G: M.l, A: M.l, a: M.c, D: M.d, O: M.a, P: M.d, R: '#3d2a1e', Y: M.a };
+      if (b === 'Tunic') { sp.top.A = M.c; sp.top.a = M.d; }
+    }
+    if (boots) {
+      if (boots.set) { const F = SET_FEET[boots.set]; sp.feet = { kind: boots.set, B: F[0], b: F[1], T: F[2] }; }
+      else { const M = matOf(boots); sp.feet = { kind: baseName(boots).toLowerCase(), B: M.c, b: M.d, T: M.a, fam: M.fam }; }
+    }
+    if (helmet) sp.head = helmet.set ? { kind: helmet.set } : { kind: baseName(helmet).toLowerCase(), ...matOf(helmet) };
+    if (shield) sp.shield = shield.set ? { kind: shield.set } : { kind: baseName(shield).toLowerCase(), ...matOf(shield) };
+    if (weapon) sp.weapon = weapon.set ? { kind: SET_WEAPON[weapon.set] || 'sword', c: '#c3cbd8', d: '#5a3a1e', l: '#eef2f8', a: '#e6c27a', g: fxColor(weapon) } : { kind: baseName(weapon).toLowerCase(), ...matOf(weapon), g: fxColor(weapon) };
+    return sp;
+  }
+  /* Sprite strips are cached as data URLs; the same look + gear is only drawn once. */
+  const STRIPS = new Map();
+  function heroStrip(sp, anim) {
+    const key = anim + JSON.stringify(sp);
+    let s = STRIPS.get(key);
+    if (!s) {
+      const r = PH.strip(sp, anim);
+      s = { u: r.canvas.toDataURL(), n: r.n, w: r.w, h: r.h };
+      STRIPS.set(key, s);
+      if (STRIPS.size > 80) STRIPS.delete(STRIPS.keys().next().value);
+    }
+    return s;
+  }
+  /* A strip as a nested SVG: the image slides one frame at a time (CSS steps), the frame box clips it. */
+  function pxFrame(s, x, y, k, ms, once = false) {
+    return `<svg class="px-frame" x="${x}" y="${y}" width="${s.w * k}" height="${s.h * k}" viewBox="0 0 ${s.w} ${s.h}"><image class="px-strip${once ? ' once' : ''}${s.n < 2 ? ' still' : ''}" href="${s.u}" width="${s.w * s.n}" height="${s.h}" preserveAspectRatio="none" style="--n:${s.n};--fw:${s.w};--ms:${ms}ms"/></svg>`;
+  }
+  const HERO_SPECS = new Map();
+  let heroSeq = 0;
+  function hero(state, level, { mood = 'normal', noGear = false, sick = false, petSleep = false } = {}) {
+    const look = state.look || {};
+    const sp = heroSpec(state, { mood, noGear, sick });
+    const id = 'px' + (++heroSeq);
+    HERO_SPECS.set(id, sp);
+    if (HERO_SPECS.size > 30) HERO_SPECS.delete(HERO_SPECS.keys().next().value);
     const sets = noGear || !Game.state ? {} : Game.setCounts();
-    // Sets that show part of the face/hair: hats & headbands keep the hair visible; hoods, masks and helmets hide it.
-    const hairVisible = !helmet || (helmet.set ? ['rover', 'ki', 'shinobi', 'alchemist'].includes(helmet.set) : baseName(helmet) === 'Crown');
-    const faceHidden = helmet && helmet.set && ['diver', 'mech', 'shadow'].includes(helmet.set);
-    const coat = armor && armor.set && ['rover', 'shadow', 'alchemist', 'mech'].includes(armor.set);
-    const scarf = look.scarf || '#ff7a18';
-    const fid = 'hol' + (++olSeq);
-    let back = '', s = '';
+    let back = '', front = '';
     if (sets.ki >= 5) back += `<ellipse class="aura ki-aura" cx="32" cy="44" rx="27" ry="36" fill="#ffd23f" opacity=".28"/>`;
     else if (level >= 6) {
       const c = level >= 30 ? '#ff9a3c' : level >= 15 ? '#a855f7' : level >= 10 ? '#2fb6ff' : '#22c55e';
@@ -346,41 +401,38 @@ const Art = (() => {
     }
     if (sets.shadow >= 5) back += `<g class="shadow-wisps"><ellipse cx="20" cy="70" rx="5" ry="9" fill="#7a5cff" opacity=".18"/><ellipse cx="44" cy="70" rx="5" ry="9" fill="#7a5cff" opacity=".18"/></g>`;
     back += `<ellipse cx="32" cy="76" rx="${sick ? 26 : 16}" ry="3" fill="#000" opacity=".35"/>`;
-    // Sick day: a bed with a pillow behind the hero.
-    if (sick) back += r(4, 58, 56, 18, '#6b4423') + r(2, 50, 4, 26, '#553419') + r(58, 50, 4, 26, '#553419') + r(6, 56, 52, 6, '#e8eef8') + r(14, 18, 36, 18, '#f4f6fb') + r(14, 18, 36, 2, '#ffffff') + r(14, 34, 36, 2, '#c9d3e6');
-    if (cape) s += `<path class="cape" d="M21 36 L43 36 L47 70 L39 66 L32 71 L25 66 L17 70 Z" fill="${cape.color}"/><path d="M21 36 L43 36 L44 42 L20 42 Z" fill="#000" opacity=".2"/>`;
-    else if (!coat) s += `<path class="scarf-tail" d="M27 36 L20 38 L14 43 L19 41.5 L16 47 L23 40 L28 38 Z" fill="${scarf}"/>`;
-    if (hairVisible && style === 'Long') s += r(21, 16, 22, 24, hairC);
-    if (hairVisible && style === 'Ponytail') s += r(41, 14, 4, 4, hairC) + `<path class="pony" d="M43 17 L47 18 L48 31 L45 36 L43 30 Z" fill="${hairC}"/>`;
-    s += `<g class="hero-body">`;
-    s += r(24, 56, 6, 12, '#2a3a5c') + r(34, 56, 6, 12, '#2a3a5c');
-    s += boots ? drawBoots(boots, skin) : r(23, 67, 8, 7, '#6b4423') + r(33, 67, 8, 7, '#6b4423') + r(23, 72, 8, 2, '#4a2f18') + r(33, 72, 8, 2, '#4a2f18');
-    s += armor ? drawArmor(armor, skin) : r(22, 36, 20, 21, '#1d4fd1') + r(22, 36, 20, 2, '#3b82f6') + r(30, 38, 4, 6, '#123a9a') + r(17, 40, 5, 12, '#1d4fd1') + r(42, 40, 5, 12, '#1d4fd1') + r(22, 53, 20, 4, '#4a2a12') + r(30, 53, 4, 4, '#ff9a3c');
-    s += r(17, 51, 5, 4, skin) + r(42, 51, 5, 4, skin);
-    if (!cape && !coat) s += r(26, 34, 12, 3, scarf) + r(26, 34, 12, 1, '#ffffff', 'opacity=".25"');
-    s += `</g><g class="hero-head">`;
-    s += r(29, 33, 6, 2, skin) + r(29, 33, 6, 1, '#000', 'opacity=".15"');
-    if (!faceHidden) {
-      s += r(23, 13, 18, 1, skin) + r(22, 14, 20, 18, skin) + r(23, 32, 18, 1, skin) + r(25, 33, 14, 1, skin) + r(21, 22, 1, 4, skin) + r(42, 22, 1, 4, skin);
-      s += animeFace(skin, hairC, mood, look.eyes, look);
-    }
-    if (hairVisible) s += animeHair(style, hairC, helmet && !helmet.set && baseName(helmet) === 'Crown');
-    if (helmet) s += drawHelmet(helmet);
-    s += `</g>`;
     if (sick) {
-      // Quilt pulled up to the chest, a cool towel on the forehead and a warm mug.
+      back += r(4, 58, 56, 18, '#6b4423') + r(2, 50, 4, 26, '#553419') + r(58, 50, 4, 26, '#553419') + r(6, 56, 52, 6, '#e8eef8') + r(14, 18, 36, 18, '#f4f6fb') + r(14, 18, 36, 2, '#ffffff') + r(14, 34, 36, 2, '#c9d3e6');
       let quilt = r(8, 47, 48, 29, '#2f6fd1') + r(8, 47, 48, 3, '#e8eef8');
       for (let y = 52; y < 76; y += 6) for (let x = 10 + ((y / 6) % 2) * 6; x < 54; x += 12) quilt += r(x, y, 5, 3, '#4f8cf0');
-      s += quilt + r(22, 14, 20, 3, '#bfe9ff') + r(22, 14, 20, 1, '#ffffff');
-      s += `<g class="sick-mug">${r(42, 41, 7, 7, '#ff9a3c')}${r(49, 43, 2, 3, '#ff9a3c')}${r(42, 41, 7, 1, '#ffd2a1')}${r(43, 39, 1, 2, '#ffffff', 'class="steam" opacity=".6"')}${r(46, 37, 1, 2, '#ffffff', 'class="steam s2" opacity=".6"')}</g>` + r(40, 45, 3, 4, skin);
+      front += quilt + r(20, 12, 24, 3, '#bfe9ff') + r(20, 12, 24, 1, '#ffffff');
+      front += `<g class="sick-mug">${r(42, 41, 7, 7, '#ff9a3c')}${r(49, 43, 2, 3, '#ff9a3c')}${r(42, 41, 7, 1, '#ffd2a1')}${r(43, 39, 1, 2, '#ffffff', 'class="steam" opacity=".6"')}${r(46, 37, 1, 2, '#ffffff', 'class="steam s2" opacity=".6"')}</g>` + r(40, 45, 3, 4, sp.skin);
     }
-    if (shield) s += drawShield(shield);
-    if (weapon) s += drawWeapon(weapon, weapon.set === 'ki' || weapon.set === 'mech' ? 0 : 24) + (weapon.set === 'ki' || weapon.set === 'mech' ? '' : r(43, 50, 6, 5, skin) + r(43, 52, 6, 1, '#000', 'opacity=".18"'));
     const petData = look.pet && state.pets ? state.pets[look.pet] : null;
-    // The pet stands outside the outline filter: it has its own pixel outline.
     const petSvg = look.pet && petData && petData.status === 'hatched' ? pet(look.pet, petData.level, { sleeping: sick || petSleep, acc: petData.acc, sick }) : '';
-    const filter = `<filter id="${fid}" x="-10%" y="-10%" width="120%" height="120%"><feMorphology in="SourceAlpha" operator="dilate" radius="0.9" result="d"/><feFlood flood-color="#0b0d1a"/><feComposite in2="d" operator="in" result="o"/><feMerge><feMergeNode in="o"/><feMergeNode in="SourceGraphic"/></feMerge></filter>`;
-    return `<svg viewBox="-16 0 96 80" class="hero-svg hero-v2 mood-${mood}" shape-rendering="crispEdges" role="img" aria-label="Your character"><defs>${filter}</defs>${back}<g filter="url(#${fid})">${s}</g>${petSvg}</svg>`;
+    return `<svg viewBox="-16 0 96 80" class="hero-svg hero-px mood-${sp.mood}" data-px="${id}" role="img" aria-label="Your character">${back}<g class="px-hero">${pxFrame(heroStrip(sp, 'idle'), HX, HY, PX, 170)}</g>${front}${petSvg}</svg>`;
+  }
+  /* Play a one-off animation on a hero or enemy that's already on screen, then go back to idle.
+     loopMs: keep looping for that long instead of playing once. keep: stay on the given still afterwards. */
+  const playTimers = new WeakMap();
+  function swap(slot, html, back, total) {
+    clearTimeout(playTimers.get(slot));
+    slot.innerHTML = html;
+    playTimers.set(slot, setTimeout(() => { if (slot.isConnected) slot.innerHTML = back; }, total));
+  }
+  function playHero(container, anim, ms = 100, loopMs = 0) {
+    const svg = container && container.querySelector('svg.hero-px'), slot = svg && svg.querySelector('.px-hero');
+    const sp = svg && HERO_SPECS.get(svg.dataset.px);
+    if (!slot || !sp || typeof PH === 'undefined') return;
+    const s = heroStrip(sp, anim), idle = pxFrame(heroStrip(sp, 'idle'), HX, HY, PX, 170);
+    swap(slot, pxFrame(s, HX, HY, PX, ms, !loopMs), idle, loopMs || s.n * ms);
+  }
+  function playFoe(container, anim, ms = 120, endAnim = 'idle') {
+    const svg = container && container.querySelector('svg.px-foe'), slot = svg && svg.querySelector('.px-foe-g');
+    if (!slot) return;
+    const slug = PF.list[+svg.dataset.foe], s = PF.strip(slug, anim), end = PF.strip(slug, endAnim);
+    if (!s || !end) return;
+    swap(slot, pxFrame(s, 0, 0, 1, ms, true), pxFrame(end, 0, 0, 1, endAnim === 'idle' ? 180 : 600), s.n * ms);
   }
 
   /* A single item on its own, cropped from the hero layout. */
@@ -410,8 +462,16 @@ const Art = (() => {
 
 
   /* Enemies are pixel sprites (see sprites.js). */
-  function enemy(tier, { sleeping = false, boss = false } = {}) { return Sprites.render(tier, { sleeping, boss }); }
+  /* stage: the battle scene uses one fixed frame for every enemy, so they keep their real size next to the hero.
+     Everywhere else the frame is cropped tight around the enemy. down: knocked out. */
+  function enemy(tier, { sleeping = false, boss = false, down = false, stage = false } = {}) {
+    const slug = typeof PF !== 'undefined' && PF.list[tier];
+    if (!slug || tier > 10) return Sprites.render(tier, { sleeping, boss });
+    const anim = down ? 'ko' : sleeping ? 'sleep' : 'idle', s = PF.strip(slug, anim), b = PF.bounds(slug);
+    const vb = stage ? (s.w > 96 ? '0 20 128 74' : '4 20 88 74') : `${b.x} ${b.y - (sleeping ? 8 : 0)} ${b.w} ${b.h + (sleeping ? 8 : 0)}`;
+    return `<svg viewBox="${vb}" class="enemy-svg px-foe ${boss ? 'boss' : ''}" data-foe="${tier}" role="img" aria-label="${(ENEMIES[tier] || {}).name || ''}"><g class="px-foe-g">${pxFrame(s, 0, 0, 1, sleeping ? 600 : 180)}</g></svg>`;
+  }
   function enemyName(e) { return e ? e.name : ''; }
   function typeName(tier) { return (ENEMIES[tier] || {}).name; }
-  return { hero, enemy, enemyName, typeName, item, pet, METAL, SETS: SET_DRAW };
+  return { hero, enemy, enemyName, typeName, item, pet, playHero, playFoe, METAL, SETS: SET_DRAW };
 })();
