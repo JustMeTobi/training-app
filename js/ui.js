@@ -444,6 +444,7 @@
           <span><b>Quick Quest</b><small>Spare minutes or on the bus? ${Game.quickFullLeft()}/${QUICK_FULL_PER_DAY} full rewards left</small></span>
         </button>
       </div>
+      ${systemBoard()}
       ${overloadCard()}
       ${quickTodo.length ? `<div class="group"><div class="group-head"><h3>🎲 Quick Quests</h3><span class="req ok">bonus · not part of the daily goal</span></div><ul class="quest-list">${quickTodo.map(questRow).join('')}</ul></div>` : ''}
       <div class="quests-summary">
@@ -597,42 +598,59 @@
     if (!btn || bar.scrollWidth <= bar.clientWidth) return;
     bar.scrollTo({ left: btn.offsetLeft - (bar.clientWidth - btn.offsetWidth) / 2, behavior: smooth ? 'smooth' : 'auto' });
   }
-  function sectionize(root, key, def) {
+  /* Section menu: every section is a tile you can see at once (no sliding), and related sections share one box.
+     groups: [{ id, icon, label, folds: [fold ids] }]. */
+  function sectionize(root, key, def, groups) {
     const cards = [...root.querySelectorAll(':scope > .fold')];
     if (cards.length < 2) return;
-    const ids = cards.map(f => f.dataset.fold);
-    if (secWant && ids.includes(secWant)) { secState[key] = secWant; secWant = null; }
-    const active = ids.includes(secState[key]) ? secState[key] : (ids.includes(def) ? def : ids[0]);
+    const byId = Object.fromEntries(cards.map(f => [f.dataset.fold, f]));
+    groups = (groups || cards.map(f => ({ id: f.dataset.fold, folds: [f.dataset.fold] }))).map(g => ({ ...g, folds: g.folds.filter(id => byId[id]) })).filter(g => g.folds.length);
+    const gOf = (foldId) => (groups.find(g => g.id === foldId || g.folds.includes(foldId)) || {}).id;
+    if (secWant && gOf(secWant)) { secState[key] = gOf(secWant); secWant = null; }
+    const active = groups.some(g => g.id === secState[key]) ? secState[key] : (gOf(def) || groups[0].id);
+    // One box per group: its sections are stacked inside with thin dividers.
+    const boxes = groups.map(g => {
+      const box = document.createElement('div');
+      box.className = `sec-group card ${g.folds.length > 1 ? 'multi' : ''}`;
+      box.dataset.group = g.id;
+      byId[g.folds[0]].before(box);
+      g.folds.forEach(id => { const f = byId[id]; f.classList.add('sec-card', 'in-group'); f.classList.remove('card'); f.open = true; box.appendChild(f); });
+      box.hidden = g.id !== active;
+      return box;
+    });
+    const info = (g) => {
+      const rights = g.folds.map(id => byId[id].querySelector(':scope > .fold-head .fold-right')).filter(Boolean);
+      const hot = rights.some(r => r.querySelector('.chip-gold'));
+      const txt = rights.map(r => r.textContent.replace(/[^\d/]/g, '').trim()).find(t => t && t.length <= 5) || '';
+      const icon = g.icon || byId[g.folds[0]].querySelector('.fold-head h2').innerHTML.split(' ')[0];
+      const label = g.label || byId[g.folds[0]].querySelector('.fold-head h2').textContent.replace(/^\S+\s/, '');
+      return { hot, txt, icon, label };
+    };
     const bar = document.createElement('div');
-    bar.className = 'sec-bar';
+    bar.className = 'sec-tiles';
+    bar.style.setProperty('--n', groups.length);
     bar.setAttribute('role', 'tablist');
-    bar.innerHTML = '<span class="sec-glider" aria-hidden="true"></span>' + cards.map(f => {
-      const title = f.querySelector('.fold-head h2').innerHTML, right = f.querySelector('.fold-right');
-      const badge = right && right.textContent.trim().length <= 10 ? `<small>${right.textContent.trim()}</small>` : '';
-      return `<button type="button" role="tab" class="sec-btn ${f.dataset.fold === active ? 'on' : ''}" data-sec="${f.dataset.fold}" aria-selected="${f.dataset.fold === active}">${title}${badge}</button>`;
-    }).join('');
-    const wrap = document.createElement('div');
-    wrap.className = 'sec-wrap';
-    wrap.appendChild(bar);
-    cards[0].before(wrap);
-    cards.forEach(f => { f.classList.add('sec-card'); f.open = true; f.hidden = f.dataset.fold !== active; });
-    const on = () => bar.querySelector('.sec-btn.on');
-    requestAnimationFrame(() => { glide(bar, on(), false); centerIn(bar, on(), false); });
+    bar.innerHTML = groups.map(g => { const I = info(g); return `<button type="button" role="tab" class="sec-tile ${g.id === active ? 'on' : ''} ${I.hot ? 'hot' : ''}" data-sec="${g.id}" aria-selected="${g.id === active}"><span class="st-icon">${I.icon}</span><span class="st-label">${I.label}</span>${I.txt ? `<small class="st-badge">${I.txt}</small>` : ''}</button>`; }).join('');
+    boxes[0].before(bar);
     bar.addEventListener('click', (e) => {
       const b = e.target.closest('[data-sec]');
       if (!b || b.classList.contains('on')) return;
       secState[key] = b.dataset.sec;
       try { localStorage.setItem(SEC_KEY, JSON.stringify(secState)); } catch { /* ignore */ }
       bar.querySelectorAll('[data-sec]').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-selected', x === b); });
-      cards.forEach(f => {
-        f.hidden = f.dataset.fold !== b.dataset.sec;
-        if (f.hidden) return;
-        animate(f, 'sec-in');
-        f.querySelectorAll('.lt-bar').forEach(lb => { const ab = lb.querySelector('.lt-btn.on'); glide(lb, ab, false); centerIn(lb, ab, false); });
+      boxes.forEach(box => {
+        box.hidden = box.dataset.group !== b.dataset.sec;
+        if (box.hidden) return;
+        animate(box, 'sec-in');
+        box.querySelectorAll('.lt-bar').forEach(lb => { const ab = lb.querySelector('.lt-btn.on'); glide(lb, ab, false); centerIn(lb, ab, false); });
       });
-      glide(bar, b, true); centerIn(bar, b, true);
       Sound.play('click');
     });
+  }
+  /* Jump to a section from anywhere (e.g. the System board on the Quests tab). */
+  function goSection(tab, foldId) {
+    openFold(foldId); switchTab(tab); renderAll();
+    requestAnimationFrame(() => { const t = document.querySelector(`#tab-${tab} .sec-tiles`); if (t) window.scrollTo({ top: t.getBoundingClientRect().top + window.scrollY - 150, behavior: 'smooth' }); });
   }
 
   /* ================= gear tab ================= */
@@ -799,7 +817,13 @@
             ])}
           </div>
         </div>`, { cls: 'card', open: false })}`;
-    sectionize($('#tab-gear'), 'gear', 'equipped');
+    sectionize($('#tab-gear'), 'gear', 'equipped', [
+      { id: 'equipped', icon: '🛡️', label: 'Equipped', folds: ['equipped', 'powers'] },
+      { id: 'backpack', icon: '🎒', label: 'Backpack', folds: ['backpack'] },
+      { id: 'sets', icon: '🎌', label: 'Sets', folds: ['sets'] },
+      { id: 'pets', icon: '🐾', label: 'Pets', folds: ['pets'] },
+      { id: 'appearance', icon: '🎨', label: 'Look', folds: ['appearance'] },
+    ]);
   }
 
   /* Character options as buttons: tap a category to show only its choices. */
@@ -904,7 +928,13 @@
         ${sp.spent ? '<button class="btn btn-ghost btn-small mt" id="reset-skills">↩️ Reset skill points</button>' : ''}`, { cls: 'card' })}
       ${fold('achievements', '🏅 Achievements', `<span class="chip">${got} / ${ACHIEVEMENTS.length}</span>`, `<div class="ach-grid">${achs}</div>`, { cls: 'card', open: false })}
       ${fold('bestiary', '📖 Bestiary', `<span class="chip">${Object.keys(s.bestiary).length} / ${ENEMIES.length}</span>`, `<div class="beast-grid">${beasts}</div>`, { cls: 'card', open: false })}`;
-    sectionize($('#tab-hero'), 'hero', 'stats');
+    sectionize($('#tab-hero'), 'hero', 'stats', [
+      { id: 'stats', icon: '📊', label: 'Status', folds: ['system', 'stats', 'skills'] },
+      { id: 'shadows', icon: '🌑', label: 'Shadows', folds: ['shadows', 'bestiary'] },
+      { id: 'gates', icon: '🌀', label: 'Gates', folds: ['gates'] },
+      { id: 'goals', icon: '🏅', label: 'Goals', folds: ['hidden', 'achievements'] },
+      { id: 'vault', icon: '🎁', label: 'Vault', folds: ['vault'] },
+    ]);
   }
 
   /* ================= journey tab ================= */
@@ -1075,7 +1105,11 @@
         </div>
       `, { cls: 'card', open: false, elId: 'sync-card' })}
       ${fold('install', '📲 App & data', '', `${installHTML()}<button class="btn btn-danger mt" id="reset-btn">Start over</button>`, { cls: 'card', open: false })}`;
-    sectionize($('#tab-journey'), 'journey', 'habits');
+    sectionize($('#tab-journey'), 'journey', 'habits', [
+      { id: 'habits', icon: '📈', label: 'Habits', folds: ['habits', 'calendar'] },
+      { id: 'progress', icon: '🗺️', label: 'Progress', folds: ['progress', 'road'] },
+      { id: 'settings', icon: '⚙️', label: 'Settings', folds: ['settings', 'cloud', 'backup', 'install'] },
+    ]);
   }
 
   /* ---------- cloud sync ---------- */
@@ -1763,6 +1797,28 @@ grant select, insert, update on public.saves to authenticated;`;
     });
   }
 
+  /* System board (Quests tab): the System things you can act on right now, one tap away. */
+  function systemBoard() {
+    const s = Game.state, S = s.sys, cards = [];
+    const card = (go, icon, title, sub, color, { glow = false, pct = null } = {}) => `<button class="sb-card ${glow ? 'glow' : ''}" data-go="${go}" style="--sbc:${color}"><span class="sb-icon">${icon}</span><span><b>${title}</b><small>${sub}</small>${pct != null ? `<div class="bar"><div class="fill" style="width:${Math.min(100, pct * 100)}%"></div></div>` : ''}</span></button>`;
+    const x = Game.extractInfo(), ex = Game.examInfo(), job = Game.jobInfo();
+    if (x) cards.push(card('hero:shadows', '🌑', 'ARISE', `${x.chance}% · ${x.tries} attempts left`, '#8a6aff', { glow: true }));
+    if (job.ready) cards.push(card('hero:stats', '⚔️', 'Choose your job', 'Your trial is complete', '#ffc93c', { glow: true }));
+    if (S.keys.length && !S.gate) cards.push(card('hero:gates', '🗝️', `${S.keys.length} gate key${S.keys.length > 1 ? 's' : ''}`, S.keys.some(k => k.red) ? 'A Red Gate is waiting...' : `Best: ${S.keys.map(k => k.rank).sort((a, b) => GATE_ORDER.indexOf(b) - GATE_ORDER.indexOf(a))[0]}-rank`, S.keys.some(k => k.red) ? '#ff3a3a' : '#2fb6ff'));
+    if (ex && ex.active) cards.push(card('hero:stats', '📋', `Rank exam ${ex.passed}/${EXAM_DAYS}`, 'Before 18:00 + exam quest', ex.target.color, { pct: ex.passed / EXAM_DAYS }));
+    else if (ex && ex.available) cards.push(card('hero:stats', '📋', `Rank up to ${ex.target.rank}`, 'Your reassessment is ready', ex.target.color, { glow: true }));
+    if (job.trial) cards.push(card('hero:stats', '⚔️', `Job trial ${job.trial.days}/${JOB_TRIAL_DAYS}`, "Don't miss a day", '#ffc93c', { pct: job.trial.days / JOB_TRIAL_DAYS }));
+    else if (job.available) cards.push(card('hero:stats', '⚔️', 'Job change unlocked', 'Start your 7-day trial', '#ffc93c', { glow: true }));
+    const hid = Game.hiddenInfo(), open = hid.filter(h => h.found && !h.done).sort((a, b) => b.cur / b.need - a.cur / a.need)[0], next = hid.find(h => !h.found && !h.done);
+    if (open) cards.push(card('hero:goals', '❗', open.name, `${open.cur}/${open.need} · ${open.goal}`, '#ffc93c', { pct: open.cur / open.need }));
+    else if (next) cards.push(card('hero:goals', '❔', 'Hidden quest', next.clue, '#ffc93c'));
+    const gift = S.vault.filter(v => !v.claimed).sort((a, b) => (S.essence / b.cost) - (S.essence / a.cost))[0];
+    if (gift) cards.push(card('hero:vault', '🎁', esc(gift.name), `${Math.min(S.essence, gift.cost)}/${gift.cost} 💠${S.essence >= gift.cost ? ' · ready to claim!' : ''}`, '#7ae8ff', { pct: S.essence / gift.cost, glow: S.essence >= gift.cost }));
+    else cards.push(card('hero:vault', '🎁', 'Gift Vault', `💠 ${S.essence} · add a real reward`, '#7ae8ff'));
+    if (cards.length < 4 && !x) cards.push(card('hero:shadows', '🌑', `Shadow Army · ${S.shadows.length}`, S.shadows.length ? 'Keep them loyal' : 'Beat the weekly boss', '#8a6aff'));
+    return `<div class="sys-board"><div class="sb-head"><span>[ SYSTEM ]</span></div>${cards.slice(0, 4).join('')}</div>`;
+  }
+
   /* ---------- Gates ---------- */
   function gatePanel() {
     const G = Game.state.sys.gate;
@@ -1903,8 +1959,8 @@ grant select, insert, update on public.saves to authenticated;`;
       ${S.vault.some(v => v.claimed) ? `<details class="vault-claimed"><summary>Claimed (${S.vault.filter(v => v.claimed).length})</summary><ul>${S.vault.filter(v => v.claimed).map(v => `<li>✅ ${esc(v.name)} <small class="muted">${v.claimed}</small></li>`).join('')}</ul></details>` : ''}`;
     const hid = Game.hiddenInfo();
     const hidden = `
-      <p class="muted">Secret quests the System reveals when you get close.</p>
-      <ul class="hidden-list">${hid.map(h => h.found || h.done ? `<li class="${h.done ? 'done' : ''}"><b>${h.done ? '✅' : '❗'} ${esc(h.name)}</b><small>${esc(h.goal)}</small><div class="bar"><div class="fill" style="width:${h.cur / h.need * 100}%"></div></div><small>${h.cur}/${h.need} · reward 💠${h.essence} + ${h.gold} gold</small></li>` : '<li class="secret"><b>??? Hidden quest</b><small>Not discovered yet</small></li>').join('')}</ul>`;
+      <p class="muted">Secret quests. Each one has a clue: follow it and the System reveals the quest when you get close.</p>
+      <ul class="hidden-list">${hid.map(h => h.found || h.done ? `<li class="${h.done ? 'done' : ''}"><b>${h.done ? '✅' : '❗'} ${esc(h.name)}</b><small>${esc(h.goal)}</small><div class="bar"><div class="fill" style="width:${h.cur / h.need * 100}%"></div></div><small>${h.cur}/${h.need} · reward 💠${h.essence} + ${h.gold} gold</small></li>` : `<li class="hint"><b>❔ Hidden quest</b><em>“${esc(h.clue)}”</em><small>Reward 💠${h.essence}. Follow the clue and the System reveals it.</small></li>`).join('')}</ul>`;
     return `
       ${fold('system', '🔷 Status', `<span class="chip">💠 ${S.essence}</span>`, status, { cls: 'card' })}
       ${fold('shadows', '🌑 Shadow Army', x ? '<span class="chip chip-gold">ARISE</span>' : `<span class="chip">${S.shadows.length}</span>`, shadows, { cls: 'card' })}
@@ -2624,6 +2680,8 @@ grant select, insert, update on public.saves to authenticated;`;
         return;
       }
       if (e.target.closest('#chest-btn')) { Sound.play('click'); boxFlow(); return; }
+      const go = e.target.closest('[data-go]');
+      if (go) { Sound.play('click'); const [t, f] = go.dataset.go.split(':'); goSection(t, f); return; }
       const gs = e.target.closest('[data-gate-step]');
       if (gs) { Sound.play('check'); const ev = Game.gateStep(+gs.dataset.gateStep); renderAll(); handleEvents(ev); return; }
       if (e.target.closest('#gate-leave')) { if (confirm('Leave the gate? The key will be lost.')) { const ev = Game.leaveGate(); renderAll(); handleEvents(ev); } return; }

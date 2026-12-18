@@ -161,7 +161,7 @@ const LOOKS = {
   hairColors: ['#5b3a1e', '#1f1f1f', '#e8c15a', '#b4441e', '#e5e7eb', '#3b82f6', '#ec4899', '#22c55e'],
   skins: ['#f2c29b', '#e0a87a', '#c68642', '#8d5524', '#5c3a1e'],
   capes: [
-    { id: 'red',     name: 'Red Cape',     color: '#dc2626', req: { level: 5 } },
+    { id: 'red', clue: 'Some doors don\'t let you leave.',     name: 'Red Cape',     color: '#dc2626', req: { level: 5 } },
     { id: 'emerald', name: 'Emerald Cape', color: '#059669', req: { ach: 'streak_7' } },
     { id: 'royal',   name: 'Royal Cape',   color: '#2563eb', req: { level: 10 } },
     { id: 'shadow',  name: 'Shadow Cape',  color: '#4c1d95', req: { ach: 'boss_1' } },
@@ -528,7 +528,7 @@ const BOX_GRADES = [
   { id: 'bronze',   name: 'Bronze',   color: '#d08a4e', essence: 0, gold: 1,   rarity: null },
   { id: 'silver',   name: 'Silver',   color: '#c3cbd8', essence: 0, gold: 1.5, rarity: null },
   { id: 'gold',     name: 'Gold',     color: '#ffc93c', essence: 1, gold: 2.2, rarity: 'rare' },
-  { id: 'platinum', name: 'Platinum', color: '#7ae8ff', essence: 3, gold: 3,   rarity: 'epic' },
+  { id: 'platinum', clue: 'Do more than you were asked. Then do it again.', name: 'Platinum', color: '#7ae8ff', essence: 3, gold: 3,   rarity: 'epic' },
 ];
 const BOX_STARS = [
   { id: 'early', icon: '⏰', text: 'Clear the daily quest before 18:00' },
@@ -584,12 +584,12 @@ const JOBS = {
 const EXAM_DAYS = 3;
 /* Hidden quests: revealed by the System once you get close. */
 const HIDDEN_QUESTS = [
-  { id: 'dawn',     name: 'Dawn Raider',         goal: 'Clear the daily quest before 08:00 three times', need: 3, show: 1, stat: s => s.stats.dawnWins || 0, essence: 2, gold: 150 },
-  { id: 'iron',     name: 'Iron Will',           goal: 'Reach a 14-day streak',                         need: 14, show: 7, stat: s => s.hero.bestStreak || 0, essence: 3, gold: 300 },
-  { id: 'combo',    name: 'Chain Lightning',     goal: 'Reach a ×8 combo',                              need: 8, show: 5, stat: s => s.stats.maxCombo || 0, essence: 2, gold: 150 },
-  { id: 'gates',    name: 'Gatebreaker',         goal: 'Clear 5 gates',                                 need: 5, show: 1, stat: s => s.stats.gatesCleared || 0, essence: 3, gold: 300 },
-  { id: 'army',     name: 'Army of the Dead',    goal: 'Command 3 shadows at once',                     need: 3, show: 1, stat: s => (s.sys && s.sys.shadows.length) || 0, essence: 3, gold: 300 },
+  { id: 'dawn', clue: 'The System watches those who rise before the sun.',     name: 'Dawn Raider',         goal: 'Clear the daily quest before 08:00 three times', need: 3, show: 1, stat: s => s.stats.dawnWins || 0, essence: 2, gold: 150 },
+  { id: 'iron', clue: 'An unbroken chain grows heavy... and strong.',     name: 'Iron Will',           goal: 'Reach a 14-day streak',                         need: 14, show: 7, stat: s => s.hero.bestStreak || 0, essence: 3, gold: 300 },
+  { id: 'combo', clue: 'Strike again and again before the moment fades.',    name: 'Chain Lightning',     goal: 'Reach a ×8 combo',                              need: 8, show: 5, stat: s => s.stats.maxCombo || 0, essence: 2, gold: 150 },
+  { id: 'gates', clue: 'Doors open for those who dare to enter them.',    name: 'Gatebreaker',         goal: 'Clear 5 gates',                                 need: 5, show: 1, stat: s => s.stats.gatesCleared || 0, essence: 3, gold: 300 },
+  { id: 'army', clue: 'The fallen wait for a voice to command them.',     name: 'Army of the Dead',    goal: 'Command 3 shadows at once',                     need: 3, show: 1, stat: s => (s.sys && s.sys.shadows.length) || 0, essence: 3, gold: 300 },
   { id: 'platinum', name: 'Beyond the Limit',    goal: 'Earn 5 Platinum reward boxes',                  need: 5, show: 1, stat: s => s.stats.platinum || 0, essence: 4, gold: 400 },
-  { id: 'survivor', name: 'The Weak Shall Rise', goal: 'Survive the Penalty Zone 3 times',              need: 3, show: 1, stat: s => s.stats.penaltySurvived || 0, essence: 2, gold: 150 },
-  { id: 'red',      name: 'Point of No Return',  goal: 'Clear a Red Gate',                              need: 1, show: 0, stat: s => s.stats.redCleared || 0, essence: 5, gold: 500, hint: s => !!(s.sys && (s.sys.keys.some(k => k.red) || (s.sys.gate && s.sys.gate.red))) },
+  { id: 'survivor', clue: 'Only the punished learn to endure.', name: 'The Weak Shall Rise', goal: 'Survive the Penalty Zone 3 times',              need: 3, show: 1, stat: s => s.stats.penaltySurvived || 0, essence: 2, gold: 150 },
+  { id: 'red',      name: 'Point of No Return',  goal: 'Clear a Red Gate',                              need: 1, show: 0, stat: s => s.stats.redCleared || 0, essence: 5, gold: 500, near: s => !!(s.sys && (s.sys.keys.some(k => k.red) || (s.sys.gate && s.sys.gate.red))) },
 ];

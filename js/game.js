@@ -1604,7 +1604,7 @@ const Game = (() => {
       const st = sys().hidden[h.id] = sys().hidden[h.id] || {};
       if (st.done) continue;
       const cur = h.stat(state);
-      if (!st.found && (cur >= Math.max(1, h.show) || (h.show === 0 && h.hint && h.hint(state)) || cur >= h.need)) { st.found = todayKey(); out.push({ type: 'hiddenFound', quest: h }); }
+      if (!st.found && (cur >= Math.max(1, h.show) || (h.show === 0 && h.near && h.near(state)) || cur >= h.need)) { st.found = todayKey(); out.push({ type: 'hiddenFound', quest: h }); }
       if (cur >= h.need) {
         st.done = todayKey();
         addGold(h.gold);
