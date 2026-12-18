@@ -520,3 +520,76 @@ const RECOVERY_QUESTS = [
 ];
 ACHIEVEMENTS.push({ id: 'sick_back', icon: '🌤️', name: 'Back on Your Feet', desc: 'Come back after being sick for 3 or more days', test: s => (s.stats.longRecoveries || 0) >= 1 });
 ACHIEVEMENTS.push({ id: 'sick_1', icon: '🩹', name: 'Get-Well Soon', desc: 'Finish your recovery quests on a sick day', test: s => (s.stats.recoveries || 0) >= 1 });
+
+/* ---------- v10: The System (Solo Leveling style progression) ---------- */
+/* Daily Reward Box grades: one star each for clearing before 18:00, the daily challenge, and going beyond
+   (every quest on the list plus at least one Quick Quest). */
+const BOX_GRADES = [
+  { id: 'bronze',   name: 'Bronze',   color: '#d08a4e', essence: 0, gold: 1,   rarity: null },
+  { id: 'silver',   name: 'Silver',   color: '#c3cbd8', essence: 0, gold: 1.5, rarity: null },
+  { id: 'gold',     name: 'Gold',     color: '#ffc93c', essence: 1, gold: 2.2, rarity: 'rare' },
+  { id: 'platinum', name: 'Platinum', color: '#7ae8ff', essence: 3, gold: 3,   rarity: 'epic' },
+];
+const BOX_STARS = [
+  { id: 'early', icon: '⏰', text: 'Clear the daily quest before 18:00' },
+  { id: 'challenge', icon: '⭐', text: 'Finish the daily challenge' },
+  { id: 'beyond', icon: '🔥', text: 'Go beyond: every quest on your list + a Quick Quest' },
+];
+/* Penalty Zone: missed the daily quest? Survive this before noon (or within 4 hours of seeing it). */
+const PENALTY_QUESTS = [
+  { exId: 'squats',  mult: 1.6, text: 'Survive: {n} squats' },
+  { exId: 'pushups', mult: 1.6, text: 'Survive: {n} push-ups' },
+  { exId: 'jacks',   mult: 1.8, text: 'Survive: {n} jumping jacks' },
+  { exId: 'burpees', mult: 1.6, text: 'Survive: {n} burpees' },
+  { exId: 'climbers', mult: 1.7, text: 'Survive: {n} mountain climbers' },
+];
+/* Gates (instant dungeons): a timed run of workouts. Red gates: you can't leave. */
+const GATE_RANKS = {
+  E: { color: '#9aa3b2', n: 3, mult: 0.6, minutes: 30, gold: 80,  xp: 120, essence: 1, rarity: null },
+  D: { color: '#3ee07a', n: 3, mult: 0.8, minutes: 30, gold: 130, xp: 200, essence: 1, rarity: null },
+  C: { color: '#2fb6ff', n: 4, mult: 1.0, minutes: 40, gold: 200, xp: 320, essence: 2, rarity: 'rare' },
+  B: { color: '#b56bff', n: 4, mult: 1.2, minutes: 45, gold: 300, xp: 480, essence: 2, rarity: 'rare' },
+  A: { color: '#ff8a1e', n: 5, mult: 1.4, minutes: 50, gold: 450, xp: 700, essence: 3, rarity: 'epic' },
+  S: { color: '#ffc93c', n: 5, mult: 1.7, minutes: 60, gold: 700, xp: 1000, essence: 5, rarity: 'epic' },
+};
+const GATE_ORDER = ['E', 'D', 'C', 'B', 'A', 'S'];
+const MAX_KEYS = 3;
+/* Shadow Army: weekly bosses you extracted. Bonus per shadow (Soldier); Elite ×2, Marshal ×3.
+   Loyalty: a missed daily costs one shadow 1 loyalty; at 0 it deserts. Gold or Platinum days restore it. */
+const SHADOWS = [
+  { name: 'Grim',      bonus: { gold: 6 },             text: v => `+${v.gold}% gold` },
+  { name: 'Sprinkle',  bonus: { regen: 1 },            text: v => `heal ${v.regen} HP per quest` },
+  { name: 'Sir Snorr', bonus: { armor: 4 },            text: v => `−${v.armor}% damage taken` },
+  { name: 'Glitch',    bonus: { crit: 2 },             text: v => `+${v.crit}% crit chance` },
+  { name: 'Cushion',   bonus: { hp: 15 },              text: v => `+${v.hp} max HP` },
+  { name: 'Scroll',    bonus: { xp: 4 },               text: v => `+${v.xp}% XP` },
+  { name: 'Ember',     bonus: { combo: 4 },            text: v => `combo window +${v.combo} min` },
+  { name: 'Hoot',      bonus: { taskXp: 6 },           text: v => `+${v.taskXp}% task XP` },
+  { name: 'Grease',    bonus: { power: 10 },           text: v => `+${v.power}% boss damage` },
+  { name: 'Tick',      bonus: { crit: 3, power: 5 },   text: v => `+${v.crit}% crit, +${v.power}% boss damage` },
+  { name: 'Kaiser',    bonus: { xp: 6, power: 10 },    text: v => `+${v.xp}% XP, +${v.power}% boss damage` },
+];
+const SHADOW_GRADES = ['Soldier', 'Elite', 'Marshal'];
+const SHADOW_LOYALTY = 3;
+/* Job change: unlocked at level 15 after a 7-day trial (clear the daily quest 7 days in a row). */
+const JOB_LEVEL = 15;
+const JOB_TRIAL_DAYS = 7;
+const JOBS = {
+  monarch:   { name: 'Shadow Monarch', icon: '👑', color: '#8a6aff', text: 'Shadows give ×1.5 bonuses, +15% extraction chance and 1 extra attempt', bonus: {} },
+  berserker: { name: 'Berserker',      icon: '🪓', color: '#ff4a4a', text: '+25% boss damage and +5% crit chance', bonus: { power: 25, crit: 5 } },
+  assassin:  { name: 'Assassin',       icon: '🗡️', color: '#2fffd0', text: '+8% crit chance and combo window +10 min', bonus: { crit: 8, combo: 10 } },
+  guardian:  { name: 'Guardian',       icon: '🛡️', color: '#2fb6ff', text: '−15% damage taken and +30 max HP', bonus: { armor: 15, hp: 30 } },
+};
+/* Rank-up exam (Reassessment): 3 days, each cleared before 18:00 with the exam quest done. */
+const EXAM_DAYS = 3;
+/* Hidden quests: revealed by the System once you get close. */
+const HIDDEN_QUESTS = [
+  { id: 'dawn',     name: 'Dawn Raider',         goal: 'Clear the daily quest before 08:00 three times', need: 3, show: 1, stat: s => s.stats.dawnWins || 0, essence: 2, gold: 150 },
+  { id: 'iron',     name: 'Iron Will',           goal: 'Reach a 14-day streak',                         need: 14, show: 7, stat: s => s.hero.bestStreak || 0, essence: 3, gold: 300 },
+  { id: 'combo',    name: 'Chain Lightning',     goal: 'Reach a ×8 combo',                              need: 8, show: 5, stat: s => s.stats.maxCombo || 0, essence: 2, gold: 150 },
+  { id: 'gates',    name: 'Gatebreaker',         goal: 'Clear 5 gates',                                 need: 5, show: 1, stat: s => s.stats.gatesCleared || 0, essence: 3, gold: 300 },
+  { id: 'army',     name: 'Army of the Dead',    goal: 'Command 3 shadows at once',                     need: 3, show: 1, stat: s => (s.sys && s.sys.shadows.length) || 0, essence: 3, gold: 300 },
+  { id: 'platinum', name: 'Beyond the Limit',    goal: 'Earn 5 Platinum reward boxes',                  need: 5, show: 1, stat: s => s.stats.platinum || 0, essence: 4, gold: 400 },
+  { id: 'survivor', name: 'The Weak Shall Rise', goal: 'Survive the Penalty Zone 3 times',              need: 3, show: 1, stat: s => s.stats.penaltySurvived || 0, essence: 2, gold: 150 },
+  { id: 'red',      name: 'Point of No Return',  goal: 'Clear a Red Gate',                              need: 1, show: 0, stat: s => s.stats.redCleared || 0, essence: 5, gold: 500, hint: s => !!(s.sys && (s.sys.keys.some(k => k.red) || (s.sys.gate && s.sys.gate.red))) },
+];

@@ -106,6 +106,8 @@
         <div class="bar hp-bar ${hpPct < 0.3 ? 'low' : ''}"><div class="fill" style="width:${(hpPct * 100).toFixed(1)}%"></div></div>
         <div class="hero-chips">
           <span class="chip" title="Days in a row you beat the enemy">🔥 ${s.hero.streak} day streak</span>
+          ${s.sys.essence ? `<span class="chip chip-essence" title="Essence for your Gift Vault">💠 ${s.sys.essence}</span>` : ''}
+          ${s.sys.job ? `<span class="chip" style="--c:${JOBS[s.sys.job].color}" title="Your job">${JOBS[s.sys.job].icon} ${JOBS[s.sys.job].name}</span>` : ''}
           ${hpPct < 0.3 ? '<span class="chip chip-danger">🩸 Low HP — win today!</span>' : ''}
           <span class="chip" title="Bonus XP from gear and set bonus">✨ +${Game.gearBonus()}% XP</span>
           ${Game.gearStats().power ? `<span class="chip" title="Extra damage to bosses from gear">⚔️ +${Game.gearStats().power}% dmg</span>` : ''}
@@ -390,7 +392,9 @@
     if (q.quick) actions.push(`<button class="q-action del" data-unquick="${q.quickId}" title="Remove this Quick Quest" aria-label="Remove ${esc(q.title)}">✖</button>`);
     if (editingTasks && !q.generated && !q.challenge && !q.quick) actions.push(`<button class="q-action" data-edit="${q.taskId}" aria-label="Edit ${esc(q.title)}">✏️</button>`);
     if (editingTasks && !q.generated && !q.challenge && !q.quick) actions.push(`<button class="q-action del" data-del="${q.taskId}" aria-label="Delete ${esc(q.title)}">🗑️</button>`);
-    return `<li class="quest ${q.challenge ? 'challenge' : ''} ${q.quick ? 'quick' : ''}" data-key="${q.key}">
+    if (q.penalty) detail = `PENALTY ZONE · before ${timeOf(q.deadline)} · <span data-until="${q.deadline}">${fmtLeft(q.deadline - Date.now())}</span>`;
+    if (q.exam) detail = `${esc(q.detail)}`;
+    return `<li class="quest ${q.challenge ? 'challenge' : ''} ${q.quick ? 'quick' : ''} ${q.penalty ? 'penalty-q' : ''} ${q.exam ? 'exam-q' : ''}" data-key="${q.key}">
       <button class="quest-btn" data-complete="${q.key}" aria-label="Complete ${esc(q.title)}">
         <span class="check" aria-hidden="true"></span>
         <span class="q-body"><span class="q-title">${q.icon} ${esc(q.title)}</span><span class="q-detail">${detail}</span></span>
@@ -415,7 +419,8 @@
     const ch = Game.challengeQuest();
     const quick = Game.quickQuests();
     const quickTodo = quick.filter(q => !q.done);
-    const todoW = qs.filter(q => !q.done && q.kind === 'workout');
+    const todoW = qs.filter(q => !q.done && q.kind === 'workout' && !q.penalty && !q.exam);
+    const sysQ = qs.filter(q => !q.done && (q.penalty || q.exam));
     const todoT = qs.filter(q => !q.done && q.kind === 'task');
     const done = [...qs, ch, ...quick].filter(q => q.done).sort((a, b) => (d.done[b.key].at - d.done[a.key].at));
     const total = qs.length;
@@ -430,8 +435,10 @@
       </div>`;
 
     $('#tab-quests').innerHTML = `
-      <div class="action-row ${d.chest === 'closed' ? 'has-chest' : ''}">
-        ${d.chest === 'closed' ? `<button class="chest-banner" id="chest-btn" title="Open your daily chest"><span class="chest-icon">🎁</span><span><b>Daily chest</b><small>Tap to open</small></span></button>` : ''}
+      ${gatePanel()}
+      ${sysQ.length ? `<div class="group sys-group"><div class="group-head"><h3>${sysQ.some(q => q.penalty) ? '⚠️ Penalty Zone' : '📋 Rank exam'}</h3><span class="req">${sysQ.some(q => q.penalty) ? 'survive it' : 'extra · not part of the daily goal'}</span></div><ul class="quest-list">${sysQ.map(questRow).join('')}</ul></div>` : ''}
+      <div class="action-row ${d.chest !== 'open' ? 'has-chest' : ''}">
+        ${boxBanner()}
         <button class="quick-btn" id="quick-btn">
           <span class="quick-dice">🎲</span>
           <span><b>Quick Quest</b><small>Spare minutes or on the bus? ${Game.quickFullLeft()}/${QUICK_FULL_PER_DAY} full rewards left</small></span>
@@ -890,6 +897,7 @@
     }).join('');
     $('#tab-hero').innerHTML = `
       ${fold('stats', '📊 Hero stats', '', `<p class="muted">These grow from what you actually do in real life.</p><div class="attrs">${attrs}</div>`, { cls: 'card' })}
+      ${systemFolds()}
       ${fold('skills', '🌳 Skills', sp.free ? `<span class="chip chip-gold">${sp.free} to spend</span>` : '', `
         <p class="muted">You get a skill point every 5 levels (${sp.total} earned so far).${sp.total ? '' : ' Your first one comes at level 5.'}</p>
         <div class="skills">${skills}</div>
@@ -1367,6 +1375,7 @@ grant select, insert, update on public.saves to authenticated;`;
   function handleEvents(events, anchor) {
     const summary = [], achs = [];
     for (const ev of events || []) {
+      if (systemEvent(ev, summary)) continue;
       if (ev.type === 'xp') {
         floatText(anchor, `${ev.crit ? '💥 ' : ''}+${ev.amount} XP`, ev.crit ? 'xp crit' : 'xp');
         setTimeout(() => floatText(anchor, `+${ev.gold} 🪙`, 'gold-float', 26), 150);
@@ -1527,15 +1536,16 @@ grant select, insert, update on public.saves to authenticated;`;
       ? [row('😴', 'Light activity (rest day)', p.workouts, 1, 0)]
       : [row('🏋️', 'Workouts', p.workouts, d.req.workouts, 0), row('📝', 'Tasks', p.tasks, d.req.tasks, 1)];
     return `${top}
-      <h2 class="brief-title">DAILY QUEST HAS ARRIVED</h2>
+      <h2 class="brief-title">[DAILY QUEST HAS ARRIVED]</h2>
       <p class="brief-sub">${d.rest ? 'Recover your strength.' : `Defeat the <b>${esc(Art.enemyName(d.enemy))}</b>.`}</p>
       ${d.welcomeGift ? `<div class="brief-box reward welcome"><b>WELCOME BACK</b><span>You made it through ${d.welcomeGift.days} sick days. Here's a gift: <em>+${d.welcomeGift.gold} gold</em> and <em>a health potion</em>.</span></div>` : ''}
       ${d.comeback ? `<p class="brief-comeback">💚 Comeback day: workouts are 25% easier${d.comebackLeft > 1 ? ' today and tomorrow' : ''} after being sick.</p>` : ''}
       <div class="brief-foe">${Art.enemy(d.enemy.tier, { sleeping: d.rest })}</div>
       <ul class="brief-goals">${rows.join('')}</ul>
       ${list.length && !d.rest ? `<ul class="brief-list">${list.map((q, i) => `<li style="--i:${i + 2}">${q.icon || '•'} ${esc(q.title)}${q.detail && q.generated ? ` <small>${esc(q.detail)}</small>` : ''}</li>`).join('')}</ul>` : ''}
-      <div class="brief-box reward"><b>REWARD</b><span>XP · gold · a gear drop${m.dailyReward ? ` · <em>${esc(m.dailyReward)}</em>` : ''}</span></div>
-      ${d.rest ? '' : `<div class="brief-box warn"><b>WARNING</b><span>Failing the daily quest will result in a penalty: <em>−${st.dmg} HP</em>${m.penalty ? ` and <em>${esc(m.penalty)}</em>` : ''}.</span></div>`}`;
+      ${Game.penaltyQuest() && !Game.penaltyQuest().done ? `<div class="brief-box warn"><b>PENALTY ZONE</b><span>⚠️ ${esc(Game.penaltyQuest().title)} before <em>${timeOf(Game.penaltyQuest().deadline)}</em></span></div>` : ''}
+      <div class="brief-box reward"><b>REWARD</b><span>XP · gold · a gear drop · a Daily Reward Box (Bronze → Platinum: ⏰ before 18:00, ⭐ challenge, 🔥 go beyond)${m.dailyReward ? ` · <em>${esc(m.dailyReward)}</em>` : ''}</span></div>
+      ${d.rest ? '' : `<div class="brief-box warn"><b>WARNING</b><span>Failing the daily quest will result in a penalty: <em>−${st.dmg} HP</em>${m.penalty ? `, <em>${esc(m.penalty)}</em>` : ''}, a trip to the <em>Penalty Zone</em>${Game.state.sys.shadows.length ? ' and a shadow\'s loyalty' : ''}.</span></div>`}`;
   }
   function briefActions() {
     const d = Game.state.day, block = Game.sickBlock();
@@ -1642,6 +1652,7 @@ grant select, insert, update on public.saves to authenticated;`;
         { onClose: () => { renderAll(); done(); }, sys: 'DAILY REPORT' });
     });
     if (report.review) reviewModal(report.review, true);
+    systemReport(report);
   }
 
   function reasonsModal(intro = false, after) {
@@ -1676,6 +1687,269 @@ grant select, insert, update on public.saves to authenticated;`;
       md.close();
       toast('🎯 Your reasons are saved');
     });
+  }
+
+  /* ================= The System (Solo Leveling style) ================= */
+  const fmtLeft = (ms) => { const s = Math.max(0, Math.round(ms / 1000)), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60; return h ? `${h}h ${String(m).padStart(2, '0')}m` : `${m}:${String(sec).padStart(2, '0')}`; };
+  const timeOf = (ms) => new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const shadowArt = (tier, cls = '') => `<div class="shadow-art ${cls}">${Art.enemy(tier)}</div>`;
+  const gradeChip = (g) => { const G = BOX_GRADES[Math.max(0, g)]; return `<span class="grade-chip" style="--gc:${G.color}">${G.name}</span>`; };
+  const loyaltyPips = (n) => `<span class="loyal" title="Loyalty ${n}/${SHADOW_LOYALTY}">${Array.from({ length: SHADOW_LOYALTY }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</span>`;
+  function sysWindow(title, body, { sys = 'SYSTEM', cls = '', actions = '<button class="btn btn-primary" data-close>Accept</button>', sound = 'bell', onClose, onShow } = {}) {
+    enqueueModal((done) => {
+      if (sound) Sound.play(sound);
+      Anime.vibrate([20, 40, 20]);
+      const m = modal(`<div class="sys-msg"><h2 class="sys-title">${title}</h2>${body}</div><div class="modal-actions">${actions}</div>`,
+        { onClose: () => { renderAll(); if (onClose) onClose(); done(); }, sys, cls: `sys-window ${cls}` });
+      if (onShow) onShow(m);
+    });
+  }
+
+  /* ---------- Daily Reward Box ---------- */
+  function boxBanner() {
+    const b = Game.boxState(), d = Game.state.day;
+    if (b.open) return '';
+    if (b.locked) return `<button class="chest-banner box-banner locked" id="chest-btn" title="Daily Reward Box"><span class="chest-icon">${ShopArt.svg('crate')}</span><span><b>Daily Reward Box</b><small>🔒 Clear the daily quest to unlock</small></span></button>`;
+    const g = d.rest || d.sick ? 0 : b.grade, G = BOX_GRADES[g], left = d.rest || d.sick ? 0 : 3 - g;
+    return `<button class="chest-banner box-banner ready" id="chest-btn" style="--gc:${G.color}" title="Open your reward box"><span class="chest-icon">${ShopArt.svg(g >= 2 ? 'epic' : 'crate')}</span><span><b>${G.name} Reward Box</b><small>${b.offer ? 'Pick your reward' : left ? `Tap to open · ${left} more ★ possible` : 'Max grade! Tap to open'}</small></span></button>`;
+  }
+  function starsHTML(stars) {
+    return `<ul class="box-stars">${BOX_STARS.map((s, i) => `<li class="${stars[i] ? 'on' : ''}"><span>${stars[i] ? '★' : '☆'}</span>${s.icon} ${s.text}</li>`).join('')}</ul>
+      <div class="box-ladder">${BOX_GRADES.map((G, i) => `<span style="--gc:${G.color}">${G.name}${G.essence ? ` · 💠${G.essence}` : ''}</span>`).join('<i>▸</i>')}</div>`;
+  }
+  function boxFlow() {
+    const b = Game.boxState(), d = Game.state.day;
+    if (b.locked) {
+      sysWindow('[DAILY REWARD BOX]', `<p>The box unlocks when you clear today's daily quest. Its grade depends on how you clear it: every ★ raises it one step.</p>${starsHTML(b.stars)}<p class="muted small">Gold and Platinum boxes also give 💠 Essence for your Gift Vault.</p>`, { sys: 'LOCKED', sound: 'click' });
+      return;
+    }
+    if (b.offer) { boxChoose(b.offer); return; }
+    const g = d.rest || d.sick ? 0 : b.grade;
+    if (g < 3 && !d.rest && !d.sick) {
+      sysWindow(`${gradeChip(g)} box ready`, `<p>Opening locks the grade. Earn more ★ first for a better box:</p>${starsHTML(b.stars)}`, {
+        sys: 'DAILY REWARD', sound: 'click',
+        actions: '<button class="btn btn-ghost" data-close>Keep going</button><button class="btn btn-primary" id="box-open-now">Open now</button>',
+        onShow: (m) => m.root.querySelector('#box-open-now').addEventListener('click', () => { m.close(); setTimeout(() => boxChoose(Game.openBox()), 250); }),
+      });
+      return;
+    }
+    boxChoose(Game.openBox());
+  }
+  function boxOptionHTML(o, i) {
+    const body = o.kind === 'gold' ? ['🪙', `${fmt(o.gold)} gold`, 'Straight to your purse']
+      : o.kind === 'gear' ? ['⚔️', 'Gear drop', o.rarity ? `${RARITIES[o.rarity].label} or better` : 'A random piece']
+      : o.kind === 'key' ? ['🗝️', 'Gate key', 'Opens an instant dungeon']
+      : ['🧪', `Potion ×${o.potion}${o.shield ? ' + shield' : ''}`, o.shield ? 'Heal and protect your streak' : 'Heals 40% HP'];
+    return `<button class="box-opt" data-box-pick="${i}" style="--i:${i}"><span class="bo-icon">${body[0]}</span><b>${body[1]}</b><small>${body[2]}</small></button>`;
+  }
+  function boxChoose(offer) {
+    if (!offer) return;
+    const G = BOX_GRADES[offer.grade];
+    enqueueModal((done) => {
+      Sound.play('chest'); Anime.vibrate([30, 30, 60]);
+      if (offer.grade >= 2) Anime.speedLines(null, G.color);
+      const m = modal(`<div class="sys-msg"><div class="box-burst" style="--gc:${G.color}">${ShopArt.svg(offer.grade >= 2 ? 'epic' : 'crate')}</div>
+        <h2 class="sys-title">[${G.name.toUpperCase()} REWARD BOX]</h2><p>Choose one reward.${G.essence ? ` You also get <b>💠 ${G.essence} Essence</b>.` : ''}</p>
+        <div class="box-opts">${offer.options.map(boxOptionHTML).join('')}</div></div>`, { onClose: () => { renderAll(); done(); }, sys: 'DAILY REWARD', cls: 'sys-window', dismissable: false });
+      m.root.querySelectorAll('[data-box-pick]').forEach(btn => btn.addEventListener('click', () => {
+        const res = Game.pickBox(+btn.dataset.boxPick);
+        m.close();
+        if (!res) return;
+        Sound.play('loot');
+        if (res.item) lootModal({ sys: 'DAILY REWARD', burst: '🎁', title: 'Reward issued', intro: 'From your reward box:', item: res.item, autoEquip: res.autoEquip, sound: 'chest' });
+        else toast(res.pick.kind === 'gold' ? `🪙 +${fmt(res.pick.gold)} gold` : res.pick.kind === 'supply' ? '🧪 Supplies added' : '🗝️ Gate key acquired', '', 2600);
+        handleEvents(res.events);
+      }));
+    });
+  }
+
+  /* ---------- Gates ---------- */
+  function gatePanel() {
+    const G = Game.state.sys.gate;
+    if (!G) return '';
+    const R = GATE_RANKS[G.rank], left = G.steps.filter(s => !s.done).length;
+    return `<div class="gate-panel ${G.red ? 'red' : ''}" style="--gr:${G.red ? '#ff3a3a' : R.color}">
+      <div class="gate-head"><span class="gate-rank">${G.rank}</span><div><b>${G.red ? 'RED GATE' : 'GATE'} · ${G.rank}-rank dungeon</b><small>${left} left · clear them all before the timer runs out</small></div><span class="gate-timer" data-until="${G.endsAt}">${fmtLeft(G.endsAt - Date.now())}</span></div>
+      <ul class="gate-steps">${G.steps.map((s, i) => `<li><button class="gate-step ${s.done ? 'done' : ''}" data-gate-step="${i}" ${s.done ? 'disabled' : ''}><span class="check">${s.done ? '✓' : ''}</span>${s.icon} <b>${s.amount} ${esc(s.unit)}</b> ${esc(s.name)}</button></li>`).join('')}</ul>
+      ${G.red ? '<p class="gate-warn">⚠️ You cannot leave a Red Gate. Fail and you lose XP, HP and a shadow.</p>' : '<button class="btn btn-ghost btn-small" id="gate-leave">Leave the gate (the key is lost)</button>'}
+    </div>`;
+  }
+  function enterGate(keyId) {
+    const k = Game.state.sys.keys.find(x => x.id === keyId);
+    if (!k) return;
+    const R = GATE_RANKS[k.rank], mins = Math.round(R.minutes * (k.red ? 0.8 : 1));
+    sysWindow(k.red ? '[RED GATE]' : `[${k.rank}-RANK GATE]`, `
+      <div class="gate-portal ${k.red ? 'red' : ''}" style="--gr:${k.red ? '#ff3a3a' : R.color}"><span>${k.rank}</span></div>
+      <p>${R.n} workouts in <b>${mins} minutes</b>. Clear them all to get <b>${fmt(R.gold * (k.red ? 2 : 1))} gold</b>, <b>${fmt(R.xp * (k.red ? 2 : 1))}+ XP</b>, a ${R.rarity ? RARITIES[R.rarity].label + '+ ' : ''}gear drop and <b>💠 ${R.essence * (k.red ? 2 : 1)} Essence</b>.</p>
+      ${k.red ? '<div class="brief-box warn"><b>WARNING</b><span>This is a Red Gate. Once you enter you cannot leave. If time runs out you lose half your level XP, half your HP and a shadow deserts you.</span></div>' : '<p class="muted small">If time runs out you take 20% damage and lose the key.</p>'}
+      <p class="muted small">Only enter when you're ready to train right now.</p>`, {
+      sys: k.red ? 'DANGER' : 'GATE', cls: k.red ? 'sys-red' : '',
+      actions: `<button class="btn btn-ghost" data-close>Not now</button><button class="btn btn-primary" id="gate-enter">Enter</button>`,
+      onShow: (m) => m.root.querySelector('#gate-enter').addEventListener('click', () => {
+        const r = Game.openGate(keyId);
+        m.close();
+        if (!r.ok) { toast(r.reason === 'busy' ? 'Finish your current gate first' : 'Gate not available'); return; }
+        Sound.play('boss'); Anime.impact(); Anime.vibrate([60, 40, 120]);
+        switchTab('quests'); renderAll();
+        setTimeout(() => { const p = document.querySelector('.gate-panel'); if (p) p.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 200);
+      }),
+    });
+  }
+
+  /* ---------- Shadows: ARISE ---------- */
+  function ariseModal() {
+    const x = Game.extractInfo();
+    if (!x) return;
+    enqueueModal((done) => {
+      Sound.play('boss');
+      const m = modal(`<div class="sys-msg arise">
+        <div class="arise-stage">${shadowArt(x.tier, 'rising')}</div>
+        <h2 class="sys-title">[SHADOW EXTRACTION]</h2>
+        <p>The <b>${esc(x.name)}</b> lies defeated. Command its shadow to rise.</p>
+        <div class="arise-odds"><span>Chance</span><b>${x.chance}%</b><span>Attempts</span><b>${x.tries}</b></div>
+        <p class="muted small">${x.has ? `You already command ${esc(SHADOWS[x.tier].name)}: success makes it ${SHADOW_GRADES[Math.min(2, x.has.grade)]}.` : `New shadow: <b>${esc(SHADOWS[x.tier].name)}</b> (${SHADOWS[x.tier].text(SHADOWS[x.tier].bonus)}).`} Your chance rises with every daily quest you cleared this week and drops for every day you missed. If every attempt fails, this shadow is lost for good.</p>
+        <div class="arise-result" id="arise-result"></div></div>
+        <div class="modal-actions"><button class="btn btn-ghost" data-close>Later this week</button><button class="btn btn-primary arise-btn" id="arise-go">ARISE</button></div>`,
+        { onClose: () => { renderAll(); done(); }, sys: 'SYSTEM', cls: 'sys-window arise-window' });
+      const go = m.root.querySelector('#arise-go'), out = m.root.querySelector('#arise-result'), stage = m.root.querySelector('.arise-stage');
+      go.addEventListener('click', () => {
+        go.disabled = true;
+        Anime.sfx('ARISE', stage, { cls: 'arise-sfx', ms: 1200 }); Anime.vibrate([40, 60, 40, 60, 160]); Sound.play('crit');
+        stage.classList.remove('pulse'); void stage.offsetWidth; stage.classList.add('pulse');
+        setTimeout(() => {
+          const r = Game.extract();
+          if (!r) return;
+          if (r.ok) {
+            Sound.play('levelup'); Anime.impact(); Anime.speedLines(null, 'rgba(138,106,255,.95)');
+            stage.innerHTML = shadowArt(r.tier, 'risen');
+            out.innerHTML = `<p class="arise-ok">${r.upgraded ? `${esc(SHADOWS[r.tier].name)} grows stronger: <b>${SHADOW_GRADES[r.upgraded - 1]}</b>` : `<b>${esc(SHADOWS[r.tier].name)}</b> has joined your Shadow Army`}</p><p class="muted small">${SHADOWS[r.tier].text(Game.shadowBonus(r.shadow))}. Keep clearing your daily quests: every missed day shakes a shadow's loyalty.</p>`;
+            go.remove(); m.root.querySelector('[data-close]').textContent = 'Accept';
+            handleEvents(r.events);
+          } else {
+            Sound.play('hurt'); Anime.vibrate([120]);
+            out.innerHTML = r.lost ? '<p class="arise-fail">Extraction failed. <b>The shadow has faded forever.</b></p>' : `<p class="arise-fail">Extraction failed. ${r.left} attempt${r.left === 1 ? '' : 's'} left.</p>`;
+            if (r.lost) { go.remove(); m.root.querySelector('[data-close]').textContent = 'Close'; }
+            else { go.disabled = false; m.root.querySelector('.arise-odds b:last-of-type').textContent = r.left; }
+          }
+        }, 900);
+      });
+    });
+  }
+
+  /* ---------- Job change & rank exam ---------- */
+  function jobModal() {
+    enqueueModal((done) => {
+      Sound.play('levelup'); Anime.impact(); Anime.vibrate([60, 40, 60, 40, 200]);
+      const m = modal(`<div class="sys-msg"><h2 class="sys-title">[JOB CHANGE]</h2>
+        <p>You survived the trial. Choose your job. <b>This choice is permanent.</b></p>
+        <div class="job-grid">${Object.entries(JOBS).map(([id, J]) => `<button class="job-opt" data-job="${id}" style="--jc:${J.color}"><span>${J.icon}</span><b>${J.name}</b><small>${J.text}</small></button>`).join('')}</div></div>`,
+        { onClose: () => { renderAll(); done(); }, sys: 'JOB CHANGE', cls: 'sys-window', dismissable: false });
+      m.root.querySelectorAll('[data-job]').forEach(b => b.addEventListener('click', () => {
+        const J = JOBS[b.dataset.job];
+        if (!confirm(`Become a ${J.name}? You can't change it later.`)) return;
+        const r = Game.chooseJob(b.dataset.job);
+        m.close();
+        if (r.ok) { Sound.play('achievement'); toast(`${J.icon} You are now a ${J.name}`, '', 3200); handleEvents(r.events); }
+      }));
+    });
+  }
+  function rankUpModal(from, to) {
+    const hFrom = HUNTER_RANKS[from], hTo = HUNTER_RANKS[to];
+    enqueueModal((done) => {
+      Sound.play('achievement'); setTimeout(() => Sound.play('levelup'), 500);
+      Anime.impact(); Anime.speedLines(null, hTo.color); Anime.vibrate([60, 40, 60, 40, 200]);
+      modal(`<div class="rankup-stage" style="--rc:${hTo.color}"><span class="rankup-old">${hFrom.rank}</span><span class="rankup-arrow">▶</span><span class="rankup-new">${hTo.rank}</span></div>
+        <h2 class="pixel">REASSESSMENT PASSED</h2><p class="rankup-title" style="color:${hTo.color}">${hTo.title}</p><p class="muted">${hTo.blurb} +💠 3 Essence.</p>
+        <div class="modal-actions"><button class="btn btn-primary" data-close>Accept</button></div>`, { onClose: () => { renderAll(); done(); }, sys: 'HUNTER RANK', cls: 'rankup-window' });
+    });
+  }
+
+  /* ---------- Hero tab: the System sections ---------- */
+  function systemFolds() {
+    const s = Game.state, S = s.sys, lv = Game.levelInfo(s.hero.totalXP).level;
+    const ex = Game.examInfo(), job = Game.jobInfo(), H = Game.hunterRank(lv), x = Game.extractInfo();
+    const jobBlock = job.job ? `<div class="sys-row"><span class="sys-big" style="--c:${JOBS[job.job].color}">${JOBS[job.job].icon}</span><div><b>${JOBS[job.job].name}</b><small>${JOBS[job.job].text}</small></div></div>`
+      : job.ready ? '<button class="btn btn-primary btn-block" id="job-choose">⚔️ Choose your job</button>'
+      : job.trial ? `<div class="sys-row"><span class="sys-big">⚔️</span><div><b>Job change trial · day ${job.trial.days}/${JOB_TRIAL_DAYS}</b><small>Clear the daily quest every day. Miss one and the trial fails (sick days pause it).</small><div class="bar"><div class="fill" style="width:${job.trial.days / JOB_TRIAL_DAYS * 100}%"></div></div></div></div>`
+      : job.available ? `<div class="sys-row"><span class="sys-big">⚔️</span><div><b>Job change quest available</b><small>Clear the daily quest ${JOB_TRIAL_DAYS} days in a row to unlock a job: ${Object.values(JOBS).map(j => j.icon + ' ' + j.name).join(', ')}.</small></div></div><button class="btn btn-primary btn-block" id="job-start">Start the trial</button>`
+      : job.retry ? `<div class="sys-row"><span class="sys-big">⚔️</span><div><b>Trial failed</b><small>You can try again from ${job.retry}.</small></div></div>`
+      : `<div class="sys-row locked"><span class="sys-big">🔒</span><div><b>Job change</b><small>Unlocks at level ${JOB_LEVEL}.</small></div></div>`;
+    const examBlock = !ex ? `<div class="sys-row"><span class="hunter-badge rank-${H.rank}" style="--rc:${H.color}">${H.rank}</span><div><b>${H.title}</b><small>${HUNTER_RANKS[S.rankIdx + 1] ? `Next rank exam unlocks at level ${HUNTER_RANKS[S.rankIdx + 1].level}.` : 'The highest rank.'}</small></div></div>`
+      : ex.active ? `<div class="sys-row"><span class="hunter-badge" style="--rc:${ex.target.color}">${ex.target.rank}</span><div><b>Rank exam · ${ex.passed}/${EXAM_DAYS} days passed</b><small>Each day: clear the daily quest before 18:00 and do the 📋 exam quest. One failed day ends the exam.</small><div class="bar"><div class="fill" style="width:${ex.passed / EXAM_DAYS * 100}%"></div></div></div></div>`
+      : ex.available ? `<div class="sys-row"><span class="hunter-badge" style="--rc:${ex.target.color}">${ex.target.rank}</span><div><b>Reassessment available: ${ex.target.title}</b><small>${EXAM_DAYS} days: clear the daily quest before 18:00 and finish an extra exam quest each day.</small></div></div><button class="btn btn-primary btn-block" id="exam-start">Take the exam</button>`
+      : `<div class="sys-row"><span class="hunter-badge" style="--rc:${ex.target.color}">${ex.target.rank}</span><div><b>Exam failed</b><small>Retry from ${ex.retry}.</small></div></div>`;
+    const status = `
+      <div class="sys-panel">
+        <div class="essence-big">💠 <b>${S.essence}</b> <small>Essence</small></div>
+        ${examBlock}
+        ${jobBlock}
+      </div>`;
+    const shadows = `
+      <p class="muted">Defeat a weekly boss, then extract its shadow. Shadows give permanent bonuses, but every missed daily quest shakes one shadow's loyalty (◆). At 0 it deserts you. Gold and Platinum days restore loyalty to all.</p>
+      ${x ? `<div class="arise-cta">${shadowArt(x.tier)}<div><b>${esc(x.name)} can be extracted</b><small>${x.chance}% chance · ${x.tries} attempts · until Sunday</small></div><button class="btn btn-primary arise-btn" id="arise-open">ARISE</button></div>` : ''}
+      ${S.shadows.length ? `<div class="shadow-grid">${S.shadows.map(sh => `<div class="shadow-card g${sh.grade}">${shadowArt(sh.tier)}<b>${esc(SHADOWS[sh.tier].name)}</b><small>${SHADOW_GRADES[sh.grade - 1]} · ${SHADOWS[sh.tier].text(Game.shadowBonus(sh))}</small>${loyaltyPips(sh.loyalty)}</div>`).join('')}</div>` : '<p class="empty">No shadows yet. Beat this week\'s boss.</p>'}`;
+    const gates = `
+      <p class="muted">Keys drop from Gold+ reward boxes, weekly bosses and sometimes enemies. Enter a gate to start a timed workout run. Red Gates can't be left.</p>
+      ${S.gate ? '<p class="warn">⚔️ You are inside a gate. Go to Quests.</p>' : ''}
+      ${S.keys.length ? `<div class="key-list">${S.keys.map(k => `<button class="gate-key ${k.red ? 'red' : ''}" data-gate-key="${k.id}" style="--gr:${k.red ? '#ff3a3a' : GATE_RANKS[k.rank].color}" ${S.gate ? 'disabled' : ''}><span>${k.rank}</span><b>${k.red ? 'Red Gate' : `${k.rank}-rank gate`}</b><small>${GATE_RANKS[k.rank].n} workouts · ${Math.round(GATE_RANKS[k.rank].minutes * (k.red ? 0.8 : 1))} min</small></button>`).join('')}</div>` : '<p class="empty">No gate keys. Max ' + MAX_KEYS + ' at a time.</p>'}
+      <p class="muted tiny">Gates cleared: ${s.stats.gatesCleared || 0}</p>`;
+    const vault = `
+      <p class="muted">Add real-life gifts you really want and give them an Essence price. Essence only comes from Gold/Platinum days, gates, bosses, exams and hidden quests, so you can't buy your way there.</p>
+      <div class="essence-big">💠 <b>${S.essence}</b> <small>Essence</small></div>
+      <ul class="vault-list">${S.vault.filter(v => !v.claimed).map(v => `<li class="vault-item ${S.essence >= v.cost ? 'can' : ''}"><span class="vault-gift">🎁</span><div><b>${esc(v.name)}</b><div class="bar"><div class="fill" style="width:${Math.min(100, S.essence / v.cost * 100)}%"></div></div><small>${Math.min(S.essence, v.cost)} / ${v.cost} 💠</small></div>
+        ${S.essence >= v.cost ? `<button class="btn btn-primary btn-small" data-vault-claim="${v.id}">Claim</button>` : `<button class="q-action del" data-vault-del="${v.id}" aria-label="Remove ${esc(v.name)}">✖</button>`}</li>`).join('') || '<li class="empty">Your vault is empty. Add something worth fighting for.</li>'}</ul>
+      <form class="vault-form" id="vault-form" autocomplete="off"><input name="name" maxlength="80" placeholder="e.g. New running shoes" required><input name="cost" type="number" min="1" max="999" value="15" aria-label="Essence price"><button class="btn btn-primary" type="submit">Add</button></form>
+      <p class="muted tiny">Guide: a small treat 5 💠 · something nice 15 💠 · a big reward 40 💠</p>
+      ${S.vault.some(v => v.claimed) ? `<details class="vault-claimed"><summary>Claimed (${S.vault.filter(v => v.claimed).length})</summary><ul>${S.vault.filter(v => v.claimed).map(v => `<li>✅ ${esc(v.name)} <small class="muted">${v.claimed}</small></li>`).join('')}</ul></details>` : ''}`;
+    const hid = Game.hiddenInfo();
+    const hidden = `
+      <p class="muted">Secret quests the System reveals when you get close.</p>
+      <ul class="hidden-list">${hid.map(h => h.found || h.done ? `<li class="${h.done ? 'done' : ''}"><b>${h.done ? '✅' : '❗'} ${esc(h.name)}</b><small>${esc(h.goal)}</small><div class="bar"><div class="fill" style="width:${h.cur / h.need * 100}%"></div></div><small>${h.cur}/${h.need} · reward 💠${h.essence} + ${h.gold} gold</small></li>` : '<li class="secret"><b>??? Hidden quest</b><small>Not discovered yet</small></li>').join('')}</ul>`;
+    return `
+      ${fold('system', '🔷 Status', `<span class="chip">💠 ${S.essence}</span>`, status, { cls: 'card' })}
+      ${fold('shadows', '🌑 Shadow Army', x ? '<span class="chip chip-gold">ARISE</span>' : `<span class="chip">${S.shadows.length}</span>`, shadows, { cls: 'card' })}
+      ${fold('gates', '🌀 Gates', S.keys.length ? `<span class="chip chip-gold">🗝️ ${S.keys.length}</span>` : '', gates, { cls: 'card' })}
+      ${fold('vault', '🎁 Gift Vault', '', vault, { cls: 'card' })}
+      ${fold('hidden', '❓ Hidden quests', `<span class="chip">${hid.filter(h => h.done).length}/${hid.length}</span>`, hidden, { cls: 'card' })}`;
+  }
+
+  /* ---------- events from the System ---------- */
+  function systemEvent(ev, summary) {
+    switch (ev.type) {
+      case 'essence': summary.push(`💠 +${ev.amount} Essence${ev.why ? ` (${esc(ev.why)})` : ''}`); return true;
+      case 'gateKey': summary.push(`🗝️ ${ev.key.red ? '<b>RED</b> gate key' : `${ev.key.rank}-rank gate key`} found! (Hero → Gates)`); return true;
+      case 'keyOverflow': summary.push(`🗝️ Key ring full: a ${ev.rank}-rank key was sold for ${ev.gold} gold`); return true;
+      case 'boxReady': summary.push('🎁 Daily Reward Box unlocked: earn more ★ before you open it'); return true;
+      case 'penaltyCleared': sysWindow('[PENALTY ZONE CLEARED]', '<p>You survived. The penalty is lifted.</p>', { sys: 'SURVIVED', sound: 'victory' }); return true;
+      case 'examStep': summary.push('📋 Exam quest done'); return true;
+      case 'extractReady': setTimeout(ariseModal, 300); return true;
+      case 'penaltyFailed': sysWindow('[PENALTY ZONE FAILED]', `<ul class="report">
+          ${ev.xpLost ? `<li class="loss">Lost ${fmt(ev.xpLost)} XP</li>` : ''}${ev.stolen ? `<li class="loss">Lost your <b>${esc(ev.stolen)}</b></li>` : ''}
+          ${ev.deserted ? `<li class="loss">🌑 <b>${esc(ev.deserted.name)}</b> abandoned your Shadow Army</li>` : ''}
+          ${ev.forfeit ? `<li class="loss">⚖️ Forfeit ×2 added: <b>${esc(ev.forfeit)}</b></li>` : ''}</ul>`, { sys: 'PENALTY', cls: 'sys-red', sound: 'hurt' }); return true;
+      case 'gateClear': lootModal({ sys: ev.red ? 'RED GATE CLEARED' : 'GATE CLEARED', onShow: () => { Anime.impact(); Anime.speedLines(null, ev.red ? 'rgba(255,70,70,.9)' : 'rgba(120,200,255,.9)'); }, burst: '🌀', title: `${ev.red ? 'Red Gate' : `${ev.rank}-rank gate`} cleared!`, intro: `+<b>${fmt(ev.xp)} XP</b> and <b>${fmt(ev.gold)} gold</b>. The dungeon boss dropped:`, item: ev.item, autoEquip: ev.autoEquip, sound: 'victory' }); return true;
+      case 'gateFail': sysWindow(ev.gaveUp ? '[GATE CLOSED]' : '[GATE FAILED]', ev.gaveUp ? '<p>You left the gate. The key crumbled.</p>' : ev.red ? `<ul class="report"><li class="loss">Time ran out inside the Red Gate</li><li class="loss">Lost ${fmt(ev.xpLost)} XP and half your HP</li>${ev.deserted ? `<li class="loss">🌑 <b>${esc(ev.deserted.name)}</b> deserted you</li>` : ''}</ul>` : `<p>Time ran out. You took <b>${ev.dmg}</b> damage escaping the dungeon.</p>`, { sys: ev.gaveUp ? 'GATE' : 'FAILED', cls: ev.gaveUp ? '' : 'sys-red', sound: ev.gaveUp ? 'click' : 'hurt' }); return true;
+      case 'hiddenFound': sysWindow('[A HIDDEN QUEST HAS BEEN DISCOVERED]', `<p class="hidden-name">❗ <b>${esc(ev.quest.name)}</b></p><p>${esc(ev.quest.goal)}</p><p class="muted">Reward: 💠 ${ev.quest.essence} Essence and ${ev.quest.gold} gold</p>`, { sys: 'HIDDEN QUEST' }); return true;
+      case 'hiddenDone': sysWindow('[HIDDEN QUEST COMPLETE]', `<p class="hidden-name">✅ <b>${esc(ev.quest.name)}</b></p><p>Rewards issued: 💠 <b>${ev.quest.essence}</b> Essence and <b>${ev.quest.gold}</b> gold.</p>`, { sys: 'HIDDEN QUEST', sound: 'achievement' }); return true;
+    }
+    return false;
+  }
+  function systemReport(report) {
+    const S = Game.state.sys;
+    if (report.penaltyZone) sysWindow('[PENALTY ZONE]', `<p>You failed yesterday's daily quest. You have been sent to the Penalty Zone.</p>
+      <div class="penalty-quest">⚠️ <b>${esc(report.penaltyZone)}</b></div>
+      <p>Complete it before <b>${S.penalty && S.penalty.deadline ? timeOf(S.penalty.deadline) : '12:00'}</b>. It's at the top of your quest list.</p>
+      <div class="brief-box warn"><b>IF YOU FAIL</b><span>Lose half your level XP, a gear piece, your strongest shadow, and your forfeit counts double.</span></div>`, { sys: 'PENALTY', cls: 'sys-red', sound: 'hurt', actions: '<button class="btn btn-primary" data-close>Survive</button>' });
+    if (report.penaltyFailed) systemEvent(report.penaltyFailed, []);
+    const lines = [];
+    (report.deserted || []).forEach(d => lines.push(`<li class="loss">🌑 <b>${esc(d.name)}</b> lost all loyalty and deserted you</li>`));
+    (report.wavering || []).forEach(d => lines.push(`<li class="loss">🌑 <b>${esc(d.name)}</b>'s loyalty wavers ${loyaltyPips(d.loyalty)}</li>`));
+    if (report.examFailed) lines.push('<li class="loss">📋 Rank exam failed. You can retry in 2 days.</li>');
+    if (report.jobFailed) lines.push('<li class="loss">⚔️ Job change trial failed. Retry in 3 days.</li>');
+    if (report.autoBox) lines.push(`<li class="win">🎁 Unopened ${BOX_GRADES[Math.max(0, report.autoBox.grade)].name} box: you got its gold${BOX_GRADES[Math.max(0, report.autoBox.grade)].essence ? ' and Essence' : ''}</li>`);
+    if (lines.length) sysWindow('[SYSTEM REPORT]', `<ul class="report">${lines.join('')}</ul>`, { sys: 'SYSTEM', sound: report.deserted ? 'hurt' : 'bell' });
+    if (report.rankUp) rankUpModal(report.rankUp.from, report.rankUp.to);
+    if (report.jobReady) jobModal();
   }
 
   /* ---------- chest ---------- */
@@ -2349,7 +2623,10 @@ grant select, insert, update on public.saves to authenticated;`;
         setTimeout(() => { renderAll(); justDone = null; withArenaInView(() => handleEvents(events, ghost)); }, 560);
         return;
       }
-      if (e.target.closest('#chest-btn')) { openChestFlow(); return; }
+      if (e.target.closest('#chest-btn')) { Sound.play('click'); boxFlow(); return; }
+      const gs = e.target.closest('[data-gate-step]');
+      if (gs) { Sound.play('check'); const ev = Game.gateStep(+gs.dataset.gateStep); renderAll(); handleEvents(ev); return; }
+      if (e.target.closest('#gate-leave')) { if (confirm('Leave the gate? The key will be lost.')) { const ev = Game.leaveGate(); renderAll(); handleEvents(ev); } return; }
       if (e.target.closest('#quick-btn')) { Sound.play('click'); quickModal(); return; }
       const nb = e.target.closest('[data-note]');
       if (nb) { noteModal(nb.dataset.note); return; }
@@ -2470,6 +2747,29 @@ grant select, insert, update on public.saves to authenticated;`;
       const sk = e.target.closest('[data-skill]');
       if (sk && Game.spendSkill(sk.dataset.skill)) { Sound.play('loot'); renderAll(); toast(`🌳 ${SKILLS[sk.dataset.skill].label} upgraded!`); return; }
       if (e.target.closest('#reset-skills') && confirm('Reset all skill points? You can spend them again.')) { Game.resetSkills(); renderAll(); }
+      if (e.target.closest('#arise-open')) { ariseModal(); return; }
+      if (e.target.closest('#job-choose')) { jobModal(); return; }
+      if (e.target.closest('#job-start')) { if (Game.startJobTrial().ok) { sysWindow('[JOB CHANGE QUEST]', `<p>Clear the daily quest <b>${JOB_TRIAL_DAYS} days in a row</b>. Sick days pause the trial. One missed day and it fails.</p>`, { sys: 'QUEST ACCEPTED' }); renderAll(); } return; }
+      if (e.target.closest('#exam-start')) { if (Game.startExam().ok) { sysWindow('[REASSESSMENT]', `<p>For the next <b>${EXAM_DAYS} days</b>: clear the daily quest before 18:00 and finish the 📋 exam quest. One failed day ends the exam.</p>`, { sys: 'RANK EXAM' }); renderAll(); } return; }
+      const gk = e.target.closest('[data-gate-key]');
+      if (gk) { enterGate(gk.dataset.gateKey); return; }
+      const vc = e.target.closest('[data-vault-claim]');
+      if (vc) {
+        const v = Game.state.sys.vault.find(x => x.id === vc.dataset.vaultClaim);
+        if (v && confirm(`Claim "${v.name}" for ${v.cost} Essence?`)) {
+          const r = Game.claimVault(v.id);
+          if (r.ok) { Anime.speedLines(null, 'rgba(122,232,255,.9)'); sysWindow('[REWARD CLAIMED]', `<div class="real-reward big"><b>${esc(r.gift.name)}</b></div><p>You earned this. Go get it.</p>`, { sys: 'GIFT VAULT', sound: 'levelup', actions: '<button class="btn btn-primary" data-close>Claimed! 🎉</button>' }); }
+        }
+        return;
+      }
+      const vd = e.target.closest('[data-vault-del]');
+      if (vd && confirm('Remove this gift from your vault?')) { Game.removeVault(vd.dataset.vaultDel); renderAll(); }
+    });
+    $('#tab-hero').addEventListener('submit', (e) => {
+      if (e.target.id !== 'vault-form') return;
+      e.preventDefault();
+      const f = new FormData(e.target);
+      if (Game.addVault(f.get('name'), f.get('cost'))) { Sound.play('loot'); renderAll(); toast('🎁 Added to your Gift Vault'); }
     });
 
     $('#tab-journey').addEventListener('click', async (e) => {
@@ -2561,7 +2861,7 @@ grant select, insert, update on public.saves to authenticated;`;
     }, true);
     window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installPrompt = e; if (Game.state) renderJourney(); });
 
-    const tick = () => { if (Game.state) { const rep = Game.ensureToday(); if (rep) { renderAll(); showReport(rep); vsIntro(); } checkReminder(); } };
+    const tick = () => { if (Game.state) { const rep = Game.ensureToday(); if (rep) { renderAll(); showReport(rep); vsIntro(); } const se = Game.systemTick(); if (se.length) { renderAll(); handleEvents(se); } checkReminder(); } };
     setInterval(tick, 60 * 1000);
     let lastKey = Game.todayKey(), comboWas = false;
     setInterval(() => {
@@ -2573,6 +2873,9 @@ grant select, insert, update on public.saves to authenticated;`;
         if (cm) { cm.textContent = t; cm.hidden = !t; }
         if (comboWas && !t) toast('⚡ Combo ended');
         document.querySelectorAll('[data-speed]').forEach(el => { el.textContent = speedText(+el.dataset.speed); });
+        let gateOver = false;
+        document.querySelectorAll('[data-until]').forEach(el => { const ms = +el.dataset.until - Date.now(); el.textContent = fmtLeft(ms); el.classList.toggle('hurry', ms < 5 * 60000); if (ms <= 0) gateOver = true; });
+        if (gateOver) { const se = Game.systemTick(); if (se.length) { renderAll(); handleEvents(se); } }
         const mode = Game.state.settings.taunts || 'normal';
         const idleMs = (mode === 'savage' ? 5 : 10) * 60 * 1000, now = Date.now();
         if (mode !== 'off' && !document.hidden && !$('#modal-root').children.length && !Arena.isBusy() && !Game.state.day.rest && !Game.state.day.sick && !Game.progress().met
@@ -2593,6 +2896,7 @@ grant select, insert, update on public.saves to authenticated;`;
     showReport(report);
     vsIntro();
     handleEvents(Game.checkAchievements());
+    handleEvents([...Game.systemTick(), ...Game.checkHidden()]);
     linkWorkoutsModal();
     checkReminder();
     lastActivity = Date.now();

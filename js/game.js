@@ -41,7 +41,7 @@ const Game = (() => {
   }
   const level = () => levelInfo(state.hero.totalXP).level;
   function rankFor(lv) { let r = RANKS[0]; for (const x of RANKS) if (lv >= x.level) r = x; return r; }
-  function hunterRank(lv) { let r = HUNTER_RANKS[0]; for (const x of HUNTER_RANKS) if (lv >= x.level) r = x; return r; }
+  function hunterRank(lv) { let r = HUNTER_RANKS[0]; for (const x of HUNTER_RANKS) if (lv >= x.level) r = x; return state && state.sys ? HUNTER_RANKS[Math.min(HUNTER_RANKS.indexOf(r), state.sys.rankIdx)] : r; }
   function nextRank(lv) { return RANKS.find(r => r.level > lv) || null; }
   function maxHP(lv) { return 100 + (lv - 1) * 5 + (state ? state.skills.tank * 10 + gearStats().hp : 0); }
   const heroMaxHP = () => maxHP(level());
@@ -117,6 +117,11 @@ const Game = (() => {
     for (const [id, n] of Object.entries(out.sets)) {
       const b = n >= 5 ? GEAR_SETS[id].bonus[5] : n >= 3 ? GEAR_SETS[id].bonus[3] : null;
       if (b) for (const [k, v] of Object.entries(b)) out[k] = (out[k] || 0) + v;
+    }
+    // The System: your Shadow Army and your job.
+    if (state.sys) {
+      for (const sh of state.sys.shadows) for (const [k, v] of Object.entries(shadowBonus(sh))) out[k] = (out[k] || 0) + v;
+      if (state.sys.job && JOBS[state.sys.job]) for (const [k, v] of Object.entries(JOBS[state.sys.job].bonus)) out[k] = (out[k] || 0) + v;
     }
     out.armor = Math.min(60, out.armor);
     return out;
@@ -373,6 +378,7 @@ const Game = (() => {
       lootGiven: false, bonusXP: 0, streakCounted: false,
       combo: 0, lastAt: 0, swaps: 1, chest: 'closed', quick: [], quickDone: 0,
     };
+    if (state.sys && state.sys.exam && !rest) state.day.exam = makeExamQuest();
   }
   function makeWorkout(w, lv, diff, scale = 1) {
     return { id: uid(), exId: w.id, name: w.name, icon: w.icon, unit: w.unit, attr: w.attr, amount: workoutAmount(w, lv, diff, scale), xp: Math.round(workoutXP(w, lv, diff) * (scale < 0.7 ? 0.7 : 1)) };
@@ -414,6 +420,7 @@ const Game = (() => {
         timer: ex && t.amount ? timerSeconds(ex.unit, t.amount) : 0,
       });
     }
+    if (state.sys && !d.sick) { const ex = examQuest(), pz = penaltyQuest(); if (ex) list.unshift(ex); if (pz) list.unshift(pz); }
     return list.map(q => ({ ...q, done: !!d.done[q.key], awarded: d.done[q.key]?.xp, crit: d.done[q.key]?.crit, note: d.done[q.key]?.note }));
   }
   function challengeQuest() {
@@ -429,7 +436,7 @@ const Game = (() => {
       return { workouts: 0, tasks: 0, recovery: r, need, pct: Math.min(1, r / need), met: r >= need };
     }
     let w = 0, t = 0;
-    for (const v of Object.values(day.done)) { if (v.quick) continue; v.kind === 'workout' ? w++ : t++; }
+    for (const v of Object.values(day.done)) { if (v.quick || v.penalty || v.exam) continue; v.kind === 'workout' ? w++ : t++; }
     const need = day.req.workouts + day.req.tasks;
     const got = Math.min(w, day.req.workouts) + Math.min(t, day.req.tasks);
     return { workouts: w, tasks: t, pct: need ? got / need : 1, met: got >= need };
@@ -527,7 +534,7 @@ const Game = (() => {
     state.hero.hp = Math.min(heroMaxHP(), state.hero.hp + gs.regen + (crit && gs.uniques.has('vampire') ? 15 : 0));
     const healed = state.hero.hp - hpBefore;
 
-    d.done[key] = { xp, gold, kind: q.kind, at: now, crit, attr: q.attr, exId: q.exId, amount: q.amount, bossDmg, healed, timer: viaTimer, challenge: !!q.challenge, quick: !!q.quick, go: !!q.go };
+    d.done[key] = { xp, gold, kind: q.kind, at: now, crit, attr: q.attr, exId: q.exId, amount: q.amount, bossDmg, healed, timer: viaTimer, challenge: !!q.challenge, quick: !!q.quick, go: !!q.go, penalty: !!q.penalty, exam: !!q.exam, penaltyObj: q.penalty ? state.sys.penalty : undefined };
     state.hero.totalXP += xp;
     addGold(gold);
     state.stats[q.kind === 'workout' ? 'workouts' : 'tasks']++;
@@ -587,6 +594,9 @@ const Game = (() => {
       }
     }
     if (q.challenge) events.push({ type: 'challenge', gold });
+    if (q.penalty) { state.sys.penalty = null; state.stats.penaltySurvived = (state.stats.penaltySurvived || 0) + 1; events.push({ type: 'penaltyCleared' }); }
+    if (q.exam) events.push({ type: 'examStep' });
+    if (qq && qq.monster && Math.random() < 0.1) giveKey(null, events);
 
     if (bossDmg) {
       state.boss.hp = Math.max(0, state.boss.hp - bossDmg);
@@ -600,10 +610,15 @@ const Game = (() => {
         const g = Math.round((200 + level() * 15) * (1 + gs.gold / 100) * (gs.uniques.has('midas') ? 2 : 1));
         addGold(g);
         events.push({ type: 'bossDefeat', boss: state.boss, item, autoEquip, gold: g });
+        addEssence(2, events, 'weekly boss');
+        giveKey(GATE_ORDER[clamp(levelRankIdx(level()), 0, GATE_ORDER.length - 1)], events);
+        openExtraction(state.boss);
+        events.push({ type: 'extractReady', boss: state.boss });
       }
     }
 
     const p = progress();
+    if (p.met && !d.metAt) { d.metAt = now; events.push({ type: 'boxReady' }); }
     if (p.met) {
       if (!d.bonusXP) {
         d.bonusXP = Math.round(goalBonusXP(d.level, state.hero.difficulty) * (d.sick ? 0.4 : 1));
@@ -641,6 +656,7 @@ const Game = (() => {
           const g = Math.round((25 + d.level * 3) * (1 + gs.gold / 100) * (gs.uniques.has('midas') ? 2 : 1));
           addGold(g);
           events.push({ type: 'defeat', enemy: d.enemy, item, autoEquip, gold: g });
+          if (Math.random() < 0.08) giveKey(null, events);
         }
       }
     }
@@ -652,7 +668,7 @@ const Game = (() => {
     }
     events.push(...petEvents);
     const perfect = quests().every(x => x.done);
-    events.push(...checkAchievements({ perfect, hour: new Date().getHours() }));
+    events.push(...checkAchievements({ perfect, hour: new Date().getHours() }), ...checkHidden());
     save();
     return events;
   }
@@ -676,7 +692,9 @@ const Game = (() => {
     if (e.go) state.stats.onTheGo = Math.max(0, (state.stats.onTheGo || 0) - 1);
     if (e.bossDmg && state.boss && !state.boss.defeated) state.boss.hp = Math.min(state.boss.maxHp, state.boss.hp + e.bossDmg);
     if (e.healed) state.hero.hp = Math.max(1, state.hero.hp - e.healed);
+    if (e.penalty && e.penaltyObj && state.sys) { state.sys.penalty = e.penaltyObj; state.stats.penaltySurvived = Math.max(0, (state.stats.penaltySurvived || 0) - 1); }
     if (!progress().met) {
+      delete state.day.metAt;
       if (state.day.bonusXP) { state.hero.totalXP = Math.max(0, state.hero.totalXP - state.day.bonusXP); state.day.bonusXP = 0; }
       if (state.day.streakCounted) { state.day.streakCounted = false; state.hero.streak = Math.max(0, state.hero.streak - 1); }
     }
@@ -1113,7 +1131,7 @@ const Game = (() => {
     const d = state.day;
     const report = { days: [], damage: 0, knockouts: 0, xpLost: 0, stolen: [], penalty: null, shieldUsed: 0 };
     const p = progress(d);
-    state.history.push({ key: d.key, met: p.met, workouts: p.workouts, tasks: p.tasks, done: p.workouts + p.tasks, enemy: d.enemy.name, rest: !!d.rest, sick: d.sick || undefined, items: dayItems(), reps: dayReps(d) });
+    state.history.push({ key: d.key, met: p.met, grade: state.sys && p.met ? dayGrade(d) : undefined, workouts: p.workouts, tasks: p.tasks, done: p.workouts + p.tasks, enemy: d.enemy.name, rest: !!d.rest, sick: d.sick || undefined, items: dayItems(), reps: dayReps(d) });
     logHabits(d.key, d.done);
     if (d.sick) {
       // Sick: never damage, never lose the streak. Recovering heals a lot.
@@ -1134,7 +1152,15 @@ const Game = (() => {
       report.days.push({ key: d.key, met: false, enemy: d.enemy.name, dmg, absorbed: absorb < 1 });
     }
     const missed = Math.min(3, daysBetween(d.key, today) - 1);
+    const failed = state.sys ? settleSystem(d, p, report, today) : false;
+    if (state.sys && missed > 0) {
+      const S = state.sys;
+      if (S.exam) { S.exam = null; S.examRetry = today; report.examFailed = true; }
+      if (S.jobTrial) { S.jobTrial = null; const r = keyToDate(today); r.setDate(r.getDate() + 3); S.jobRetry = todayKey(r); report.jobFailed = true; }
+    }
+    if (state.sys && (failed || missed > 0)) { state.sys.penalty = makePenalty(today); report.penaltyZone = state.sys.penalty.title; }
     for (let i = 0; i < missed; i++) {
+      if (state.sys) shakeLoyalty(report);
       const sk = keyToDate(d.key); sk.setDate(sk.getDate() + i + 1);
       logHabits(todayKey(sk), null);
       const e = makeEnemy(level(), state.hero.difficulty);
@@ -1234,6 +1260,380 @@ const Game = (() => {
     return { ok: true };
   }
 
+  /* ================= The System (Solo Leveling style) ================= */
+  const sys = () => state.sys;
+  const SYS_DEFAULT = () => ({ essence: 0, vault: [], shadows: [], extract: null, keys: [], gate: null, penalty: null, rankIdx: 0, exam: null, examRetry: null, job: null, jobTrial: null, jobRetry: null, jobReady: false, hidden: {} });
+  const levelRankIdx = (lv) => { let i = 0; HUNTER_RANKS.forEach((r, j) => { if (lv >= r.level) i = j; }); return i; };
+  function addEssence(n, events, why) { if (!n) return; sys().essence += n; state.stats.essenceEarned = (state.stats.essenceEarned || 0) + n; if (events) events.push({ type: 'essence', amount: n, why }); }
+
+  /* ---------- Daily Reward Box ---------- */
+  function boxStars(d = state.day) {
+    const p = progress(d);
+    if (!p.met || d.rest || d.sick) return [false, false, false];
+    const early = !!d.metAt && new Date(d.metAt).getHours() < 18;
+    const challenge = !!d.done['c:daily'];
+    const list = d === state.day ? quests().filter(q => !q.penalty && !q.exam) : [];
+    const beyond = list.length > 0 && list.every(q => q.done) && Object.values(d.done).some(v => v.quick);
+    return [early, challenge, beyond];
+  }
+  function dayGrade(d = state.day) { if (!progress(d).met) return -1; return boxStars(d).filter(Boolean).length; }
+  function boxState() {
+    const d = state.day, met = progress(d).met;
+    return { locked: !met, open: d.chest !== 'closed', grade: met ? dayGrade(d) : -1, stars: boxStars(d), offer: d.boxOffer || null };
+  }
+  function boxOptions(g) {
+    const lv = level(), G = BOX_GRADES[Math.max(0, g)], gs = gearStats();
+    const gold = Math.round((40 + lv * 4) * G.gold * (1 + gs.gold / 100));
+    const opts = [{ kind: 'gold', gold }, { kind: 'gear', rarity: G.rarity }];
+    opts.push(g >= 2 ? { kind: 'key' } : { kind: 'supply', potion: g >= 1 ? 2 : 1, shield: g >= 1 ? 1 : 0 });
+    return opts;
+  }
+  /* Opening the box locks today's grade and shows 3 rewards to pick from. */
+  function openBox() {
+    const d = state.day;
+    if (d.chest !== 'closed' || !progress(d).met) return null;
+    const g = d.rest || d.sick ? 0 : dayGrade(d);
+    d.chest = 'choosing';
+    d.boxOffer = { grade: g, options: boxOptions(g) };
+    save();
+    return d.boxOffer;
+  }
+  function pickBox(i) {
+    const d = state.day, offer = d.boxOffer;
+    if (d.chest !== 'choosing' || !offer || !offer.options[i]) return null;
+    const o = offer.options[i], G = BOX_GRADES[offer.grade], events = [], res = { grade: offer.grade, pick: o, events };
+    d.chest = 'open';
+    state.stats.chests++;
+    if (o.kind === 'gold') addGold(o.gold);
+    else if (o.kind === 'gear') { res.item = makeItem(level(), state.hero.difficulty, o.rarity ? { minRarity: o.rarity } : {}); res.autoEquip = giveItem(res.item); }
+    else if (o.kind === 'supply') { state.consumables.potion += o.potion; state.consumables.shield = Math.min(3, state.consumables.shield + o.shield); }
+    else if (o.kind === 'key') res.key = giveKey(null, events);
+    if (offer.grade === 3) state.stats.platinum = (state.stats.platinum || 0) + 1;
+    addEssence(G.essence, events, `${G.name} box`);
+    events.push(...checkHidden(), ...checkAchievements());
+    save();
+    return res;
+  }
+
+  /* ---------- Penalty Zone ---------- */
+  function makePenalty(dayKey) {
+    const P = pick(PENALTY_QUESTS), w = WORKOUTS.find(x => x.id === P.exId);
+    const amount = workoutAmount(w, level(), state.hero.difficulty, P.mult);
+    const noon = keyToDate(dayKey); noon.setHours(12, 0, 0, 0);
+    return { day: dayKey, exId: w.id, icon: w.icon, unit: w.unit, attr: w.attr, amount, title: P.text.replace('{n}', amount), noon: noon.getTime(), deadline: null, xp: Math.round(workoutXP(w, level(), state.hero.difficulty) * 0.5) };
+  }
+  function penaltyQuest() {
+    const p = sys().penalty;
+    if (!p || p.day !== state.day.key) return null;
+    if (!p.deadline) { p.deadline = Math.max(p.noon, Date.now() + 4 * 3600 * 1000); save(); }
+    return { key: 'p:zone', kind: 'workout', title: p.title, icon: '⚠️', exId: p.exId, attr: p.attr, amount: p.amount, detail: `${p.amount} ${p.unit} · PENALTY ZONE`, xp: p.xp, gold: 0, penalty: true, deadline: p.deadline, timer: 0, done: !!state.day.done['p:zone'], awarded: state.day.done['p:zone']?.xp };
+  }
+  function failPenalty(events) {
+    const p = sys().penalty;
+    sys().penalty = null;
+    const info = levelInfo(state.hero.totalXP), lost = Math.floor(info.into / 2);
+    state.hero.totalXP -= lost;
+    const worn = Object.keys(SLOTS).map(equippedItem).filter(Boolean);
+    let stolen = null;
+    if (worn.length) { const it = pick(worn); state.equipped[it.slot] = null; state.inventory = state.inventory.filter(i => i.id !== it.id); stolen = it.name; }
+    const deserted = desertShadow('strongest');
+    const pen = state.motivation.penalty.trim();
+    if (pen) for (let i = 0; i < 2; i++) { const t = addTask({ title: `Forfeit${i ? ' ×2' : ''}: ${pen}`, effort: 'easy', kind: 'task', repeat: 'once' }); if (t) t.forfeit = true; }
+    state.stats.penaltyFailed = (state.stats.penaltyFailed || 0) + 1;
+    events.push({ type: 'penaltyFailed', title: p.title, xpLost: lost, stolen, deserted, forfeit: pen || null });
+  }
+
+  /* ---------- Gates ---------- */
+  function giveKey(rank, events, { red } = {}) {
+    if (!rank) {
+      const r = levelRankIdx(level());
+      rank = GATE_ORDER[clamp(r + pick([-1, 0, 0, 0, 1]), 0, GATE_ORDER.length - 1)];
+    }
+    const key = { id: uid(), rank, red: red ?? Math.random() < 0.08, found: todayKey() };
+    if (sys().keys.length >= MAX_KEYS) {
+      const g = Math.round(GATE_RANKS[rank].gold / 2);
+      addGold(g);
+      if (events) events.push({ type: 'keyOverflow', rank, gold: g });
+      return null;
+    }
+    sys().keys.push(key);
+    if (events) events.push({ type: 'gateKey', key });
+    return key;
+  }
+  function openGate(keyId) {
+    const S = sys();
+    if (S.gate) return { ok: false, reason: 'busy' };
+    const k = S.keys.find(x => x.id === keyId);
+    if (!k) return { ok: false };
+    const R = GATE_RANKS[k.rank], lv = level(), diff = state.hero.difficulty;
+    const pool = shuffle(WORKOUTS.filter(w => !['walk', 'stretch'].includes(w.id))).slice(0, R.n);
+    const steps = pool.map(w => ({ exId: w.id, name: w.name, icon: w.icon, unit: w.unit, attr: w.attr, amount: workoutAmount(w, lv, diff, R.mult * (k.red ? 1.15 : 1)), done: false }));
+    const minutes = Math.round(R.minutes * (k.red ? 0.8 : 1));
+    S.keys = S.keys.filter(x => x.id !== keyId);
+    S.gate = { id: k.id, rank: k.rank, red: k.red, steps, startedAt: Date.now(), endsAt: Date.now() + minutes * 60000, minutes };
+    save();
+    return { ok: true, gate: S.gate };
+  }
+  function gateStep(i) {
+    const G = sys().gate;
+    if (!G || !G.steps[i] || G.steps[i].done) return [];
+    if (Date.now() > G.endsAt) return systemTick();
+    const st = G.steps[i];
+    st.done = true;
+    state.stats.workouts++;
+    state.attrs[st.attr] = (state.attrs[st.attr] || 0) + 1;
+    state.stats.reps[st.exId] = Math.round(((state.stats.reps[st.exId] || 0) + st.amount) * 10) / 10;
+    const events = [];
+    if (G.steps.every(s => s.done)) clearGate(events);
+    save();
+    return events;
+  }
+  function clearGate(events) {
+    const G = sys().gate, R = GATE_RANKS[G.rank], m = G.red ? 2 : 1, gs = gearStats(), lvBefore = level();
+    sys().gate = null;
+    const xp = Math.round(R.xp * m * levelXpScale(lvBefore)), gold = Math.round(R.gold * m * (1 + gs.gold / 100));
+    state.hero.totalXP += xp; addGold(gold);
+    const rarities = [null, 'rare', 'epic'], ri = Math.min(2, rarities.indexOf(R.rarity) + (G.red ? 1 : 0));
+    const item = makeItem(level(), state.hero.difficulty, { minRarity: rarities[ri] || undefined, legendaryChance: G.rank === 'S' ? 0.3 : G.red ? 0.15 : undefined });
+    const autoEquip = giveItem(item);
+    state.stats.gatesCleared = (state.stats.gatesCleared || 0) + 1;
+    if (G.red) state.stats.redCleared = (state.stats.redCleared || 0) + 1;
+    events.push({ type: 'gateClear', rank: G.rank, red: G.red, xp, gold, item, autoEquip });
+    addEssence(R.essence * m, events, `${G.red ? 'Red ' : ''}${G.rank}-rank gate`);
+    if (level() > lvBefore) events.push({ type: 'levelup', from: lvBefore, to: level(), skillPoint: Math.floor(level() / 5) > Math.floor(lvBefore / 5) });
+    events.push(...checkHidden(), ...checkAchievements());
+  }
+  function failGate(events, gaveUp = false) {
+    const G = sys().gate;
+    sys().gate = null;
+    if (G.red) {
+      const info = levelInfo(state.hero.totalXP), lost = Math.floor(info.into / 2);
+      state.hero.totalXP -= lost;
+      const deserted = desertShadow('random');
+      state.hero.hp = Math.max(1, state.hero.hp - Math.round(heroMaxHP() * 0.5));
+      events.push({ type: 'gateFail', rank: G.rank, red: true, xpLost: lost, deserted });
+    } else if (!gaveUp) {
+      const dmg = Math.round(heroMaxHP() * 0.2);
+      state.hero.hp = Math.max(1, state.hero.hp - dmg);
+      events.push({ type: 'gateFail', rank: G.rank, red: false, dmg });
+    } else events.push({ type: 'gateFail', rank: G.rank, red: false, gaveUp: true });
+  }
+  function leaveGate() {
+    const G = sys().gate;
+    if (!G || G.red) return [];
+    const events = [];
+    failGate(events, true);
+    save();
+    return events;
+  }
+
+  /* ---------- Shadow Army ---------- */
+  const jobId = () => sys().job;
+  function extractChance(tier) {
+    const wk = weekKey(), days = state.history.filter(h => weekKey(h.key) === wk && !h.sick);
+    const met = days.filter(h => h.met).length + (progress().met ? 1 : 0);
+    const great = days.filter(h => (h.grade ?? -1) >= 2).length + (dayGrade() >= 2 ? 1 : 0);
+    const missed = days.filter(h => !h.met && !h.rest).length;
+    return clamp(25 + met * 6 + great * 6 - missed * 10 - tier * 2 + (jobId() === 'monarch' ? 15 : 0), 10, 90);
+  }
+  function openExtraction(boss) {
+    sys().extract = { tier: boss.tier, name: boss.name, week: boss.week, tries: jobId() === 'monarch' ? 4 : 3, chance: extractChance(boss.tier), fails: 0 };
+  }
+  function extractInfo() {
+    const x = sys().extract;
+    if (!x) return null;
+    if (x.week !== weekKey()) { sys().extract = null; return null; }
+    return { ...x, chance: extractChance(x.tier), has: sys().shadows.find(s => s.tier === x.tier) || null };
+  }
+  /* ARISE: one attempt. Fail all attempts and this boss's shadow is gone for good. */
+  function extract() {
+    const x = extractInfo();
+    if (!x) return null;
+    const ok = Math.random() * 100 < x.chance;
+    const res = { ok, tier: x.tier, name: x.name, events: [] };
+    if (ok) {
+      sys().extract = null;
+      let sh = sys().shadows.find(s => s.tier === x.tier);
+      if (sh) { sh.grade = Math.min(3, sh.grade + 1); sh.loyalty = SHADOW_LOYALTY; res.upgraded = sh.grade; }
+      else { sh = { tier: x.tier, grade: 1, loyalty: SHADOW_LOYALTY, at: todayKey() }; sys().shadows.push(sh); }
+      res.shadow = sh;
+      state.stats.extracted = (state.stats.extracted || 0) + 1;
+      res.events.push(...checkHidden(), ...checkAchievements());
+    } else {
+      sys().extract.tries--; sys().extract.fails++;
+      res.left = sys().extract.tries;
+      if (res.left <= 0) { sys().extract = null; res.lost = true; }
+    }
+    save();
+    return res;
+  }
+  function shadowBonus(sh) {
+    const S = SHADOWS[sh.tier], m = sh.grade * (jobId() === 'monarch' ? 1.5 : 1), out = {};
+    for (const [k, v] of Object.entries(S.bonus)) out[k] = Math.round(v * m * 10) / 10;
+    return out;
+  }
+  /* Who leaves: the strongest shadow (penalty zone) or a random one (missed day / red gate). */
+  function desertShadow(which) {
+    const list = sys().shadows;
+    if (!list.length) return null;
+    const sh = which === 'strongest' ? list.slice().sort((a, b) => b.grade - a.grade || b.tier - a.tier)[0] : pick(list);
+    sys().shadows = list.filter(s => s !== sh);
+    state.stats.deserted = (state.stats.deserted || 0) + 1;
+    return { tier: sh.tier, grade: sh.grade, name: SHADOWS[sh.tier].name };
+  }
+  function shakeLoyalty(report) {
+    const list = sys().shadows;
+    if (!list.length) return;
+    const sh = pick(list);
+    sh.loyalty--;
+    if (sh.loyalty <= 0) {
+      sys().shadows = list.filter(s => s !== sh);
+      state.stats.deserted = (state.stats.deserted || 0) + 1;
+      (report.deserted = report.deserted || []).push({ tier: sh.tier, grade: sh.grade, name: SHADOWS[sh.tier].name });
+    } else (report.wavering = report.wavering || []).push({ tier: sh.tier, name: SHADOWS[sh.tier].name, loyalty: sh.loyalty });
+  }
+
+  /* ---------- Rank-up exam & job change ---------- */
+  function examInfo() {
+    const S = sys(), lv = level(), cap = levelRankIdx(lv);
+    if (S.exam) return { ...S.exam, active: true, target: HUNTER_RANKS[S.exam.target] };
+    if (cap > S.rankIdx) return { available: !S.examRetry || S.examRetry <= todayKey(), retry: S.examRetry, target: HUNTER_RANKS[S.rankIdx + 1] };
+    return null;
+  }
+  function startExam() {
+    const S = sys(), e = examInfo();
+    if (!e || e.active || !e.available) return { ok: false };
+    S.exam = { target: S.rankIdx + 1, start: todayKey(), passed: 0 };
+    S.examRetry = null;
+    state.day.exam = makeExamQuest();
+    save();
+    return { ok: true };
+  }
+  function makeExamQuest() {
+    const w = pick(WORKOUTS.filter(x => !['walk', 'stretch'].includes(x.id)));
+    const t = sys().exam ? sys().exam.target : 1;
+    const amount = workoutAmount(w, level(), state.hero.difficulty, 1.3 + t * 0.1);
+    return { exId: w.id, icon: w.icon, unit: w.unit, attr: w.attr, amount, title: `Exam: ${amount} ${w.name.toLowerCase()}`, xp: Math.round(workoutXP(w, level(), state.hero.difficulty) * 1.5) };
+  }
+  function examQuest() {
+    const x = state.day.exam;
+    if (!x || !sys().exam || state.day.sick || state.day.rest) return null;
+    return { key: 'x:exam', kind: 'workout', title: x.title, icon: '📋', exId: x.exId, attr: x.attr, amount: x.amount, detail: `${x.amount} ${x.unit} · RANK EXAM`, xp: x.xp, gold: 20, exam: true, timer: 0, done: !!state.day.done['x:exam'], awarded: state.day.done['x:exam']?.xp };
+  }
+  function jobInfo() {
+    const S = sys(), lv = level();
+    if (S.job) return { job: S.job };
+    if (S.jobReady) return { ready: true };
+    if (S.jobTrial) return { trial: S.jobTrial };
+    if (lv >= JOB_LEVEL) return { available: !S.jobRetry || S.jobRetry <= todayKey(), retry: S.jobRetry };
+    return { locked: true, level: JOB_LEVEL };
+  }
+  function startJobTrial() {
+    const j = jobInfo();
+    if (!j.available) return { ok: false };
+    sys().jobTrial = { start: todayKey(), days: 0 };
+    sys().jobRetry = null;
+    save();
+    return { ok: true };
+  }
+  function chooseJob(id) {
+    if (!sys().jobReady || !JOBS[id]) return { ok: false };
+    sys().job = id; sys().jobReady = false;
+    if (id === 'monarch' && sys().extract) sys().extract.tries++;
+    save();
+    return { ok: true, events: checkAchievements() };
+  }
+  /* Runs when a day is settled: trials, shadows and the Penalty Zone. */
+  function settleSystem(d, p, report, today) {
+    const S = sys(), grade = progress(d).met ? dayGrade(d) : -1, failed = !p.met && !d.rest && !d.sick;
+    // An unopened reward box isn't lost: you get the gold and the Essence.
+    if (p.met && d.chest === 'closed' && !d.sick) {
+      const g = d.rest ? 0 : grade, G = BOX_GRADES[Math.max(0, g)];
+      addGold(boxOptions(g)[0].gold);
+      if (G.essence) { S.essence += G.essence; state.stats.essenceEarned = (state.stats.essenceEarned || 0) + G.essence; }
+      if (g === 3) state.stats.platinum = (state.stats.platinum || 0) + 1;
+      report.autoBox = { grade: g };
+    }
+    if (p.met && d.metAt && new Date(d.metAt).getHours() < 8 && !d.rest && !d.sick) state.stats.dawnWins = (state.stats.dawnWins || 0) + 1;
+    // Shadows: missed days shake their loyalty, great days restore it.
+    if (failed) shakeLoyalty(report);
+    else if (grade >= 2) for (const sh of S.shadows) sh.loyalty = Math.min(SHADOW_LOYALTY, sh.loyalty + 1);
+    // An open Penalty Zone that was never done fails now.
+    if (S.penalty && S.penalty.day === d.key && !d.done['p:zone']) { const ev = []; failPenalty(ev); report.penaltyFailed = ev[0]; }
+    // Rank exam
+    if (S.exam && !d.sick) {
+      const ok = p.met && grade >= 1 && !!d.done['x:exam'] && !d.rest;
+      if (d.rest) { /* rest days pause the exam */ }
+      else if (ok) {
+        S.exam.passed++;
+        if (S.exam.passed >= EXAM_DAYS) {
+          const from = S.rankIdx; S.rankIdx = S.exam.target; S.exam = null;
+          S.essence += 3; state.stats.essenceEarned = (state.stats.essenceEarned || 0) + 3;
+          report.rankUp = { from, to: S.rankIdx };
+        }
+      } else { S.exam = null; const r = keyToDate(today); r.setDate(r.getDate() + 2); S.examRetry = todayKey(r); report.examFailed = true; }
+    }
+    // Job change trial
+    if (S.jobTrial && !d.sick) {
+      if (p.met) { S.jobTrial.days++; if (S.jobTrial.days >= JOB_TRIAL_DAYS) { S.jobTrial = null; S.jobReady = true; report.jobReady = true; } }
+      else { S.jobTrial = null; const r = keyToDate(today); r.setDate(r.getDate() + 3); S.jobRetry = todayKey(r); report.jobFailed = true; }
+    }
+    return failed;
+  }
+  /* Checked every minute by the app: penalty deadline and gate timer. */
+  function systemTick() {
+    if (!state || !state.sys) return [];
+    const S = sys(), events = [], now = Date.now();
+    if (S.penalty && S.penalty.day === state.day.key && S.penalty.deadline && now > S.penalty.deadline && !state.day.done['p:zone']) failPenalty(events);
+    if (S.gate && now > S.gate.endsAt) failGate(events);
+    if (events.length) save();
+    return events;
+  }
+
+  /* ---------- Hidden quests ---------- */
+  function hiddenInfo() {
+    return HIDDEN_QUESTS.map(h => {
+      const st = sys().hidden[h.id] || {}, cur = h.stat(state);
+      return { ...h, cur: Math.min(cur, h.need), found: !!st.found, done: !!st.done };
+    });
+  }
+  function checkHidden() {
+    const out = [];
+    if (!state || !state.sys) return out;
+    for (const h of HIDDEN_QUESTS) {
+      const st = sys().hidden[h.id] = sys().hidden[h.id] || {};
+      if (st.done) continue;
+      const cur = h.stat(state);
+      if (!st.found && (cur >= Math.max(1, h.show) || (h.show === 0 && h.hint && h.hint(state)) || cur >= h.need)) { st.found = todayKey(); out.push({ type: 'hiddenFound', quest: h }); }
+      if (cur >= h.need) {
+        st.done = todayKey();
+        addGold(h.gold);
+        sys().essence += h.essence; state.stats.essenceEarned = (state.stats.essenceEarned || 0) + h.essence;
+        out.push({ type: 'hiddenDone', quest: h });
+      }
+    }
+    return out;
+  }
+
+  /* ---------- Gift Vault ---------- */
+  function addVault(name, cost) {
+    name = String(name || '').trim().slice(0, 80); cost = clamp(Math.round(+cost || 0), 1, 999);
+    if (!name) return null;
+    const v = { id: uid(), name, cost, added: todayKey(), claimed: null };
+    sys().vault.push(v); save();
+    return v;
+  }
+  function removeVault(id) { sys().vault = sys().vault.filter(v => v.id !== id || v.claimed); save(); }
+  function claimVault(id) {
+    const v = sys().vault.find(x => x.id === id);
+    if (!v || v.claimed) return { ok: false };
+    if (sys().essence < v.cost) return { ok: false, reason: 'essence' };
+    sys().essence -= v.cost; v.claimed = todayKey();
+    state.stats.vaultClaimed = (state.stats.vaultClaimed || 0) + 1;
+    save();
+    return { ok: true, gift: v };
+  }
+
   function markDay(k) { if (state.day) { state.day[k] = true; save(); } }
 
   /* ---------- persistence ---------- */
@@ -1273,6 +1673,9 @@ const Game = (() => {
       }
     }
     s.motivation = { ...DEFAULT_MOTIVATION, ...(s.motivation || {}) };
+    // The System: existing heroes keep the rank they already earned.
+    if (!s.sys) { s.sys = SYS_DEFAULT(); s.sys.rankIdx = levelRankIdx(levelInfo(s.hero.totalXP).level); }
+    else s.sys = { ...SYS_DEFAULT(), ...s.sys };
     if (s.day) {
       const d = s.day;
       d.quick ??= []; d.quickDone ??= 0;
@@ -1358,6 +1761,7 @@ const Game = (() => {
   return {
     get state() { return state; },
     todayKey, keyToDate, weekKey, daysLeftInWeek, hashStr, levelInfo, xpToNext, rankFor, nextRank, maxHP, heroMaxHP, requirements,
+    boxState, openBox, pickBox, boxStars, dayGrade, penaltyQuest, systemTick, openGate, gateStep, leaveGate, extractInfo, extract, shadowBonus, examInfo, startExam, jobInfo, startJobTrial, chooseJob, hiddenInfo, checkHidden, addVault, removeVault, claimVault, levelRankIdx,
     gearBonus, gearStats, setCounts, hunterRank, unequip, unequipAll, setSick, clearSick, sickBlock, sickDayNumber, petMood, petName, petForm, renamePet, petMoveReady, usePetMove, buyAccessory, wearAccessory, accUnlocked, makeSetItem, dropOdds, reforge, reforgePrice, setInfo, equippedItem, sellPrice, critChance, comboMult, comboActive, comboLeftMs,
     quests, challengeQuest, quickQuests, rollQuick, acceptQuick, removeQuick, quickFullLeft, payGold, progress, complete, undo, swapWorkout, openChest, addTask, removeTask, equip, discard,
     buy, shopPrice, usePotion, skillPoints, spendSkill, resetSkills, lookUnlocked, setLook, checkAchievements,
