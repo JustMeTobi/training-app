@@ -646,7 +646,7 @@
         ${effectsList(it)}
       </div>
       <div class="item-actions">
-        ${equipped ? `<span class="equipped-tag">Equipped</span>` : `<button class="btn btn-small btn-primary" data-equip="${it.id}">Equip</button>
+        ${equipped ? `<span class="equipped-tag">Equipped</span><button class="btn btn-small btn-ghost" data-unequip="${it.slot}">Unequip</button>` : `<button class="btn btn-small btn-primary" data-equip="${it.id}">Equip</button>
         <button class="btn btn-small btn-ghost" data-sell="${it.id}" title="Sell for ${Game.sellPrice(it)} gold">🪙${Game.sellPrice(it)}</button>`}
         ${canReforge ? `<button class="btn btn-small btn-ghost" data-reforge="${it.id}" title="Re-roll this item's effects for ${Game.reforgePrice(it)} gold">🔨 ${Game.reforgePrice(it)}</button>` : ''}
       </div>
@@ -760,7 +760,7 @@
     $('#tab-gear').innerHTML = `
       ${fold('equipped', 'Equipped', `<span class="chip">✨ +${Game.gearBonus()}% XP</span>`, `
         <div class="slots">${slots}</div>
-        <p class="muted tiny">Tap a slot to see your spare gear for it.</p>
+        <p class="muted tiny">Tap a slot to see your spare gear for it.${Object.values(s.equipped).some(Boolean) ? ' <button type="button" class="link-btn" id="unequip-all">Take everything off</button>' : ''}</p>
         <div class="set-info ${set.bonus ? 'active' : ''}">
           <b>🧩 Gear sets:</b> wear matching materials for a bonus: 3 pieces = <b>+4%</b>, all 5 = <b>+12%</b> XP.
           ${set.count >= 2 ? `<br>You're wearing <b>${set.count} ${esc(set.material)}</b> piece${set.count > 1 ? 's' : ''}${set.bonus ? ` → <b class="ok">+${set.bonus}% set bonus!</b>` : ` (${3 - set.count} more for a bonus)`}` : ''}
@@ -2408,6 +2408,9 @@ grant select, insert, update on public.saves to authenticated;`;
     $('#tab-gear').addEventListener('click', (e) => {
       const eq = e.target.closest('[data-equip]');
       if (eq) { Sound.play('loot'); const ev = Game.equip(eq.dataset.equip); renderAll(); toast('🛡️ Equipped!'); handleEvents(ev); return; }
+      const ue = e.target.closest('[data-unequip]');
+      if (ue) { Sound.play('click'); Game.unequip(ue.dataset.unequip); renderAll(); toast(`${SLOTS[ue.dataset.unequip].label} taken off`); return; }
+      if (e.target.closest('#unequip-all')) { if (Game.unequipAll()) { Sound.play('click'); renderAll(); toast('All gear taken off'); } return; }
       const sl = e.target.closest('[data-sell]');
       if (sl) {
         const it = Game.state.inventory.find(i => i.id === sl.dataset.sell);

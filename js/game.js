@@ -223,11 +223,27 @@ const Game = (() => {
   }
   function giveItem(item) {
     state.inventory.push(item);
-    const autoEquip = !state.equipped[item.slot];
+    // A slot you emptied on purpose stays empty until you equip something yourself.
+    const autoEquip = !state.equipped[item.slot] && !(state.keepEmpty && state.keepEmpty[item.slot]);
     if (autoEquip) state.equipped[item.slot] = item.id;
     return autoEquip;
   }
-  function equip(itemId) { const it = state.inventory.find(i => i.id === itemId); if (it) { state.equipped[it.slot] = it.id; if (Object.values(setCounts()).some(n => n >= 5)) state.stats.fullSet = true; state.hero.hp = Math.min(state.hero.hp, heroMaxHP()); save(); } return checkAchievements(); }
+  function unequip(slot) {
+    if (!state.equipped[slot]) return [];
+    state.equipped[slot] = null;
+    state.keepEmpty = { ...(state.keepEmpty || {}), [slot]: true };
+    state.hero.hp = Math.min(state.hero.hp, heroMaxHP());
+    save();
+    return checkAchievements();
+  }
+  function unequipAll() {
+    let any = false;
+    for (const slot of Object.keys(SLOTS)) if (state.equipped[slot]) { unequip(slot); any = true; }
+    state.keepEmpty = Object.fromEntries(Object.keys(SLOTS).map(k => [k, true]));
+    save();
+    return any;
+  }
+  function equip(itemId) { const it = state.inventory.find(i => i.id === itemId); if (it) { state.equipped[it.slot] = it.id; if (state.keepEmpty) delete state.keepEmpty[it.slot]; if (Object.values(setCounts()).some(n => n >= 5)) state.stats.fullSet = true; state.hero.hp = Math.min(state.hero.hp, heroMaxHP()); save(); } return checkAchievements(); }
   function discard(itemId) {
     const it = state.inventory.find(i => i.id === itemId);
     if (!it) return;
@@ -1342,7 +1358,7 @@ const Game = (() => {
   return {
     get state() { return state; },
     todayKey, keyToDate, weekKey, daysLeftInWeek, hashStr, levelInfo, xpToNext, rankFor, nextRank, maxHP, heroMaxHP, requirements,
-    gearBonus, gearStats, setCounts, hunterRank, setSick, clearSick, sickBlock, sickDayNumber, petMood, petName, petForm, renamePet, petMoveReady, usePetMove, buyAccessory, wearAccessory, accUnlocked, makeSetItem, dropOdds, reforge, reforgePrice, setInfo, equippedItem, sellPrice, critChance, comboMult, comboActive, comboLeftMs,
+    gearBonus, gearStats, setCounts, hunterRank, unequip, unequipAll, setSick, clearSick, sickBlock, sickDayNumber, petMood, petName, petForm, renamePet, petMoveReady, usePetMove, buyAccessory, wearAccessory, accUnlocked, makeSetItem, dropOdds, reforge, reforgePrice, setInfo, equippedItem, sellPrice, critChance, comboMult, comboActive, comboLeftMs,
     quests, challengeQuest, quickQuests, rollQuick, acceptQuick, removeQuick, quickFullLeft, payGold, progress, complete, undo, swapWorkout, openChest, addTask, removeTask, equip, discard,
     buy, shopPrice, usePotion, skillPoints, spendSkill, resetSkills, lookUnlocked, setLook, checkAchievements,
     exerciseInfo, allExercises, resolveExercise, scheduledOn, upcomingTasks, tomorrowKey, habitInfo, setNote, dayItems, weekReview, lastWeekKey,
