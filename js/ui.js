@@ -835,7 +835,7 @@
       const maxed = it.max && owned >= it.max;
       const afford = s.hero.gold >= price;
       return `<div class="shop-item">
-        <div class="shop-icon">${it.icon}</div>
+        <div class="shop-icon">${ShopArt.svg(it.id) || it.icon}</div>
         <div class="shop-body"><b>${it.name}</b><span>${it.desc}</span>${owned != null ? `<small>You have: ${owned}${it.max ? ` / ${it.max}` : ''}</small>` : ''}</div>
         <button class="btn btn-small ${afford && !maxed ? 'btn-primary' : 'btn-ghost'}" data-buy="${it.id}" ${afford && !maxed ? '' : 'disabled'}>${maxed ? 'Max' : `🪙 ${fmt(price)}`}</button>
       </div>`;
@@ -850,9 +850,9 @@
       <div class="card">
         <h2>🎒 Your supplies</h2>
         <div class="supplies">
-          <div class="supply"><span>🧪</span><b>${s.consumables.potion}</b> Health potion${s.consumables.potion === 1 ? '' : 's'}
+          <div class="supply"><span class="supply-art">${ShopArt.svg('potion')}</span><b>${s.consumables.potion}</b> Health potion${s.consumables.potion === 1 ? '' : 's'}
             <button class="btn btn-small btn-primary" id="potion-btn2" ${s.consumables.potion && s.hero.hp < Game.heroMaxHP() ? '' : 'disabled'}>Drink</button></div>
-          <div class="supply"><span>🛡️</span><b>${s.consumables.shield}</b> Streak shield${s.consumables.shield === 1 ? '' : 's'} <small class="muted">used automatically</small></div>
+          <div class="supply"><span class="supply-art">${ShopArt.svg('shield')}</span><b>${s.consumables.shield}</b> Streak shield${s.consumables.shield === 1 ? '' : 's'} <small class="muted">used automatically</small></div>
         </div>
       </div>`;
   }

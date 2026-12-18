@@ -1349,3 +1349,8 @@ body { background: radial-gradient(900px 500px at 15% -10%, #173a80 0%, transpar
 .item-px.item-unique { animation: itemGlow 2.4s ease-in-out infinite; }
 @keyframes itemGlow { 50% { filter: drop-shadow(0 0 4px var(--fx)) drop-shadow(0 0 9px var(--fx)); } }
 @media (prefers-reduced-motion: reduce) { .item-px.item-unique { animation: none; } }
+/* v43: pixel-art shop pictures */
+.shop-icon { width: 52px; height: 52px; flex: 0 0 52px; display: grid; place-items: center; background: radial-gradient(circle, #1a2f5e 0%, #08112a 75%); border-radius: 12px; }
+.shop-icon .shop-px { width: 44px; height: 44px; display: block; overflow: hidden; }
+.supply-art { width: 30px; height: 30px; display: inline-block; }
+.supply-art .shop-px { width: 30px; height: 30px; display: block; overflow: hidden; }
