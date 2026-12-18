@@ -515,5 +515,45 @@ const PH = (() => {
     frames.forEach((p, i) => frame(sp, p, W, i, anim).forEach((row, y) => row.forEach((col, x) => { if (col) { ctx.fillStyle = col; ctx.fillRect(i * W + x, y, 1, 1); } })));
     return { canvas: c, n: frames.length, w: W, h: 96 };
   }
-  return { strip, dark, light };
+  /* One gear piece on its own, for the backpack and loot pictures. Returns a canvas cropped to the piece. */
+  const SLATE = { S: '#5a6478', s: '#454d5e', L: '#6a7488' };
+  function icon(slot, pc) {
+    const g = blank(48, 48);
+    if (slot === 'weapon') {
+      const k = pc.kind;
+      if (k === 'fists' || k === 'arcfist') { for (const [x, y] of [[14, 30], [26, 22]]) { line(g, x - 6, y + 8, x, y, '#5a6478', 3); fist(g, x + 1, y, pc, k); } }
+      else if (k === 'twin') { weapon(g, { ...pc, kind: 'dagger' }, 15, 34, 1, -1.3); weapon(g, { ...pc, kind: 'dagger' }, 31, 34, -1, -1.3); }
+      else weapon(g, pc, 10, 38, 1, -1.1);
+    } else if (slot === 'helmet') {
+      if (pc.kind !== 'crown') map(g, SKULL, 14, 14, SLATE);
+      helmet(g, pc, 14, 14, SLATE, { t: 0 });
+    } else if (slot === 'armor') {
+      const P = { ...SLATE, ...pc };
+      if (['rover', 'shadow', 'alchemist'].includes(pc.kind)) { const cc = pc.kind === 'rover' ? '#8a1e2a' : pc.kind === 'shadow' ? '#151824' : '#5a5a32'; for (let y = 0; y < 8; y++) { R(g, 17 - Math.floor(y / 4), 24 + y, 4, 1, cc); R(g, 27 + Math.floor(y / 4), 24 + y, 4, 1, dark(cc, .15)); } }
+      const sl = pc.sleeve || P.K, fo = pc.fore || P.a;
+      for (const [x0, x1] of [[16, 13], [30, 33]]) { line(g, x0, 13, x1, 21, sl, 3); line(g, x1, 19, x1, 22, fo, 3); }
+      map(g, TORSO, 15, 10, P);
+      decorateTorso(g, pc, 15, 10, P, {});
+      if (pc.kind === 'plain') R(g, 19, 11, 10, 2, '#ff7a18');
+    } else if (slot === 'shield') {
+      if (pc.kind === 'ki') { R(g, 16, 20, 14, 8, '#1d3a8a'); R(g, 16, 20, 14, 2, '#2f6fff'); R(g, 16, 26, 14, 1, '#122a66'); R(g, 21, 22, 4, 3, '#ffd23f'); }
+      else if (pc.kind === 'alchemist') { R(g, 12, 26, 24, 3, '#5a3a1e'); for (const [vx, vc] of [[14, '#a8ff3c'], [21, '#ffd23f'], [28, '#2fb6ff']]) { R(g, vx, 18, 4, 8, vc); R(g, vx, 18, 4, 2, light(vc, .4)); R(g, vx + 1, 16, 2, 2, '#c9d3e6'); } }
+      else shield(g, pc, 25, 24, { t: 1 });
+    } else if (slot === 'boots') {
+      const B = { ...SLATE, B: pc.B, b: pc.b, T: pc.T, N: pc.B, n: pc.b }, tall = ['greaves', 'rover', 'alchemist', 'mech'].includes(pc.kind);
+      LEGS.stand.forEach((r, y) => { if (y < (tall ? 5 : 9)) return; [...r].forEach((ch, x) => { if (ch === '.') return; let c = B[ch]; if (pc.kind === 'shinobi' && y >= 12 && ch === 'B') c = (x + y) % 3 ? '#e0b48a' : pc.B; if (pc.kind === 'treads' && y === 15) c = INK; put(g, 17 + x, 20 + y, c); }); });
+      if (pc.kind === 'sabatons') for (const fx of [23, 31]) { put(g, fx, 34, pc.B); put(g, fx, 33, pc.T); }
+      if (pc.kind === 'mech') for (const fx of [19, 26]) { R(g, fx, 26, 1, 5, '#c8c8c8'); put(g, fx + 2, 28, '#ffb35c'); }
+      if (pc.fam === 'neon' || pc.fam === 'cyber') for (let x = 0; x < 15; x++) if (get(g, 17 + x, 34)) put(g, 17 + x, 34, pc.T);
+    }
+    const o = outline(g);
+    let x0 = 48, y0 = 48, x1 = 0, y1 = 0;
+    o.forEach((row, y) => row.forEach((c, x) => { if (c) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } }));
+    const w = Math.max(1, x1 - x0 + 1), h = Math.max(1, y1 - y0 + 1), side = Math.max(w, h) + 2;
+    const c = document.createElement('canvas'); c.width = side; c.height = side;
+    const ctx = c.getContext('2d'), ox = Math.floor((side - w) / 2) - x0, oy = Math.floor((side - h) / 2) - y0;
+    o.forEach((row, y) => row.forEach((col, x) => { if (col) { ctx.fillStyle = col; ctx.fillRect(x + ox, y + oy, 1, 1); } }));
+    return c;
+  }
+  return { strip, icon, dark, light };
 })();

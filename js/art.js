@@ -340,6 +340,21 @@ const Art = (() => {
   };
   const SET_WEAPON = { rover: 'cutlass', ki: 'fists', shinobi: 'kunai', shadow: 'twin', diver: 'anchor', mech: 'arcfist', alchemist: 'potionstaff' };
   const matOf = (it) => { const P = pal(it); return { c: P.c, d: P.d, l: P.l, a: P.a, fam: fam(it), tier: tierOf(it) }; };
+  const PLAIN_TOP = { kind: 'plain', K: '#1d4fd1', k: '#123a9a', G: '#3b82f6', A: '#2a5ee0', a: '#1d4fd1', D: '#123a9a', O: '#ff9a3c', P: '#c2560a', R: '#4a2a12', Y: '#ff9a3c', fore: '#1d4fd1' };
+  function topOf(armor, skin = '#f2c29b') {
+    if (armor.set) { const t = { kind: armor.set, ...SET_TOP[armor.set] }; if (t.skinFore) t.fore = skin; return t; }
+    const M = matOf(armor), b = baseName(armor);
+    const t = { kind: { Tunic: 'tunic', Mail: 'mail', Cuirass: 'cuirass' }[b] || 'plate', fam: M.fam, K: M.c, k: M.d, G: M.l, A: M.l, a: M.c, D: M.d, O: M.a, P: M.d, R: '#3d2a1e', Y: M.a };
+    if (b === 'Tunic') { t.A = M.c; t.a = M.d; }
+    return t;
+  }
+  function feetOf(boots) {
+    if (boots.set) { const F = SET_FEET[boots.set]; return { kind: boots.set, B: F[0], b: F[1], T: F[2] }; }
+    const M = matOf(boots); return { kind: baseName(boots).toLowerCase(), B: M.c, b: M.d, T: M.a, fam: M.fam };
+  }
+  const headOf = (it) => (it.set ? { kind: it.set } : { kind: baseName(it).toLowerCase(), ...matOf(it) });
+  const shieldOf = (it) => (it.set ? { kind: it.set } : { kind: baseName(it).toLowerCase(), ...matOf(it) });
+  const weaponOf = (it) => (it.set ? { kind: SET_WEAPON[it.set] || 'sword', c: '#c3cbd8', d: '#5a3a1e', l: '#eef2f8', a: '#e6c27a', g: fxColor(it) } : { kind: baseName(it).toLowerCase(), ...matOf(it), g: fxColor(it) });
   function heroSpec(state, { mood = 'normal', noGear = false, sick = false } = {}) {
     const eq = (slot) => (noGear ? null : sick && (slot === 'weapon' || slot === 'shield') ? null : Game.equippedItem(slot));
     const weapon = eq('weapon'), helmet = eq('helmet'), armor = eq('armor'), shield = eq('shield'), boots = eq('boots');
@@ -351,20 +366,12 @@ const Art = (() => {
       eyes: IRIS_PX[look.eyes] || IRIS_PX.blue, beard: look.beard || 0, glasses: look.glasses || 0,
       scarf: look.scarf || '#ff7a18', cape: cape ? cape.color : null, mood: sick ? 'sick' : mood,
     };
-    if (!armor) sp.top = { kind: 'plain', K: '#1d4fd1', k: '#123a9a', G: '#3b82f6', A: '#2a5ee0', a: '#1d4fd1', D: '#123a9a', O: '#ff9a3c', P: '#c2560a', R: '#4a2a12', Y: '#ff9a3c', fore: '#1d4fd1' };
-    else if (armor.set) { sp.top = { kind: armor.set, ...SET_TOP[armor.set] }; if (sp.top.skinFore) sp.top.fore = skin; const L = SET_LEGS[armor.set]; sp.legs = { N: L[0], n: L[1] }; }
-    else {
-      const M = matOf(armor), b = baseName(armor);
-      sp.top = { kind: { Tunic: 'tunic', Mail: 'mail', Cuirass: 'cuirass' }[b] || 'plate', fam: M.fam, K: M.c, k: M.d, G: M.l, A: M.l, a: M.c, D: M.d, O: M.a, P: M.d, R: '#3d2a1e', Y: M.a };
-      if (b === 'Tunic') { sp.top.A = M.c; sp.top.a = M.d; }
-    }
-    if (boots) {
-      if (boots.set) { const F = SET_FEET[boots.set]; sp.feet = { kind: boots.set, B: F[0], b: F[1], T: F[2] }; }
-      else { const M = matOf(boots); sp.feet = { kind: baseName(boots).toLowerCase(), B: M.c, b: M.d, T: M.a, fam: M.fam }; }
-    }
-    if (helmet) sp.head = helmet.set ? { kind: helmet.set } : { kind: baseName(helmet).toLowerCase(), ...matOf(helmet) };
-    if (shield) sp.shield = shield.set ? { kind: shield.set } : { kind: baseName(shield).toLowerCase(), ...matOf(shield) };
-    if (weapon) sp.weapon = weapon.set ? { kind: SET_WEAPON[weapon.set] || 'sword', c: '#c3cbd8', d: '#5a3a1e', l: '#eef2f8', a: '#e6c27a', g: fxColor(weapon) } : { kind: baseName(weapon).toLowerCase(), ...matOf(weapon), g: fxColor(weapon) };
+    if (!armor) sp.top = PLAIN_TOP;
+    else { sp.top = topOf(armor, skin); if (armor.set) { const L = SET_LEGS[armor.set]; sp.legs = { N: L[0], n: L[1] }; } }
+    if (boots) sp.feet = feetOf(boots);
+    if (helmet) sp.head = headOf(helmet);
+    if (shield) sp.shield = shieldOf(shield);
+    if (weapon) sp.weapon = weaponOf(weapon);
     return sp;
   }
   /* Sprite strips are cached as data URLs; the same look + gear is only drawn once. */
@@ -438,7 +445,7 @@ const Art = (() => {
   /* A single item on its own, cropped from the hero layout. */
   const ITEM_VIEW = { weapon: '23 0 50 58', helmet: '13 0 38 38', armor: '10 31 44 42', shield: '3 34 23 26', boots: '15 57 34 20' };
   const SET_VIEW = { ki: '35 41 26 22', mech: '34 34 32 28', shinobi: '35 22 28 36', shadow: '34 22 30 40' };
-  function item(it) {
+  function itemVector(it) {
     let s = '';
     if (it.slot === 'weapon') s = drawWeapon(it);
     else if (it.slot === 'helmet') s = r(22, 14, 20, 19, '#475569', 'opacity=".45"') + drawHelmet(it);
@@ -449,6 +456,18 @@ const Art = (() => {
     const view = it.slot === 'weapon' && SET_VIEW[it.set] ? SET_VIEW[it.set] : it.slot === 'shield' && it.set === 'ki' ? '9 39 18 16' : ITEM_VIEW[it.slot];
     return `<svg viewBox="${view}" class="item-svg" shape-rendering="crispEdges" aria-hidden="true">${s}</svg>`;
   }
+  /* A single gear piece as pixel art (backpack, equipped slots, loot). Effects and powers add a soft glow. */
+  const ICONS = new Map();
+  function item(it) {
+    if (typeof PH === 'undefined' || !PH.icon) return itemVector(it);
+    const pc = { weapon: weaponOf, helmet: headOf, armor: topOf, shield: shieldOf, boots: feetOf }[it.slot](it);
+    const key = it.slot + JSON.stringify(pc);
+    let ic = ICONS.get(key);
+    if (!ic) { const c = PH.icon(it.slot, pc); ic = { u: c.toDataURL(), w: c.width }; ICONS.set(key, ic); if (ICONS.size > 200) ICONS.delete(ICONS.keys().next().value); }
+    const glow = fxColor(it);
+    return `<svg viewBox="0 0 ${ic.w} ${ic.w}" class="item-svg item-px${it.unique ? ' item-unique' : ''}"${glow ? ` style="--fx:${glow}"` : ''} aria-hidden="true"><image href="${ic.u}" width="${ic.w}" height="${ic.w}" class="px-icon"/></svg>`;
+  }
+
 
   /* Small companion drawn next to the hero (left side). */
   /* The pet next to the hero (left side). Bigger forms after evolving; on sick days it curls up on the bed. */

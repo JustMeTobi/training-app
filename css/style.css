@@ -1343,3 +1343,9 @@ body { background: radial-gradient(900px 500px at 15% -10%, #173a80 0%, transpar
 .arena-enemy.down .px-foe, .arena-enemy[class*="die-"] .px-foe { filter: none; transform: none; opacity: 1; animation: none; }
 .arena-enemy.down .px-foe { opacity: .9; }
 @media (prefers-reduced-motion: reduce) { .px-strip { animation: none; } }
+/* v40: pixel-art item pictures */
+.item-px .px-icon { image-rendering: pixelated; }
+.item-px[style*="--fx"] { filter: drop-shadow(0 0 2px var(--fx)) drop-shadow(0 0 5px color-mix(in srgb, var(--fx) 45%, transparent)); }
+.item-px.item-unique { animation: itemGlow 2.4s ease-in-out infinite; }
+@keyframes itemGlow { 50% { filter: drop-shadow(0 0 4px var(--fx)) drop-shadow(0 0 9px var(--fx)); } }
+@media (prefers-reduced-motion: reduce) { .item-px.item-unique { animation: none; } }
