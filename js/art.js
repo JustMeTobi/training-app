@@ -472,9 +472,9 @@ const Art = (() => {
   /* Small companion drawn next to the hero (left side). */
   /* The pet next to the hero (left side). Bigger forms after evolving; on sick days it curls up on the bed. */
   function pet(id, lv = 1, { sleeping = false, acc = null, sick = false } = {}) {
-    const f = PetArt.formOf(lv), sc = [1.5, 1.65, 1.8][f];
-    const x = sick ? 42 : -16, y = sick ? 49 - 14 * sc : 76 - 14 * sc;
-    return `<g class="pet ${sleeping ? 'sleeping' : ''}" transform="translate(${x} ${y}) scale(${sc})"><g class="pet-bob">${PetArt.draw(id, lv, { sleeping, acc })}</g></g>`;
+    // Pixel pet at 1.2 units per pixel, standing left of the hero (on the bed on sick days).
+    const k = 1.2, x = sick ? 33 : -22.4, y = sick ? 10 : 76 - 34 * k;
+    return `<g class="pet ${sleeping ? 'sleeping' : ''}" transform="translate(${x} ${y}) scale(${k})"><g class="pet-bob">${PetArt.draw(id, lv, { sleeping, acc })}</g></g>`;
   }
 
 

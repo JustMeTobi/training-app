@@ -444,6 +444,10 @@ const PET_ACCESSORIES = [
   { id: 'glasses',  name: 'Cool shades',   icon: '🕶️', price: 220 },
   { id: 'pirate',   name: 'Pirate hat',    icon: '🏴‍☠️', price: 260, needSet: 'rover' },
   { id: 'headband', name: 'Ki headband',   icon: '🥋', price: 260, needSet: 'ki' },
+  { id: 'crown',    name: 'Tiny crown',    icon: '👑', price: 300 },
+  { id: 'wizard',   name: 'Wizard hat',    icon: '🧙', price: 240 },
+  { id: 'scarf',    name: 'Hero scarf',    icon: '🧣', price: 160 },
+  { id: 'headphones', name: 'Headphones',  icon: '🎧', price: 200 },
 ];
 const PET_MOODS = [[85, 'Ecstatic', '💖'], [65, 'Happy', '😊'], [45, 'Content', '🙂'], [0, 'Calm', '😌']];
 const PET_HATCH = 10;          // quests needed to hatch an egg
