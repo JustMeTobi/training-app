@@ -1,5 +1,5 @@
 /* QuestFit service worker: caches the app so it works offline. Bump VERSION when files change. */
-const VERSION = 'questfit-v44';
+const VERSION = 'questfit-v45';
 const FILES = [
   './', './index.html', './manifest.json', './css/style.css',
   './js/data.js', './js/game.js', './js/sprites.js', './js/pixelhero.js', './js/pixelfoes.js', './js/pets.js', './js/shopart.js', './js/art.js', './js/icons.js', './js/sound.js', './js/taunts.js', './js/anime.js', './js/arena.js', './js/cloud-config.js', './js/cloud.js', './js/jarvis.js', './js/ui.js',
