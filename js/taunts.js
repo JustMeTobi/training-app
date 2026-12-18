@@ -269,7 +269,7 @@ const Taunts = (() => {
                remind: ['is glowing softly… your quests await.', 'says: every day is a new rebirth.', 'is waiting to rise with you today.'] },
   };
   const PET_FORMS = { dog: ['Puppy', 'Wolf Pup', 'Spirit Wolf'], slime: ['Pet Slime', 'Jelly Knight', 'King Slime'], cat: ['Cat', 'Shadow Cat', 'Nekomata'], owl: ['Owl', 'Scholar Owl', 'Arcane Owl'],
-    dragon: ['Baby Dragon', 'Drake', 'Ember Dragon'], fox: ['Kit', 'Spirit Fox', 'Nine-Tail Fox'], turtle: ['Turtle', 'Shell Guard', 'Ancient Tortoise'], bunny: ['Bunny', 'Swift Hare', 'Moon Rabbit'],
+    dragon: ['Baby Dragon', 'Drake', 'Ember Dragon'], fox: ['Kit', 'Spirit Fox', 'Four-Tail Kitsune'], turtle: ['Turtle', 'Shell Guard', 'Ancient Tortoise'], bunny: ['Bunny', 'Swift Hare', 'Moon Rabbit'],
     drone: ['Drone Bot', 'Scout Mech', 'Titan Core'], phoenix: ['Phoenix Chick', 'Firebird', 'Phoenix'] };
   const PET_ICONS = { dog: '🐶', slime: '🟢', cat: '🐱', owl: '🦉', dragon: '🐲', fox: '🦊', turtle: '🐢', bunny: '🐰', drone: '🤖', phoenix: '🔥' };
   /* Used by the reminder notifications too (they run on the server). */

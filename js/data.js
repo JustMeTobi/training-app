@@ -420,7 +420,7 @@ const PETS = {
   dragon:  { name: 'Baby Dragon', forms: ['Baby Dragon', 'Drake', 'Ember Dragon'],      icon: '🐲', egg: 'Defeat 3 weekly bosses',               test: s => s.stats.bosses >= 3,
              bonus: lv => ({ power: lv * 3 }),              bonusText: lv => `+${lv * 3}% boss damage`,
              move: { id: 'firebreath', name: 'Fire Breath', icon: '🔥', desc: 'A big blast of fire at the weekly boss' } },
-  fox:     { name: 'Spirit Fox',  forms: ['Kit', 'Spirit Fox', 'Nine-Tail Fox'],        icon: '🦊', egg: 'Reach a 14-day streak',                test: s => s.hero.bestStreak >= 14,
+  fox:     { name: 'Spirit Fox',  forms: ['Kit', 'Spirit Fox', 'Four-Tail Kitsune'],        icon: '🦊', egg: 'Reach a 14-day streak',                test: s => s.hero.bestStreak >= 14,
              bonus: lv => ({ luck: lv }),                   bonusText: lv => `+${lv} luck (better drops)`,
              move: { id: 'foxfire', name: 'Fox Fire', icon: '✨', desc: 'Today\'s enemy drops at least Rare gear' } },
   turtle:  { name: 'Turtle',      forms: ['Turtle', 'Shell Guard', 'Ancient Tortoise'], icon: '🐢', egg: 'Finish 5 rest or sick days',           test: s => (s.history || []).filter(h => (h.rest || h.sick) && h.met).length >= 5,

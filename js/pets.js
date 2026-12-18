@@ -161,7 +161,7 @@ const PP = (() => {
       return { hx, top: hy - 5, hw: 6, ey: 17 + b, ex: [24, 28], neck: [22, 23 + b] };
     } },
 
-    fox: { forms: ['Kit', 'Spirit Fox', 'Nine-Tail Fox'], draw(g, s, f) {
+    fox: { forms: ['Kit', 'Spirit Fox', 'Four-Tail Kitsune'], draw(g, s, f) {
       const P = [['#ffc08a', '#ff8a3c', '#d0601a', '#8a3a0a'], ['#ffd9a0', '#ffb35c', '#d0821a', '#8a540a'], ['#ffffff', '#fff3e0', '#f2d2b0', '#d0a070']][f];
       const tip = ['#fff3e0', '#2fb6ff', '#ff8a3c'][f], b = s.dy, sw = s.t % 2;
       const tails = f === 2 ? [-6, -3, 0, 3] : f === 1 ? [-2, 1] : [0];
