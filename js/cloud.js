@@ -82,6 +82,7 @@ const Cloud = (() => {
   async function signOut() {
     try { if (client) await client.auth.signOut(); } catch { /* ignore */ }
     user = null;
+    lastCard = '';
     setLastSync(0);
     setStatus(configured() ? 'signed-out' : 'off');
   }
@@ -193,5 +194,46 @@ const Cloud = (() => {
     return data;
   }
 
-  return { pushKey, pushSave, pushTimes, pushRemove, pushTest, init, signIn, signUp, signOut, sync, scheduleUpload, info, onChange, configured, config, setConfig, client: getClient, user: () => user };
+  /* ---------- friends ----------
+     Each player has a public "hero card" in qf_profiles: only what is safe to show friends (name, level, rank,
+     streak, this week's quests, look and gear). The save itself stays private. Friends are added with a friend code
+     through the qf_add_friend function, which links both players; the database only shows you your own card and
+     your friends' cards. */
+  let cardTimer = null, lastCard = '';
+  async function publishCard(card) {
+    if (!user || !card) return;
+    const s = JSON.stringify(card);
+    if (s === lastCard) return;
+    const c = await getClient();
+    const { error } = await c.from('qf_profiles').upsert({ user_id: user.id, card, updated_at: new Date().toISOString() }, { onConflict: 'user_id' });
+    if (error) throw new Error(error.message);
+    lastCard = s;
+  }
+  /* After a save: update the card a little later (quests often come in bursts). */
+  function scheduleCard(build) {
+    if (!user) return;
+    clearTimeout(cardTimer);
+    cardTimer = setTimeout(() => { try { publishCard(build()).catch(() => {}); } catch { /* ignore */ } }, 8000);
+  }
+  async function friendsList() {
+    if (!user) throw new Error('Log in to cloud sync first');
+    const c = await getClient();
+    const { data, error } = await c.from('qf_profiles').select('user_id, friend_code, card, updated_at');
+    if (error) throw new Error(error.message);
+    const rows = data || [];
+    return { me: rows.find(r => r.user_id === user.id) || null, friends: rows.filter(r => r.user_id !== user.id) };
+  }
+  async function addFriend(code) {
+    const c = await getClient();
+    const { data, error } = await c.rpc('qf_add_friend', { code: String(code || '').trim().toUpperCase() });
+    if (error) throw new Error(error.message);
+    return data;
+  }
+  async function removeFriend(friendId) {
+    const c = await getClient();
+    const { error } = await c.rpc('qf_remove_friend', { friend: friendId });
+    if (error) throw new Error(error.message);
+  }
+
+  return { publishCard, scheduleCard, friendsList, addFriend, removeFriend, pushKey, pushSave, pushTimes, pushRemove, pushTest, init, signIn, signUp, signOut, sync, scheduleUpload, info, onChange, configured, config, setConfig, client: getClient, user: () => user };
 })();

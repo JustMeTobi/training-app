@@ -357,8 +357,9 @@ const Art = (() => {
   const headOf = (it) => (it.set ? { kind: it.set } : { kind: baseName(it).toLowerCase(), ...matOf(it) });
   const shieldOf = (it) => (it.set ? { kind: it.set } : { kind: baseName(it).toLowerCase(), ...matOf(it) });
   const weaponOf = (it) => (it.set ? { kind: SET_WEAPON[it.set] || 'sword', c: '#c3cbd8', d: '#5a3a1e', l: '#eef2f8', a: '#e6c27a', g: fxColor(it) } : { kind: baseName(it).toLowerCase(), ...matOf(it), g: fxColor(it) });
-  function heroSpec(state, { mood = 'normal', noGear = false, sick = false } = {}) {
-    const eq = (slot) => (noGear ? null : sick && (slot === 'weapon' || slot === 'shield') ? null : Game.equippedItem(slot));
+  /* gear: { slot: item } draws someone else's hero (a friend's card) instead of your own equipped gear. */
+  function heroSpec(state, { mood = 'normal', noGear = false, sick = false, gear = null } = {}) {
+    const eq = (slot) => (noGear ? null : sick && (slot === 'weapon' || slot === 'shield') ? null : gear ? gear[slot] || null : Game.equippedItem(slot));
     const weapon = eq('weapon'), helmet = eq('helmet'), armor = eq('armor'), shield = eq('shield'), boots = eq('boots');
     const look = state.look || { hair: 0, hairColor: 0, skin: 0 };
     const skin = LOOKS.skins[look.skin] || LOOKS.skins[0];
@@ -395,13 +396,14 @@ const Art = (() => {
   }
   const HERO_SPECS = new Map();
   let heroSeq = 0;
-  function hero(state, level, { mood = 'normal', noGear = false, sick = false, petSleep = false } = {}) {
+  function hero(state, level, { mood = 'normal', noGear = false, sick = false, petSleep = false, gear = null } = {}) {
     const look = state.look || {};
-    const sp = heroSpec(state, { mood, noGear, sick });
+    const sp = heroSpec(state, { mood, noGear, sick, gear });
     const id = 'px' + (++heroSeq);
     HERO_SPECS.set(id, sp);
     if (HERO_SPECS.size > 30) HERO_SPECS.delete(HERO_SPECS.keys().next().value);
-    const sets = noGear || !Game.state ? {} : Game.setCounts();
+    const gearSets = () => { const c = {}; for (const it of Object.values(gear)) if (it && it.set) c[it.set] = (c[it.set] || 0) + 1; return c; };
+    const sets = noGear ? {} : gear ? gearSets() : !Game.state ? {} : Game.setCounts();
     let back = '', front = '';
     if (sets.ki >= 5) back += `<ellipse class="aura ki-aura" cx="32" cy="44" rx="27" ry="36" fill="#ffd23f" opacity=".28"/>`;
     else if (level >= 6) {

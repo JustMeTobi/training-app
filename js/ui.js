@@ -1159,6 +1159,7 @@
           <select id="taunt-mode">${[['off', 'Off'], ['normal', 'Normal'], ['savage', '🔥 Savage (harsh and personal)']].map(([v, l]) => `<option value="${v}" ${(st.taunts || 'normal') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
         <div class="field"><span>Real-life motivation</span><div><button class="btn btn-ghost" id="reasons-btn2">🎯 Edit reason, rewards & forfeit</button></div></div>
       `, { cls: 'card', open: false, elId: 'settings-card' })}
+      ${fold('friends', '👥 Friends', friendsState.friends.length ? `<span class="chip">${friendsState.friends.length}</span>` : '', `<div id="friends-card">${friendsHTML()}</div>`, { cls: 'card' })}
       ${fold('cloud', '☁️ Cloud sync', ci.email ? '<span class="chip chip-ok">On</span>' : '<span class="chip">Off</span>', `<div id="cloud-card">${cloudCardHTML()}</div>`, { cls: 'card', open: !ci.email })}
       ${fold('backup', '🔄 Backup & sync codes', '', `
         <p class="muted">Your progress is saved in this browser. To move it to another device (or keep a backup), use a sync code or a backup file.</p>
@@ -1180,9 +1181,174 @@
     sectionize($('#tab-journey'), 'journey', 'habits', [
       { id: 'habits', icon: '📈', label: 'Habits', folds: ['habits', 'calendar'] },
       { id: 'progress', icon: '🗺️', label: 'Progress', folds: ['progress', 'road'] },
+      { id: 'friends', icon: '👥', label: 'Friends', folds: ['friends'] },
       { id: 'settings', icon: '⚙️', label: 'Settings', folds: ['settings', 'cloud', 'backup', 'install'] },
     ]);
+    loadFriends();
   }
+
+  /* ---------- friends: hero cards, friend codes and a weekly leaderboard ----------
+     Your card holds only what friends may see. Cards from friends are untrusted: cleanCard() keeps known values only. */
+  function weekStats() {
+    const s = Game.state, wk = Game.weekKey();
+    let q = 0, w = 0;
+    for (const h of s.history) if (Game.weekKey(h.key) === wk) { q += h.done || 0; if (h.met) w++; }
+    if (s.day && Game.weekKey(s.day.key) === wk) { const p = Game.progress(); q += (p.workouts || 0) + (p.tasks || 0) + (p.recovery || 0); if (p.met) w++; }
+    return { q, w };
+  }
+  function heroCardData() {
+    const s = Game.state;
+    if (!s || !s.hero) return null;
+    const lv = Game.levelInfo(s.hero.totalXP).level, H = Game.hunterRank(lv), ws = weekStats(), L = s.look || {};
+    const gear = {};
+    for (const slot of Object.keys(SLOTS)) {
+      const it = Game.equippedItem(slot);
+      if (it) gear[slot] = { base: it.base || SLOTS[slot].bases.find(b => (it.name || '').split(' ').includes(b)) || SLOTS[slot].bases[0], tier: it.tier || 0, set: it.set || null, rarity: it.rarity, unique: it.unique || null, fx: (it.effects && it.effects[0] && it.effects[0].id) || null, name: it.name };
+    }
+    const ap = Game.activePet();
+    return {
+      v: 1, name: s.hero.name, level: lv, rank: H.rank, title: Game.rankFor(lv).title, diff: s.hero.difficulty,
+      streak: s.hero.streak, best: s.hero.bestStreak, bosses: s.stats.bosses || 0, ach: Object.keys(s.achievements || {}).length,
+      week: Game.weekKey(), wq: ws.q, ww: ws.w,
+      look: { hair: L.hair, hairColor: L.hairColor, skin: L.skin, eyes: L.eyes, eyeShape: L.eyeShape, body: L.body, beard: L.beard, glasses: L.glasses, scarf: L.scarf, cape: L.cape },
+      gear, pet: ap ? { id: ap.id, lv: ap.level, acc: ap.acc || null } : null,
+    };
+  }
+  function cleanCard(c) {
+    c = c && typeof c === 'object' ? c : {};
+    const num = (v, max) => Math.max(0, Math.min(max, Math.floor(+v || 0)));
+    const L = c.look && typeof c.look === 'object' ? c.look : {};
+    const look = {
+      hair: num(L.hair, LOOKS.hairStyles.length - 1), hairColor: num(L.hairColor, LOOKS.hairColors.length - 1), skin: num(L.skin, LOOKS.skins.length - 1),
+      eyes: LOOKS.eyes.includes(L.eyes) ? L.eyes : 'blue', eyeShape: num(L.eyeShape, LOOKS.eyeShapes.length - 1), body: num(L.body, LOOKS.bodies.length - 1),
+      beard: num(L.beard, LOOKS.beards.length - 1), glasses: num(L.glasses, LOOKS.glasses.length - 1),
+      scarf: LOOKS.scarves.includes(L.scarf) ? L.scarf : LOOKS.scarves[0], cape: LOOKS.capes.some(x => x.id === L.cape) ? L.cape : null,
+    };
+    const gear = {};
+    for (const slot of Object.keys(SLOTS)) {
+      const g = c.gear && c.gear[slot];
+      if (!g || typeof g !== 'object') continue;
+      const set = GEAR_SETS[g.set] ? g.set : null;
+      gear[slot] = {
+        slot, set, base: set ? GEAR_SETS[set].pieces[slot] : SLOTS[slot].bases.includes(g.base) ? g.base : SLOTS[slot].bases[0],
+        tier: num(g.tier, MATERIALS.length - 1), rarity: RARITIES[g.rarity] ? g.rarity : 'common', unique: UNIQUES[g.unique] ? g.unique : null,
+        effects: EFFECTS[g.fx] ? [{ id: g.fx, value: 0 }] : [], name: String(g.name || '').slice(0, 60),
+      };
+    }
+    const pet = c.pet && PETS[c.pet.id] ? { id: c.pet.id, lv: Math.max(1, num(c.pet.lv, PET_MAX_LEVEL)), acc: PetArt.ACC[c.pet.acc] ? c.pet.acc : null } : null;
+    const rank = HUNTER_RANKS.find(h => h.rank === c.rank) || HUNTER_RANKS[0];
+    const thisWeek = c.week === Game.weekKey();
+    return {
+      name: String(c.name || 'Hero').slice(0, 20), level: Math.max(1, num(c.level, 999)), rank, title: String(c.title || '').slice(0, 24),
+      diff: DIFFICULTIES[c.diff] ? c.diff : 'beginner', streak: num(c.streak, 99999), best: num(c.best, 99999), bosses: num(c.bosses, 99999), ach: num(c.ach, 999),
+      wq: thisWeek ? num(c.wq, 9999) : 0, ww: thisWeek ? num(c.ww, 7) : 0, look, gear, pet,
+    };
+  }
+  const rankBadge = (H, cls = '') => `<span class="hunter-badge rank-${H.rank} ${cls}" style="--rc:${H.color}" title="${esc(H.title)}">${H.rank}</span>`;
+  function cardHero(c) {
+    const look = { ...c.look, pet: c.pet ? c.pet.id : null };
+    const pets = c.pet ? { [c.pet.id]: { status: 'hatched', level: c.pet.lv, acc: c.pet.acc } } : {};
+    return Art.hero({ look, pets }, c.level, { gear: c.gear });
+  }
+
+  /* Friends come from the cloud, or from a demo list in the preview build (window.QUESTFIT_FRIENDS_DEMO). */
+  const Social = {
+    demo: () => window.QUESTFIT_FRIENDS_DEMO || null,
+    ready: () => !!Social.demo() || !!Cloud.user(),
+    async list() {
+      const d = Social.demo();
+      if (d) return { me: { user_id: 'me', friend_code: d.code, card: heroCardData() }, friends: d.friends };
+      await Cloud.publishCard(heroCardData());
+      return Cloud.friendsList();
+    },
+    async add(code) { const d = Social.demo(); if (d) return d.add(code); return Cloud.addFriend(code); },
+    async remove(id) { const d = Social.demo(); if (d) return d.remove(id); return Cloud.removeFriend(id); },
+  };
+  const friendsState = { loading: false, error: '', me: null, friends: [], at: 0 };
+  async function loadFriends(force = false) {
+    if (!Social.ready() || friendsState.loading) return;
+    if (!force && friendsState.at && Date.now() - friendsState.at < 60000) return;
+    friendsState.loading = true; friendsState.error = ''; renderFriends();
+    try { const r = await Social.list(); friendsState.me = r.me; friendsState.friends = r.friends; friendsState.at = Date.now(); }
+    catch (e) { friendsState.error = /qf_profiles|relation|schema cache|function/i.test(e.message) ? 'Friends are not switched on in the cloud yet.' : e.message; }
+    finally { friendsState.loading = false; renderFriends(); }
+  }
+  function friendsHTML() {
+    if (!Social.ready()) {
+      return `<p class="muted">Add friends with a friend code and see who does the most quests this week. Friends need cloud sync, so everyone has an account.</p>
+        <button type="button" class="btn btn-primary" data-sec-go="cloud">☁️ Log in to cloud sync</button>`;
+    }
+    const F = friendsState, mine = heroCardData(), meCard = cleanCard(mine);
+    const code = F.me && F.me.friend_code;
+    const rows = [{ id: 'me', c: meCard, me: true }, ...F.friends.map(f => ({ id: f.user_id, c: cleanCard(f.card) }))]
+      .sort((a, b) => b.c.wq - a.c.wq || b.c.ww - a.c.ww || b.c.level - a.c.level);
+    const medal = ['🥇', '🥈', '🥉'];
+    const board = rows.map((r, i) => `<button type="button" class="fr-row ${r.me ? 'me' : ''}" data-friend="${esc(r.id)}">
+        <span class="fr-place">${i < 3 && rows.length > 1 ? medal[i] : i + 1}</span>
+        <span class="fr-face">${Art.lookThumb(r.c.look, {}, 'face')}</span>
+        <span class="fr-who"><b>${rankBadge(r.c.rank, 'small')}${esc(r.c.name)}${r.me ? ' <small>(you)</small>' : ''}</b><small>Lv ${r.c.level} · 🔥 ${r.c.streak} day streak</small></span>
+        <span class="fr-score"><b>${r.c.wq}</b><small>quests</small></span>
+        <span class="fr-wins" title="Days won this week">${'●'.repeat(r.c.ww)}${'○'.repeat(Math.max(0, 7 - r.c.ww))}</span>
+      </button>`).join('');
+    return `
+      <div class="fr-code">
+        <div><small>Your friend code</small><b>${code ? esc(code) : F.loading ? '…' : '—'}</b></div>
+        ${code ? `<button type="button" class="btn btn-ghost btn-small" id="fr-copy">📋 Copy</button>` : ''}
+      </div>
+      <form class="fr-add" id="fr-add"><input name="code" maxlength="12" placeholder="Friend's code, e.g. QF-7K2M9P" autocomplete="off" autocapitalize="characters" aria-label="Friend's code"><button class="btn btn-primary btn-small" type="submit">Add friend</button></form>
+      ${F.error ? `<p class="fr-error">⚠️ ${esc(F.error)}</p>` : ''}
+      <div class="fr-head"><h3>🏆 This week</h3><button type="button" class="link-btn" id="fr-refresh">${F.loading ? 'Loading…' : '🔄 Refresh'}</button></div>
+      <div class="fr-board">${board}</div>
+      ${F.friends.length ? '' : '<p class="muted tiny">No friends yet. Send someone your code, or add theirs above.</p>'}
+      <p class="muted tiny">Ranked by quests done this week (it resets every Monday). Dots are days you beat the enemy. Friends see your name, level, rank, streak, this week's quests, your look and gear. Never your reason, rewards, forfeit, notes or tasks.</p>`;
+  }
+  function renderFriends() { const el = document.getElementById('friends-card'); if (el) el.innerHTML = friendsHTML(); }
+  function friendModal(id) {
+    const me = id === 'me', f = me ? null : friendsState.friends.find(x => x.user_id === id);
+    if (!me && !f) return;
+    const c = cleanCard(me ? heroCardData() : f.card);
+    const gear = Object.values(c.gear).map(g => `<li><span class="ci-pic">${Art.item(g)}</span><span><b style="color:${RARITIES[g.rarity].color}">${esc(g.name || g.base)}</b><small>${RARITIES[g.rarity].label}${g.set ? ` · ${esc(GEAR_SETS[g.set].name)}` : ''}</small></span></li>`).join('');
+    const m = modal(`<div class="sys-msg fr-card">
+        <div class="fr-card-hero">${cardHero(c)}</div>
+        <h2 class="sys-title">${rankBadge(c.rank)}${esc(c.name)}</h2>
+        <p class="ci-sub">${esc(c.rank.title)}${c.title ? ` · ${esc(c.title)}` : ''} · ${esc(DIFFICULTIES[c.diff].label)}</p>
+        <div class="fr-stats">
+          <div><b>${c.level}</b><small>Level</small></div><div><b>${c.wq}</b><small>Quests this week</small></div>
+          <div><b>🔥 ${c.streak}</b><small>Streak (best ${c.best})</small></div><div><b>${c.bosses}</b><small>Bosses beaten</small></div>
+        </div>
+        ${gear ? `<h3 class="ci-h">Gear</h3><ul class="fr-gear">${gear}</ul>` : '<p class="muted">No gear equipped.</p>'}
+        ${c.pet ? `<p class="muted">🐾 Pet: ${esc(PETS[c.pet.id].name)} · Lv ${c.pet.lv}</p>` : ''}
+      </div>
+      <div class="modal-actions">${me ? '' : '<button class="btn btn-ghost" id="fr-remove">Remove friend</button>'}<button class="btn btn-primary" data-close>Close</button></div>`, { sys: me ? 'YOUR HERO CARD' : 'HUNTER PROFILE', cls: 'sys-window crate-info-window' });
+    const rm = m.root.querySelector('#fr-remove');
+    if (rm) rm.addEventListener('click', async () => {
+      if (rm.dataset.sure !== '1') { rm.dataset.sure = '1'; rm.textContent = `Yes, remove ${c.name}`; rm.classList.add('btn-danger'); return; }
+      try { await Social.remove(id); m.close(); toast(`${c.name} removed from your friends`); friendsState.at = 0; loadFriends(true); }
+      catch (e) { toast(`⚠️ ${e.message}`); }
+    });
+  }
+  document.addEventListener('click', async (e) => {
+    const row = e.target.closest('[data-friend]');
+    if (row) { Sound.play('click'); friendModal(row.dataset.friend); return; }
+    if (e.target.closest('#fr-refresh')) { loadFriends(true); return; }
+    if (e.target.closest('#fr-copy')) {
+      const code = friendsState.me && friendsState.me.friend_code;
+      try { await navigator.clipboard.writeText(code); toast('📋 Friend code copied'); } catch { toast(`Your code: ${code}`); }
+      return;
+    }
+    const go = e.target.closest('[data-sec-go]');
+    if (go) { openFold(go.dataset.secGo); renderAll(); }
+  });
+  document.addEventListener('submit', async (e) => {
+    if (e.target.id !== 'fr-add') return;
+    e.preventDefault();
+    const input = e.target.querySelector('input'), code = input.value.trim().toUpperCase();
+    if (!code) return;
+    const btn = e.target.querySelector('button'); btn.disabled = true;
+    try { await Social.add(code); Sound.play('buy'); toast('🤝 Friend added!'); input.value = ''; await loadFriends(true); }
+    catch (err) { Sound.play('error'); friendsState.error = /no hero|not found/i.test(err.message) ? 'No hero has that code. Check it and try again.' : err.message; renderFriends(); }
+    finally { btn.disabled = false; }
+  });
 
   /* ---------- cloud sync ---------- */
   const CLOUD_SQL = `create table public.saves (
@@ -3046,7 +3212,7 @@ grant select, insert, update on public.saves to authenticated;`;
     window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
   }
 
-  Game.onSave(() => { Cloud.scheduleUpload(); Jarvis.schedule(); });
+  Game.onSave(() => { Cloud.scheduleUpload(); Cloud.scheduleCard(heroCardData); Jarvis.schedule(); });
   // JARVIS link: today's starred JARVIS tasks arrive as quests; finished quests tick off in JARVIS.
   Jarvis.onChange(({ added, removed }) => {
     if (!added && !removed) return;
@@ -3056,6 +3222,7 @@ grant select, insert, update on public.saves to authenticated;`;
   let pushRefreshed = false;
   Cloud.onChange((ci) => {
     if (ci.status === 'synced') Jarvis.schedule(300);
+    if (ci.status === 'synced' && !friendsState.at && document.getElementById('friends-card')) loadFriends();
     if (ci.status === 'synced' && pushOn() && !pushRefreshed && Game.state) { pushRefreshed = true; Cloud.pushTimes(Game.state.settings.pushTimes, userTz()).catch(() => {}); }
     const st = document.getElementById('cloud-status');
     if (st) st.innerHTML = cloudStatusText(ci); else if (document.getElementById('cloud-card')) renderCloudCard();
