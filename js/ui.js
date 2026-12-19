@@ -1189,12 +1189,21 @@
 
   /* ---------- friends: hero cards, friend codes and a weekly leaderboard ----------
      Your card holds only what friends may see. Cards from friends are untrusted: cleanCard() keeps known values only. */
+  /* This week, Monday to Sunday, one letter a day: W won · M missed · R rest day · S sick day · T today, not won yet · - no data / not yet. */
+  const WEEK_MARKS = 'WMRST-';
   function weekStats() {
     const s = Game.state, wk = Game.weekKey();
     let q = 0, w = 0;
-    for (const h of s.history) if (Game.weekKey(h.key) === wk) { q += h.done || 0; if (h.met) w++; }
-    if (s.day && Game.weekKey(s.day.key) === wk) { const p = Game.progress(); q += (p.workouts || 0) + (p.tasks || 0) + (p.recovery || 0); if (p.met) w++; }
-    return { q, w };
+    const days = Array(7).fill('-'), idx = (k) => (Game.keyToDate(k).getDay() + 6) % 7;
+    for (const h of s.history) if (Game.weekKey(h.key) === wk) {
+      q += h.done || 0; if (h.met) w++;
+      days[idx(h.key)] = h.sick ? 'S' : h.rest && h.met ? 'R' : h.met ? 'W' : 'M';
+    }
+    if (s.day && Game.weekKey(s.day.key) === wk) {
+      const p = Game.progress(); q += (p.workouts || 0) + (p.tasks || 0) + (p.recovery || 0); if (p.met) w++;
+      days[idx(s.day.key)] = s.day.sick ? 'S' : p.met ? (s.day.rest ? 'R' : 'W') : 'T';
+    }
+    return { q, w, days: days.join('') };
   }
   function heroCardData() {
     const s = Game.state;
@@ -1209,7 +1218,7 @@
     return {
       v: 1, name: s.hero.name, level: lv, rank: H.rank, title: Game.rankFor(lv).title, diff: s.hero.difficulty,
       streak: s.hero.streak, best: s.hero.bestStreak, bosses: s.stats.bosses || 0, ach: Object.keys(s.achievements || {}).length,
-      week: Game.weekKey(), wq: ws.q, ww: ws.w,
+      week: Game.weekKey(), wq: ws.q, ww: ws.w, days: ws.days,
       look: { hair: L.hair, hairColor: L.hairColor, skin: L.skin, eyes: L.eyes, eyeShape: L.eyeShape, body: L.body, beard: L.beard, glasses: L.glasses, scarf: L.scarf, cape: L.cape },
       gear, pet: ap ? { id: ap.id, lv: ap.level, acc: ap.acc || null } : null,
     };
@@ -1242,7 +1251,13 @@
       name: String(c.name || 'Hero').slice(0, 20), level: Math.max(1, num(c.level, 999)), rank, title: String(c.title || '').slice(0, 24),
       diff: DIFFICULTIES[c.diff] ? c.diff : 'beginner', streak: num(c.streak, 99999), best: num(c.best, 99999), bosses: num(c.bosses, 99999), ach: num(c.ach, 999),
       wq: thisWeek ? num(c.wq, 9999) : 0, ww: thisWeek ? num(c.ww, 7) : 0, look, gear, pet,
+      days: thisWeek && typeof c.days === 'string' ? [...c.days.slice(0, 7).padEnd(7, '-')].map(ch => (WEEK_MARKS.includes(ch) ? ch : '-')).join('') : '-------',
     };
+  }
+  const DAY_MARK = { W: ['won', '✓', 'Won'], M: ['missed', '✕', 'Missed'], R: ['rest', 'z', 'Rest day'], S: ['sick', '+', 'Sick day'], T: ['today', '', 'Today, not won yet'], '-': ['none', '', 'No data yet'] };
+  function weekRow(days, big = false) {
+    const names = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    return `<span class="fr-week ${big ? 'big' : ''}" aria-label="This week">${[...days].map((d, i) => { const [cls, sym, label] = DAY_MARK[d] || DAY_MARK['-']; return `<i class="fw ${cls}" title="${names[i]}: ${label}"><em>${names[i][0]}</em>${sym}</i>`; }).join('')}</span>`;
   }
   const rankBadge = (H, cls = '') => `<span class="hunter-badge rank-${H.rank} ${cls}" style="--rc:${H.color}" title="${esc(H.title)}">${H.rank}</span>`;
   function cardHero(c) {
@@ -1288,7 +1303,7 @@
         <span class="fr-face">${Art.lookThumb(r.c.look, {}, 'face')}</span>
         <span class="fr-who"><b class="fr-name">${rankBadge(r.c.rank, 'small')}<span>${esc(r.c.name)}</span>${r.me ? '<small>(you)</small>' : ''}</b><small>Lv ${r.c.level} · 🔥 ${r.c.streak} day streak</small></span>
         <span class="fr-score"><b>${r.c.wq}</b><small>quests</small></span>
-        <span class="fr-wins" title="Days won this week">${'●'.repeat(r.c.ww)}${'○'.repeat(Math.max(0, 7 - r.c.ww))}</span>
+        ${weekRow(r.c.days)}
       </button>`).join('');
     return `
       <div class="fr-code">
@@ -1300,7 +1315,8 @@
       <div class="fr-head"><h3>🏆 This week</h3><button type="button" class="link-btn" id="fr-refresh">${F.loading ? 'Loading…' : '🔄 Refresh'}</button></div>
       <div class="fr-board">${board}</div>
       ${F.friends.length ? '' : '<p class="muted tiny">No friends yet. Send someone your code, or add theirs above.</p>'}
-      <p class="muted tiny">Ranked by quests done this week (it resets every Monday). Dots are days you beat the enemy. Friends see your name, level, rank, streak, this week's quests, your look and gear. Never your reason, rewards, forfeit, notes or tasks.</p>`;
+      <p class="fr-legend"><span><i class="fw won">✓</i> Won</span><span><i class="fw missed">✕</i> Missed</span><span><i class="fw rest">z</i> Rest</span><span><i class="fw sick">+</i> Sick</span><span><i class="fw today"></i> Today</span></p>
+      <p class="muted tiny">Ranked by quests done this week (it resets every Monday). Friends see your name, level, rank, streak, this week's quests, your look and gear. Never your reason, rewards, forfeit, notes or tasks.</p>`;
   }
   function renderFriends() { const el = document.getElementById('friends-card'); if (el) el.innerHTML = friendsHTML(); }
   function friendModal(id) {
@@ -1312,6 +1328,7 @@
         <div class="fr-card-hero">${cardHero(c)}</div>
         <h2 class="sys-title">${rankBadge(c.rank)}${esc(c.name)}</h2>
         <p class="ci-sub">${esc(c.rank.title)}${c.title ? ` · ${esc(c.title)}` : ''} · ${esc(DIFFICULTIES[c.diff].label)}</p>
+        <h3 class="ci-h">This week</h3>${weekRow(c.days, true)}
         <div class="fr-stats">
           <div><b>${c.level}</b><small>Level</small></div><div><b>${c.wq}</b><small>Quests this week</small></div>
           <div><b>🔥 ${c.streak}</b><small>Streak (best ${c.best})</small></div><div><b>${c.bosses}</b><small>Bosses beaten</small></div>
