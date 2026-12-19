@@ -389,7 +389,7 @@ const Art = (() => {
   }
   /* A strip as a nested SVG: the image slides one frame at a time (CSS steps), the frame box clips it. */
   function pxFrame(s, x, y, k, ms, once = false) {
-    return `<svg class="px-frame" x="${x}" y="${y}" width="${s.w * k}" height="${s.h * k}" viewBox="0 0 ${s.w} ${s.h}"><image class="px-strip${once ? ' once' : ''}${s.n < 2 ? ' still' : ''}" href="${s.u}" width="${s.w * s.n}" height="${s.h}" preserveAspectRatio="none" style="--n:${s.n};--fw:${s.w};--ms:${ms}ms"/></svg>`;
+    return `<svg class="px-frame" x="${x}" y="${y}" width="${s.w * k}" height="${s.h * k}" viewBox="0 0 ${s.w} ${s.h}" overflow="hidden"><image class="px-strip" x="0" y="0" href="${s.u}" width="${s.w * s.n}" height="${s.h}" preserveAspectRatio="none">${pxAnim(s.n, s.w, ms, once)}</image></svg>`;
   }
   const HERO_SPECS = new Map();
   let heroSeq = 0;
@@ -425,6 +425,7 @@ const Art = (() => {
   function swap(slot, html, back, total) {
     clearTimeout(playTimers.get(slot));
     slot.innerHTML = html;
+    pxStart(slot);
     playTimers.set(slot, setTimeout(() => { if (slot.isConnected) slot.innerHTML = back; }, total));
   }
   function playHero(container, anim, ms = 100, loopMs = 0) {

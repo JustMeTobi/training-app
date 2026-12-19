@@ -4,6 +4,17 @@
    Frames are 64x96 (attack 96x96 so the weapon fits). The feet stand on row 91. */
 'use strict';
 
+/* Sprite strips are animated by stepping the image's x with SVG <animate> (not CSS transforms): some phone
+   browsers let a CSS-animated image escape its frame's clip, which showed several copies of a character. */
+function pxAnim(n, w, ms, once = false) {
+  if (n < 2) return '';
+  try { if (window.matchMedia('(prefers-reduced-motion: reduce)').matches && !once) return ''; } catch { /* ignore */ }
+  const vals = Array.from({ length: n }, (_, i) => -i * w).join(';');
+  return `<animate attributeName="x" calcMode="discrete" values="${vals}" dur="${n * ms}ms" ${once ? 'begin="indefinite" fill="remove"' : 'repeatCount="indefinite"'}/>`;
+}
+/* Start the one-off animations inside an element that was just put on screen. */
+function pxStart(el) { el.querySelectorAll('animate[begin="indefinite"]').forEach(a => { try { a.beginElement(); } catch { /* ignore */ } }); }
+
 const PH = (() => {
   const OUT = '#1a1028', INK = '#1f1a2e';
 
@@ -387,7 +398,7 @@ const PH = (() => {
     }
     // long hair / buns behind the head
     if (hairOn && sp.style === 'Long') for (let y = Y + 6; y < Y + 32; y++) { const w = y > Y + 28 ? 18 - (y - Y - 28) * 2 : 22; R(g, X + 10 - (w >> 1), y, w, 1, y % 5 === 0 ? P.h : P.H); }
-    if (hairOn && sp.style === 'Bob') for (let y = Y + 6; y < Y + 21; y++) R(g, X - 1, y, 22, 1, P.H);
+    if (hairOn && sp.style === 'Bob') for (let y = Y + 5; y < Y + 15; y++) R(g, X, y, 20, 1, P.h);
     if (hairOn && sp.style === 'Buns') for (const bx of [X + 1, X + 18]) disc(g, bx, Y + 1, 3.3, (d, a, b) => d > 2.5 ? P.h : a < 0 && b < 0 ? P.J : P.H);
     // scarf tail behind the body
     if (sp.scarf && !coat && !sp.cape) { const sw = [0, 1, 1, 0][t % 4] + (anim === 'attack' ? 1 : 0); line(g, TX + 5, TY + 2, TX + 1, TY + 5, sp.scarf, 3); line(g, TX + 1, TY + 5, TX - 2 - sw, TY + 11, sp.scarf, 2); line(g, TX + 2, TY + 6, TX + 1 - sw, TY + 12, dark(sp.scarf, .2), 2); put(g, TX - 3 - sw, TY + 12, dark(sp.scarf, .2)); }
@@ -442,7 +453,11 @@ const PH = (() => {
       if (sp.style === 'Bald') { put(g, X + 6, Y + 3, P.L); put(g, X + 7, Y + 3, P.L); put(g, X + 6, Y + 4, P.L); }
       else if (sp.style === 'Mohawk') { for (let y = -4; y < 8; y++) R(g, X + 8, Y + y, 4, 1, y < -2 ? P.J : y % 3 ? P.H : P.h); for (let y = 3; y < 10; y++) { put(g, X + 2, Y + y + 1, P.s); put(g, X + 17, Y + y + 1, P.s); } }
       else map(g, HAIR[sp.style === 'Spiky' ? 'Spiky' : sp.style === 'Short' || !sp.style ? 'Short' : 'Fringe'], X, Y, P);
-      if (sp.style === 'Bob') { for (let y = 11; y < 19; y++) { R(g, X - 1, Y + y, 3, 1, P.H); R(g, X + 17, Y + y, 3, 1, P.H); } }
+      if (sp.style === 'Bob') {
+        // chin-length sides that curl in at the bottom
+        for (let y = 9; y < 18; y++) { R(g, X - 1, Y + y, 3, 1, y > 15 ? P.h : P.H); R(g, X + 17, Y + y, 3, 1, y > 15 ? P.h : P.H); }
+        R(g, X, Y + 18, 3, 1, P.h); R(g, X + 17, Y + 18, 3, 1, P.h); put(g, X + 1, Y + 10, P.J); put(g, X + 18, Y + 10, P.J);
+      }
     }
     const hidden = head && FACE_HIDDEN.includes(head.kind);
     if (!hidden) {
@@ -483,17 +498,21 @@ const PH = (() => {
     if (k === 'alchemist') { line(g, TX + 3, TY + 2, TX + 14, TY + 11, '#5a3a1e', 2); R(g, TX + 12, TY + 4, 3, 3, '#3a3a24'); }
   }
 
+  /* Facial hair frames the mouth instead of covering it: cheeks and lips stay visible. */
   function beard(g, kind, X, Y, P) {
     if (!kind) return;
-    const H = P.H, h = P.h;
-    if (kind === 1) { for (let y = 15; y < 20; y++) for (let x = 3; x < 17; x++) if ((x + y) % 2 === 0 && get(g, X + x, Y + y) === P.S) put(g, X + x, Y + y, mix(P.S, H, .45)); return; }
-    R(g, X + 7, Y + 16, 7, 1, H); put(g, X + 7, Y + 17, h); put(g, X + 13, Y + 17, h);
-    if (kind === 3) { R(g, X + 9, Y + 18, 3, 2, H); put(g, X + 10, Y + 20, h); }
-    if (kind === 4) {
-      for (let y = 11; y < 18; y++) { R(g, X + 1, Y + y, 2, 1, H); R(g, X + 16, Y + y, 2, 1, H); }
-      for (let y = 17; y < 21; y++) { const w = y < 19 ? 14 : y < 20 ? 10 : 6; R(g, X + 10 - (w >> 1), Y + y, w, 1, y === 20 ? h : H); }
-      R(g, X + 9, Y + 17, 3, 1, P.m);
-    }
+    const H = P.H, h = P.h, on = (x, y, c) => { if (get(g, X + x, Y + y)) put(g, X + x, Y + y, c); };
+    if (kind === 1) { for (let y = 16; y < 20; y++) for (let x = 3; x < 17; x++) if ((x + y) % 2 === 0 && !(y === 17 && x >= 8 && x <= 12) && get(g, X + x, Y + y) === P.S) put(g, X + x, Y + y, mix(P.S, H, .35)); return; }
+    for (let x = 8; x <= 12; x++) on(x, 16, H);
+    if (kind === 2) { on(8, 17, h); on(12, 17, h); return; }
+    if (kind === 3) { on(8, 17, h); on(12, 17, h); for (let y = 18; y <= 19; y++) for (let x = 9; x <= 11; x++) on(x, y, y === 19 ? h : H); put(g, X + 10, Y + 20, h); return; }
+    // full beard: sideburns, jaw and chin around the mouth
+    for (let y = 12; y <= 15; y++) { on(1, y, h); on(2, y, H); on(17, y, H); on(18, y, h); }
+    for (const x of [2, 3, 4, 15, 16, 17]) on(x, 16, H);
+    for (const x of [3, 4, 5, 6, 7, 13, 14, 15, 16]) on(x, 17, H);
+    for (let x = 4; x <= 15; x++) on(x, 18, H);
+    for (let x = 5; x <= 14; x++) on(x, 19, x < 7 || x > 12 ? h : H);
+    for (let x = 8; x <= 11; x++) put(g, X + x, Y + 20, h);
   }
   function glasses(g, kind, X, Y) {
     if (!kind) return;

@@ -1332,9 +1332,7 @@ body { background: radial-gradient(900px 500px at 15% -10%, #173a80 0%, transpar
 .sec-bar:not(.glided) .sec-glider, .lt-bar:not(.glided) .lt-glider, .tabs:not(.glided) .tabs-glider { opacity: 0; }
 
 /* ---------- v39: pixel-art hero and enemies (sprite strips inside SVG) ---------- */
-.px-strip { image-rendering: pixelated; animation: pxStrip calc(var(--n) * var(--ms)) steps(var(--n)) infinite; }
-.px-strip.once { animation-iteration-count: 1; }
-.px-strip.still { animation: none; }
+.px-strip { image-rendering: pixelated; }
 @keyframes pxStrip { from { transform: translateX(0); } to { transform: translateX(calc(var(--fw) * var(--n) * -1px)); } }
 .hero-svg.hero-px, .enemy-svg.px-foe { animation: none; overflow: visible; }
 .px-frame { overflow: hidden; }
@@ -1342,7 +1340,6 @@ body { background: radial-gradient(900px 500px at 15% -10%, #173a80 0%, transpar
 .arena-enemy.wide { width: 52%; max-width: 236px; right: 1%; }
 .arena-enemy.down .px-foe, .arena-enemy[class*="die-"] .px-foe { filter: none; transform: none; opacity: 1; animation: none; }
 .arena-enemy.down .px-foe { opacity: .9; }
-@media (prefers-reduced-motion: reduce) { .px-strip { animation: none; } }
 /* v40: pixel-art item pictures */
 .item-px .px-icon { image-rendering: pixelated; }
 .item-px[style*="--fx"] { filter: drop-shadow(0 0 2px var(--fx)) drop-shadow(0 0 5px color-mix(in srgb, var(--fx) 45%, transparent)); }

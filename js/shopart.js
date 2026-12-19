@@ -126,7 +126,7 @@ const ShopArt = (() => {
   /* The picture as an SVG (same sprite-strip trick as the hero), or '' if there's none for that id. */
   function svg(id, ms = 260) {
     const s = strip(id); if (!s) return '';
-    return `<svg viewBox="0 0 ${N} ${N}" class="shop-px" aria-hidden="true"><image class="px-strip" href="${s.u}" width="${N * s.n}" height="${N}" style="--n:${s.n};--fw:${N};--ms:${ms}ms"/></svg>`;
+    return `<svg viewBox="0 0 ${N} ${N}" class="shop-px" aria-hidden="true"><svg width="${N}" height="${N}" viewBox="0 0 ${N} ${N}" overflow="hidden"><image class="px-strip" x="0" y="0" href="${s.u}" width="${N * s.n}" height="${N}">${pxAnim(s.n, N, ms)}</image></svg></svg>`;
   }
   return { svg, ids: Object.keys(DRAW) };
 })();

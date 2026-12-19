@@ -354,7 +354,7 @@ const PetArt = (() => {
   const formOf = (lv) => (lv >= 10 ? 2 : lv >= 5 ? 1 : 0);
   function draw(id, lv = 1, { sleeping = false, acc = null, cls = '' } = {}) {
     const s = PP.strip(PP.PETS[id] ? id : 'dog', formOf(lv), sleeping ? 'sleep' : 'idle', acc && PP.ACC[acc] ? acc : null);
-    return `<g class="pet-px ${cls}"><svg class="px-frame" width="${s.w}" height="${s.h}" viewBox="0 0 ${s.w} ${s.h}"><image class="px-strip" href="${s.u}" width="${s.w * s.n}" height="${s.h}" preserveAspectRatio="none" style="--n:${s.n};--fw:${s.w};--ms:${sleeping ? 700 : 170}ms"/></svg></g>`;
+    return `<g class="pet-px ${cls}"><svg class="px-frame" width="${s.w}" height="${s.h}" viewBox="0 0 ${s.w} ${s.h}" overflow="hidden"><image class="px-strip" x="0" y="0" href="${s.u}" width="${s.w * s.n}" height="${s.h}" preserveAspectRatio="none">${pxAnim(s.n, s.w, sleeping ? 700 : 170)}</image></svg></g>`;
   }
   function svg(id, lv = 1, opts = {}) {
     return `<svg viewBox="0 1 40 34" class="pet-svg" aria-hidden="true">${draw(id, lv, opts)}</svg>`;
