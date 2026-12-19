@@ -97,7 +97,7 @@
     $('#hero-card').innerHTML = `
       <div class="hero-art ${hpPct < 0.3 ? 'hurt' : ''}" id="hero-art">${Art.hero(s, info.level, { mood: hpPct < 0.3 ? 'hurt' : 'normal' })}</div>
       <div class="hero-info">
-        <div class="hero-name">${hunterBadge(info.level)}${esc(s.hero.name)}</div>
+        <div class="hero-name">${hunterBadge(info.level)}<span class="hero-name-text">${esc(s.hero.name)}</span></div>
         <div class="hero-rank">${esc(Game.hunterRank(info.level).title)} · ${esc(rank.title)}</div>
         <div class="level-badge" title="Your level"><small>LVL</small><b>${info.level}</b></div>
         <div class="bar-label"><span>XP</span><span><b id="xp-num">${fmt(info.into)}</b> / ${fmt(info.need)}</span></div>
