@@ -1,0 +1,47 @@
+# QuestFit — notes for Claude
+
+QuestFit is a gamified workout and daily-task app in the style of *Solo Leveling*. It's a static PWA: plain HTML, CSS and vanilla JS, with no build step and no framework.
+
+- **Live app:** https://justmetobi.github.io/training-app/ (GitHub Pages from `main`)
+- **Repo:** `JustMeTobi/training-app`
+
+## How the owner likes to work
+
+- **Show a preview first.** For new features or visual redesigns, build a preview the owner can try (a claude.ai artifact, or a copy of the app with demo data) and wait for approval before changing the live app. Clear bug fixes can go live directly.
+- **Push live** by pushing to `main`. Also keep the branch `claude/gamified-workout-task-app-94v3rp` in sync. Don't open pull requests.
+- **Supabase:** never delete user accounts or saves.
+- **Commits:** no AI model names in commits or code comments.
+- **Game balance:** don't change game logic during art or UI work unless asked.
+- **Answers:** plain language, short, in English. The owner isn't a programmer.
+
+## Structure
+
+`index.html` loads the scripts in this order:
+
+`data.js, game.js, sprites.js, pixelhero.js, pixelfoes.js, pets.js, shopart.js, art.js, icons.js, sound.js, taunts.js, anime.js, arena.js, cloud-config.js, cloud.js, jarvis.js, ui.js`
+
+| File | What it does |
+|---|---|
+| `js/data.js` | All constants: workouts, enemies, gear, pets, shop, gear sets, and System data (`BOX_GRADES`, `PENALTY_QUESTS`, `GATE_RANKS`, `SHADOWS`, `JOBS`, `HIDDEN_QUESTS`). |
+| `js/game.js` | All rules and state. No DOM access. Save key: `localStorage['questfit.save.v1']`. `migrate()` upgrades old saves, so always add defaults there. The System lives under `state.sys`. |
+| `js/ui.js` | All rendering and modals. `renderAll()`, `handleEvents(events)`, `modal()` / `enqueueModal()`, `sysWindow()` for blue System windows. Section menus use `sectionize(root, key, def, groups)`: a tile grid where related folds share one box. |
+| `js/pixelhero.js` | `PH`, the pixel hero rig. `PH.strip(spec, anim)` draws the hero from look + gear (frames 64x96). `PH.icon(slot, piece)` draws item pictures. |
+| `js/pixelfoes.js` | `PF`, the 11 enemies (tier 0–10 = `ENEMIES` order) plus an owl. |
+| `js/pets.js` | `PP` draws 10 pets × 3 forms. `PetArt` is the API the app uses. |
+| `js/shopart.js` | `ShopArt`, the pixel pictures for shop items. |
+| `js/art.js` | Turns game state into pixel-art SVGs: `Art.hero`, `Art.enemy`, `Art.item`, `Art.playHero` / `playFoe`. |
+| `js/arena.js` | The battle scene and its animations. |
+| `js/icons.js` | Swaps common emojis in the UI for pixel icons automatically. |
+| `js/cloud*.js`, `supabase/` | Optional cloud sync and push reminders through Supabase. The edge function `send-reminders` loads `taunts.js` from Pages. |
+
+## Pixel art rules
+
+- Every sprite strip is animated with SVG `<animate>` through `pxAnim()` in `pixelhero.js`. **Don't** animate a strip with a CSS transform. Some Android browsers then show the whole strip at once, so you see duplicated characters.
+- Everything uses the same pixel size, a 1px dark outline (`#1a1028`) and light from the top-left.
+
+## Shipping a change
+
+1. Run `node --check` on each changed JS file.
+2. Test in Chromium with Playwright (it's preinstalled): serve the repo with `python3 -m http.server` and go through onboarding.
+3. Bump `VERSION` in `sw.js` (e.g. `questfit-v46` → `v47`). Otherwise phones keep the old cached files.
+4. Commit, then push to the claude branch and to `main`.
