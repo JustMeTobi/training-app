@@ -493,5 +493,20 @@ const Art = (() => {
   }
   function enemyName(e) { return e ? e.name : ''; }
   function typeName(tier) { return (ENEMIES[tier] || {}).name; }
-  return { hero, enemy, enemyName, typeName, item, pet, playHero, playFoe, METAL, SETS: SET_DRAW };
+  /* A small picture of your own hero with one look option changed, for the option buttons.
+     kind 'head' shows the whole hairdo; 'face' zooms in on beards and glasses. */
+  const THUMBS = new Map();
+  function lookThumb(look, patch, kind = 'head') {
+    const sp = heroSpec({ look: { ...look, ...patch } }, { noGear: true });
+    sp.scarf = null;   // keeps the small picture about the hair and face
+    const key = kind + JSON.stringify(sp);
+    let u = THUMBS.get(key);
+    if (!u) {
+      u = PH.portrait(sp, kind === 'face' ? [19, 44, 26, 22] : [10, 32, 44, 44]).toDataURL();
+      THUMBS.set(key, u);
+      if (THUMBS.size > 150) THUMBS.delete(THUMBS.keys().next().value);
+    }
+    return `<img class="look-thumb-img ${kind}" src="${u}" alt="" draggable="false">`;
+  }
+  return { hero, enemy, enemyName, typeName, item, pet, playHero, playFoe, lookThumb, METAL, SETS: SET_DRAW };
 })();

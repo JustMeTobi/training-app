@@ -802,13 +802,14 @@
       ${fold('powers', '⚡ Gear powers', powerCount ? `<span class="chip">${powerCount} active</span>` : '', gearPowersHTML(), { cls: 'card', open: false })}
       ${fold('appearance', '🎨 Appearance', '', `
         <div class="look-grid">
-          <div class="look-preview">${Art.hero(s, Game.levelInfo(s.hero.totalXP).level)}</div>
+          <div class="look-preview">${Art.hero(s, Game.levelInfo(s.hero.totalXP).level, { noGear: lookBare })}
+            ${Object.values(s.equipped).some(Boolean) ? `<button type="button" class="look-bare-btn ${lookBare ? 'on' : ''}" id="look-bare">${lookBare ? '🛡️ Show my gear' : '👀 Hide gear'}</button>` : ''}</div>
           <div class="look-controls">
             ${lookTabs('app', [
               ['Body', `<div class="opts">${LOOKS.bodies.map((h, i) => `<button class="look-opt ${i === (L.body || 0) ? 'on' : ''}" data-look="body" data-val="${i}">${h}</button>`).join('')}</div>`],
-              ['Hair', `<div class="opts">${LOOKS.hairStyles.map((h, i) => `<button class="look-opt ${i === L.hair ? 'on' : ''}" data-look="hair" data-val="${i}">${h}</button>`).join('')}</div>`],
-              ['Facial hair', `<div class="opts">${LOOKS.beards.map((h, i) => `<button class="look-opt ${i === (L.beard || 0) ? 'on' : ''}" data-look="beard" data-val="${i}">${h}</button>`).join('')}</div>`],
-              ['Glasses', `<div class="opts">${LOOKS.glasses.map((h, i) => `<button class="look-opt ${i === (L.glasses || 0) ? 'on' : ''}" data-look="glasses" data-val="${i}">${h}</button>`).join('')}</div>`],
+              ['Hair', lookThumbs(L, 'hair', LOOKS.hairStyles, L.hair, 'head')],
+              ['Facial hair', lookThumbs(L, 'beard', LOOKS.beards, L.beard, 'face')],
+              ['Glasses', lookThumbs(L, 'glasses', LOOKS.glasses, L.glasses, 'face')],
               ['Hair color', `<div class="opts">${swatch('hairColor', LOOKS.hairColors, L.hairColor)}</div>`],
               ['Eyes', `<div class="opts">${LOOKS.eyes.map(k => `<button class="swatch ${(L.eyes || 'blue') === k ? 'on' : ''}" style="background:${LOOKS.eyeColors[k]}" data-look="eyes" data-val="${k}" aria-label="${k} eyes"></button>`).join('')}</div>`],
               ['Skin', `<div class="opts">${swatch('skin', LOOKS.skins, L.skin)}</div>`],
@@ -825,6 +826,11 @@
       { id: 'appearance', icon: '🎨', label: 'Look', folds: ['appearance'] },
     ]);
   }
+
+  /* Look options as small pictures of your own hero wearing that option. dk = the data attribute the click handler reads. */
+  const lookThumbs = (look, attr, list, cur, kind, dk = 'look') => `<div class="opts thumbs">${list.map((name, i) =>
+    `<button type="button" class="look-opt look-thumb ${i === (cur || 0) ? 'on' : ''}" data-${dk}="${attr}" data-val="${i}" title="${esc(name)}">${Art.lookThumb(look, { [attr]: i }, kind)}<span>${esc(name)}</span></button>`).join('')}</div>`;
+  let lookBare = false;   // Appearance preview: show the hero without gear, so a helmet doesn't hide the hair
 
   /* Character options as buttons: tap a category to show only its choices. */
   const lookTabState = {};
@@ -858,6 +864,66 @@
   });
 
   /* ================= shop tab ================= */
+  /* "What's inside?" for crates and eggs: the real odds the game uses, what each rarity gives, and what you can still get. */
+  const CRATE_INFO = ['crate', 'epic', 'anime', 'egg'];
+  const pct = (n) => `${n >= 10 || n === 0 ? Math.round(n) : Math.round(n * 10) / 10}%`;
+  function oddsStack(o) {
+    const seg = RARITY_ORDER.filter(k => o[k] > 0).map(k => `<i style="width:${o[k]}%;background:${RARITIES[k].color}" title="${RARITIES[k].label} ${pct(o[k])}"></i>`).join('');
+    const legend = RARITY_ORDER.filter(k => o[k] > 0).map(k => `<span><i style="background:${RARITIES[k].color}"></i>${RARITIES[k].label} <b>${pct(o[k])}</b></span>`).join('');
+    return `<div class="odds-stack">${seg}</div><div class="odds-legend">${legend}</div>`;
+  }
+  function crateInfo(id) {
+    const s = Game.state, lv = Game.levelInfo(s.hero.totalXP).level, shop = SHOP.find(x => x.id === id);
+    const base = Math.floor((lv - 1) / 4), M = MATERIALS.length - 1;
+    const tiers = (k) => { const off = RARITY_ORDER.indexOf(k) - 1; return [Math.max(0, Math.min(M, base - 1 + off)), Math.max(0, Math.min(M, base + 1 + off))]; };
+    const matRange = ([a, b]) => a === b ? MATERIALS[a] : `${MATERIALS[a]}–${MATERIALS[b]}`;
+    const rarityRows = (odds, tierFor) => RARITY_ORDER.map(k => {
+      const R = RARITIES[k], [ta, tb] = tierFor(k), n = EFFECT_COUNT[k] || 0, p = odds[k] || 0;
+      const perks = [`+${R.min + Math.floor(ta / 2)}–${R.max + Math.floor(tb / 2)}% XP`, n ? `${n} effect${n > 1 ? 's' : ''}` : 'no effects', k === 'legendary' ? '+ a unique power' : ''].filter(Boolean).join(' · ');
+      return `<div class="ci-row ${p ? '' : 'off'}" style="--rc:${R.color}">
+        <div class="ci-top"><b>${R.label}</b><span class="ci-pct">${p ? pct(p) : 'never'}</span></div>
+        <div class="ci-bar"><i style="width:${Math.max(p, p ? 1.5 : 0)}%"></i></div>
+        ${p ? `<small>${matRange([ta, tb])} · ${perks}</small>` : ''}</div>`;
+    }).join('');
+    const tierMid = base;   // pictures use the material most drops have at your level
+    const gallery = Object.entries(SLOTS).map(([slot, S]) => `<div class="ci-slot"><span>${S.label}</span><div>${S.bases.map(b => `<span class="ci-pic" title="${esc(b)}">${Art.item({ slot, base: b, tier: Math.max(0, Math.min(M, tierMid)), rarity: 'rare', effects: [] })}</span>`).join('')}</div></div>`).join('');
+    let title = `${shop.icon} ${shop.name}`, body = '';
+    if (id === 'crate' || id === 'epic') {
+      const o = id === 'epic' ? { common: 0, rare: 0, epic: 90, legendary: 10 } : Game.dropOdds();
+      body = `<p class="muted">${id === 'epic' ? 'Always Epic or Legendary.' : 'Same odds as enemies and daily chests, with your current luck.'} One piece of gear, any of the 5 slots (20% each), made for your level (${lv}).</p>
+        <h3 class="ci-h">Chances</h3>${oddsStack(o)}<div class="ci-rows">${rarityRows(o, tiers)}</div>
+        <h3 class="ci-h">Shapes you can get</h3><div class="ci-gallery">${gallery}</div>
+        <p class="muted tiny">Higher rarity also means a better material (it looks cooler, too). Legendary powers: ${Object.values(UNIQUES).map(u => `${u.icon} ${u.name}`).join(' · ')}.</p>`;
+    } else if (id === 'anime') {
+      const owned = new Set(s.inventory.filter(i => i.set).map(i => i.set + '|' + i.slot));
+      const total = Object.keys(GEAR_SETS).length * Object.keys(SLOTS).length, missing = total - owned.size;
+      const fresh = missing ? Math.round((0.75 + 0.25 * missing / total) * 100) : 0;
+      const setTier = Math.max(0, Math.min(M, base + 1));
+      const sets = Object.entries(GEAR_SETS).map(([sid, G]) => {
+        const have = Object.keys(SLOTS).filter(sl => owned.has(sid + '|' + sl)).length;
+        return `<div class="ci-set"><div class="ci-set-head"><b>${G.icon} ${esc(G.name)}</b><span class="${have === 5 ? 'ok' : 'muted'}">${have}/5</span></div>
+          <div class="ci-set-pics">${Object.keys(SLOTS).map(sl => `<span class="ci-pic ${owned.has(sid + '|' + sl) ? 'have' : ''}" title="${esc(G.pieces[sl])}${owned.has(sid + '|' + sl) ? ' (you have it)' : ''}">${Art.item({ slot: sl, set: sid, base: G.pieces[sl], tier: setTier, rarity: 'epic', effects: [] })}</span>`).join('')}</div>
+          <small class="muted">3 pieces: ${esc(G.text[3])} · 5: ${esc(G.text[5])}</small></div>`;
+      }).join('');
+      const o = { common: 0, rare: 0, epic: 88, legendary: 12 };
+      body = `<p class="muted">One piece from a special set. Always Epic or better.</p>
+        <h3 class="ci-h">Chances</h3>${oddsStack(o)}
+        <div class="ci-callout">${missing ? `🧩 You're missing <b>${missing}</b> of ${total} pieces. Chance the next one is new: <b>${fresh}%</b>` : '🏆 You own every set piece!'}</div>
+        <h3 class="ci-h">The sets</h3><div class="ci-sets">${sets}</div>
+        <p class="muted tiny">Pieces you already have are marked ✓. Weekly bosses can drop set pieces too (40% chance).</p>`;
+    } else if (id === 'egg') {
+      const left = Object.keys(PETS).filter(p => !s.pets[p] && !PETS[p].legendary);
+      const each = left.length ? 100 / left.length : 0;
+      body = left.length
+        ? `<p class="muted">A random pet you don't have yet. It hatches after ${PET_HATCH} quests. Every pet below has the same chance.</p>
+          <div class="ci-pets">${left.map(p => `<div class="ci-pet"><span class="ci-pet-art">${PetArt.svg(p, 1)}</span><b>${esc(PETS[p].name)}</b><span class="ci-pct">${pct(each)}</span><small class="muted">${esc(PETS[p].bonusText(1))} at Lv 1</small></div>`).join('')}</div>
+          <p class="muted tiny">The legendary Phoenix never comes from an egg you buy: reach a 30-day streak for it.</p>`
+        : `<p>You already have every pet an egg can give. 🎉</p><p class="muted tiny">The legendary Phoenix comes from a 30-day streak.</p>`;
+    }
+    const m = modal(`<div class="sys-msg crate-info"><h2 class="sys-title">${title}</h2><p class="ci-sub">What's inside?</p>${body}</div>
+      <div class="modal-actions"><button class="btn btn-primary" data-close>Got it</button></div>`, { sys: 'LOOT TABLE', cls: 'sys-window crate-info-window' });
+    return m;
+  }
   function renderShop() {
     const s = Game.state;
     const cards = SHOP.map(it => {
@@ -865,9 +931,10 @@
       const owned = s.consumables[it.id];
       const maxed = it.max && owned >= it.max;
       const afford = s.hero.gold >= price;
+      const info = CRATE_INFO.includes(it.id) ? `<button type="button" class="link-btn crate-info-btn" data-crate-info="${it.id}">🔍 What's inside?</button>` : '';
       return `<div class="shop-item">
         <div class="shop-icon">${ShopArt.svg(it.id) || it.icon}</div>
-        <div class="shop-body"><b>${it.name}</b><span>${it.desc}</span>${owned != null ? `<small>You have: ${owned}${it.max ? ` / ${it.max}` : ''}</small>` : ''}</div>
+        <div class="shop-body"><b>${it.name}</b><span>${it.desc}</span>${owned != null ? `<small>You have: ${owned}${it.max ? ` / ${it.max}` : ''}</small>` : ''}${info}</div>
         <button class="btn btn-small ${afford && !maxed ? 'btn-primary' : 'btn-ghost'}" data-buy="${it.id}" ${afford && !maxed ? '' : 'disabled'}>${maxed ? 'Max' : `🪙 ${fmt(price)}`}</button>
       </div>`;
     }).join('');
@@ -876,7 +943,11 @@
         <div class="section-head"><h2>🏪 Shop</h2><span class="gold-big">🪙 ${fmt(s.hero.gold)}</span></div>
         <p class="muted">Earn gold from every quest (crits give double), defeating enemies, the weekly boss, daily chests and selling spare gear.</p>
         <div class="shop-list">${cards}</div>
-        ${(() => { const o = Game.dropOdds(); return `<p class="muted tiny odds">🎲 <b>Drop odds</b> for enemies, chests and gear crates: Common ${o.common}% · Rare ${o.rare}% · <span style="color:${RARITIES.epic.color}">Epic ${o.epic}%</span> · <span style="color:${RARITIES.legendary.color}">Legendary ${o.legendary}%</span>. Luck from level, difficulty, the Lucky skill and luck gear raises Epic and Legendary a little. Epic crate: 10% Legendary · Weekly boss: 15% Legendary · Anime crate: 12% Legendary.</p>`; })()}
+        <div class="odds-box">
+          <div class="odds-head"><span>🎲 <b>Your drop odds</b></span><button type="button" class="link-btn" data-crate-info="crate">See details</button></div>
+          ${oddsStack(Game.dropOdds())}
+          <small class="muted">For enemies, daily chests and gear crates. Luck from your level, difficulty, the Lucky skill and luck gear raises Epic and Legendary a little.</small>
+        </div>
       </div>
       <div class="card">
         <h2>🎒 Your supplies</h2>
@@ -2564,13 +2635,13 @@ grant select, insert, update on public.saves to authenticated;`;
       m.root.querySelector('#creator-controls').innerHTML = `
         ${lookTabs('creator', [
           ['Body', `<div class="opts">${LOOKS.bodies.map((h, i) => `<button type="button" class="look-opt ${i === look.body ? 'on' : ''}" data-cl="body" data-val="${i}">${h}</button>`).join('')}</div>`],
-          ['Hair', `<div class="opts">${LOOKS.hairStyles.map((h, i) => `<button type="button" class="look-opt ${i === look.hair ? 'on' : ''}" data-cl="hair" data-val="${i}">${h}</button>`).join('')}</div>`],
+          ['Hair', lookThumbs(look, 'hair', LOOKS.hairStyles, look.hair, 'head', 'cl')],
           ['Hair color', `<div class="opts">${sw('hairColor', LOOKS.hairColors, look.hairColor)}</div>`],
           ['Eyes', `<div class="opts">${sw('eyes', LOOKS.eyes, look.eyes, k => LOOKS.eyeColors[k])}</div>`],
           ['Skin', `<div class="opts">${sw('skin', LOOKS.skins, look.skin)}</div>`],
           ['Scarf', `<div class="opts">${sw('scarf', LOOKS.scarves, look.scarf)}</div>`],
-          ['Facial hair', `<div class="opts">${LOOKS.beards.map((h, i) => `<button type="button" class="look-opt ${i === look.beard ? 'on' : ''}" data-cl="beard" data-val="${i}">${h}</button>`).join('')}</div>`],
-          ['Glasses', `<div class="opts">${LOOKS.glasses.map((h, i) => `<button type="button" class="look-opt ${i === look.glasses ? 'on' : ''}" data-cl="glasses" data-val="${i}">${h}</button>`).join('')}</div>`],
+          ['Facial hair', lookThumbs(look, 'beard', LOOKS.beards, look.beard, 'face', 'cl')],
+          ['Glasses', lookThumbs(look, 'glasses', LOOKS.glasses, look.glasses, 'face', 'cl')],
         ])}`;
     };
     drawCreator();
@@ -2781,11 +2852,14 @@ grant select, insert, update on public.saves to authenticated;`;
       if (aw) { const ap = Game.activePet(); if (ap) { Game.wearAccessory(ap.id, aw.dataset.accWear); Sound.play('click'); renderAll(); } return; }
       const pt = e.target.closest('[data-pet]');
       if (pt) { Game.setPet(pt.dataset.pet || null); Sound.play('click'); renderAll(); toast(pt.dataset.pet ? `🐾 ${Game.petName(pt.dataset.pet)} is coming along!` : 'Your pet is resting at home'); return; }
+      if (e.target.closest('#look-bare')) { lookBare = !lookBare; Sound.play('click'); renderGear(); return; }
       const lk = e.target.closest('[data-look]');
       if (lk) { Game.setLook({ [lk.dataset.look]: lk.dataset.val || null }); Sound.play('click'); renderAll(); }
     });
 
     $('#tab-shop').addEventListener('click', (e) => {
+      const ci = e.target.closest('[data-crate-info]');
+      if (ci) { Sound.play('click'); crateInfo(ci.dataset.crateInfo); return; }
       const b = e.target.closest('[data-buy]');
       if (b) {
         const res = Game.buy(b.dataset.buy);

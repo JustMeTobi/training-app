@@ -1500,3 +1500,59 @@ body { background: radial-gradient(900px 500px at 15% -10%, #173a80 0%, transpar
 .sec-tile .st-label { font-family: 'Nunito', sans-serif; font-weight: 900; font-size: .72rem; letter-spacing: -.01em; }
 .sec-tile .st-badge { top: 2px; right: 2px; font-size: .56rem; padding: 0 .3rem; }
 .arise-cta > .shadow-art { flex: 0 0 56px; width: 56px; }
+
+/* ---------- look options as pictures ---------- */
+.opts.thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: .4rem; }
+.look-opt.look-thumb { flex-direction: column; gap: .15rem; padding: .3rem .2rem .35rem; justify-content: flex-start; }
+.look-thumb-img { display: block; width: 58px; height: 58px; image-rendering: pixelated; border-radius: 8px; background: radial-gradient(circle at 50% 60%, #1f4a8f 0%, rgba(8, 17, 42, 0) 75%); }
+.look-thumb-img.face { width: 58px; height: 49px; }
+.look-opt.look-thumb span { font-size: .7rem; line-height: 1.1; text-align: center; }
+.look-bare-btn { display: block; margin: .35rem auto .2rem; white-space: nowrap; font-size: .7rem; font-weight: 800; padding: .25rem .6rem; border-radius: 999px; border: 1px solid rgba(159, 230, 255, .35); background: rgba(8, 17, 42, .85); color: var(--text); cursor: pointer; }
+.look-bare-btn.on { border-color: var(--gold); color: #ffd2a1; }
+
+/* ---------- drop odds + "What's inside?" ---------- */
+.crate-info-btn { display: inline-block; justify-self: start; text-align: left; margin-top: .25rem; font-size: .78rem; font-weight: 800; color: var(--cyan); }
+.odds-box { margin-top: .9rem; background: #08112a; border: 1px solid var(--line); border-radius: 12px; padding: .7rem .8rem; display: grid; gap: .45rem; }
+.odds-head { display: flex; justify-content: space-between; align-items: center; gap: .5rem; font-size: .9rem; }
+.odds-head .link-btn { font-size: .78rem; font-weight: 800; color: var(--cyan); }
+.odds-stack { display: flex; height: 12px; border-radius: 999px; overflow: hidden; background: #050a1a; border: 1px solid var(--line); }
+.odds-stack i { display: block; height: 100%; min-width: 3px; }
+.odds-stack i + i { box-shadow: inset 1px 0 0 rgba(0, 0, 0, .45); }
+.odds-legend { display: flex; flex-wrap: wrap; gap: .3rem .8rem; font-size: .76rem; color: var(--muted); }
+.odds-legend span { display: inline-flex; align-items: center; gap: .3rem; }
+.odds-legend span.off { opacity: .4; }
+.odds-legend i { width: 9px; height: 9px; border-radius: 2px; display: inline-block; }
+.odds-legend b { color: var(--text); }
+.crate-info-window { max-width: 520px; }
+.crate-info { text-align: left; max-height: 68vh; overflow-y: auto; padding-right: .2rem; }
+.crate-info .sys-title { text-align: center; margin-bottom: 0; }
+.ci-sub { text-align: center; margin: .1rem 0 .7rem; color: var(--cyan); font-weight: 800; letter-spacing: .08em; text-transform: uppercase; font-size: .72rem; }
+.ci-h { font-size: .8rem; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); margin: 1rem 0 .45rem; }
+.ci-rows { display: grid; gap: .45rem; margin-top: .6rem; }
+.ci-row { background: rgba(255, 255, 255, .03); border: 1px solid rgba(120, 160, 255, .18); border-left: 3px solid var(--rc); border-radius: 10px; padding: .45rem .6rem; }
+.ci-row.off { opacity: .45; }
+.ci-top { display: flex; justify-content: space-between; align-items: baseline; }
+.ci-top b { color: var(--rc); }
+.ci-pct { font-family: var(--pixel); font-size: .7rem; color: var(--text); }
+.ci-bar { height: 6px; border-radius: 999px; background: #050a1a; margin: .3rem 0; overflow: hidden; }
+.ci-bar i { display: block; height: 100%; background: var(--rc); border-radius: 999px; box-shadow: 0 0 8px var(--rc); }
+.ci-row small { color: var(--muted); font-size: .74rem; }
+.ci-gallery { display: grid; gap: .35rem; }
+.ci-slot { display: grid; grid-template-columns: 4.2rem 1fr; align-items: center; gap: .4rem; }
+.ci-slot > span { font-size: .72rem; font-weight: 800; color: var(--muted); }
+.ci-slot > div, .ci-set-pics { display: flex; gap: .3rem; flex-wrap: wrap; }
+.ci-pic { position: relative; width: 40px; height: 40px; display: grid; place-items: center; background: #050a1a; border: 1px solid rgba(120, 160, 255, .22); border-radius: 8px; }
+.ci-pic svg, .ci-pic img { width: 34px; height: 34px; image-rendering: pixelated; }
+.ci-pic.have { border-color: var(--green); }
+.ci-pic.have::after { content: '✓'; position: absolute; right: -4px; top: -6px; font-size: .7rem; font-weight: 900; color: #fff; background: var(--green); border-radius: 999px; width: 15px; height: 15px; display: grid; place-items: center; }
+.ci-callout { margin: .7rem 0 0; padding: .55rem .7rem; border-radius: 10px; background: rgba(47, 182, 255, .1); border: 1px solid rgba(47, 182, 255, .35); font-size: .85rem; }
+.ci-sets { display: grid; gap: .5rem; }
+.ci-set { background: rgba(255, 255, 255, .03); border: 1px solid rgba(120, 160, 255, .18); border-radius: 10px; padding: .5rem .6rem; display: grid; gap: .35rem; }
+.ci-set-head { display: flex; justify-content: space-between; align-items: center; font-size: .88rem; }
+.ci-set small { font-size: .72rem; }
+.ci-pets { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: .45rem; margin-top: .5rem; }
+.ci-pet { display: grid; grid-template-columns: 44px 1fr; grid-template-rows: auto auto auto; column-gap: .45rem; align-items: center; background: rgba(255, 255, 255, .03); border: 1px solid rgba(120, 160, 255, .18); border-radius: 10px; padding: .4rem .5rem; }
+.ci-pet-art { grid-row: 1 / 4; width: 44px; height: 40px; }
+.ci-pet-art svg { width: 100%; height: 100%; }
+.ci-pet b { font-size: .82rem; }
+.ci-pet small { font-size: .68rem; }
