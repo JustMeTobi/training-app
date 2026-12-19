@@ -94,8 +94,8 @@ const PH = (() => {
       '..hHHHHHHHHHHHHHHHh.',
       '.hHHHHHHHHHHHHHHHHHh',
       '.hHHHHHHHHHHHHHHHHHh',
-      '.hHHHHHHHhHHHHHHHHhh',
-      'hhHHH..HHH.HHHH.HHhh',
+      '.hHHHHHHHHHHHHHHHHhh',
+      'hhHHH..HHHHHHHH.HHhh',
       'hhH.......H.....H.hh',
       'hh................hh',
       'hh................h.',
@@ -128,16 +128,38 @@ const PH = (() => {
     '......hhh', '....hhHHH', '...hHHHHJ', '..hHHHHJ.', '..hHHHH..', '.hHHHHH..', '.hHHHH...',
     'hHHHHH...', 'hHHHH....', 'hHHHH....', 'hHHH.....', '.hHH.....', '.hH......', '..h......',
   ];
-  // Face overlays (rows 11-18 of the head). Eyes look slightly right, toward the enemy.
+  // Face overlays (rows 11-18 of the head): brows, blush and mouth. Open eyes are drawn by eyes() in the chosen shape;
+  // closed or squinting eyes (blink, happy, hurt, sick) are part of the overlay.
   const FACES = {
-    normal: { 11: '.....hhh....hhh.....', 12: '....eeee...eeee.....', 13: '....wiIe...wiIe.....', 14: '....eiIe...eiIe.....', 15: '....eiie...eiie.....', 16: '...p.ee.....ee..p...', 17: '..........m.........' },
+    normal: { 11: '.....hhh....hhh.....', 16: '...p............p...', 17: '..........m.........' },
     blink:  { 11: '.....hhh....hhh.....', 14: '....eeee...eeee.....', 16: '...p............p...', 17: '..........m.........' },
     happy:  { 11: '.....hhh....hhh.....', 13: '.....ee.....ee......', 14: '....e..e...e..e.....', 16: '...p............p...', 17: '.........mmm........', 18: '..........m.........' },
     hurt:   { 11: '....hh........hh....', 12: '......hh....hh......', 13: '....eeee...eeee.....', 14: '.....ee.....ee......', 16: '...p............p...', 17: '.........mmm........' },
-    fierce: { 11: '....hhhh...hhhh.....', 12: '.....eee...eee......', 13: '....wiIe...wiIe.....', 14: '....eiIe...eiIe.....', 15: '.....ee.....ee......', 17: '.........mm.........' },
-    smile:  { 11: '.....hhh....hhh.....', 12: '....eeee...eeee.....', 13: '....wiIe...wiIe.....', 14: '....eiIe...eiIe.....', 15: '....eiie...eiie.....', 16: '...p............p...', 17: '.........m..m.......', 18: '..........mm........' },
+    fierce: { 11: '....hhhh...hhhh.....', 17: '.........mm.........' },
+    smile:  { 11: '.....hhh....hhh.....', 16: '...p............p...', 17: '.........m.m........', 18: '..........m.........' },
     sick:   { 11: '.....hhh....hhh.....', 13: '....eeee...eeee.....', 14: '....wiie...wiie.....', 16: '..pp.............pp.', 17: '.........m.m........' },
   };
+  const OPEN_EYES = ['normal', 'smile', 'fierce'];
+  /* Eye shapes, rows 12-16 of one eye (4 wide). e lash line · I dark iris · i iris · c light iris · w shine · x pupil.
+     The shine sits top-left (the light comes from there) and the iris fills the eye, so the color reads at any size. */
+  const EYE_SHAPES = [
+    ['eeee', 'IwII', 'iIxi', 'icci', '.ee.'],   // Round: big and bright
+    ['.eee', 'eIwI', 'eixi', '.ee.', '....'],   // Sharp: narrow and cool
+    ['.ee.', 'eIwe', 'eixe', 'ecce', '.ee.'],   // Soft: small and rounded
+    ['....', 'eeee', 'iIxi', 'icci', '.ee.'],   // Sleepy: heavy lids
+    ['eeee', 'wIIw', 'Ixwi', 'icci', '.ee.'],   // Sparkle: two shines
+    ['eeee', 'ciii', 'wixi', 'iixc', '.ee.'],   // Cat: slit pupil
+  ];
+  function eyes(g, shape, X, Y, P, sp, face) {
+    const rows = EYE_SHAPES[shape] || EYE_SHAPES[0];
+    const right = sp.eyesR || null;
+    for (const [ex, col] of [[4, null], [11, right]]) {
+      const i = col ? col[0] : P.i, I = col ? col[1] : P.I;
+      const pal = { e: INK, I, i, c: light(i, .38), w: '#ffffff', x: dark(I, .45) };
+      rows.forEach((r, dy) => [...r].forEach((ch, dx) => { if (ch !== '.') put(g, X + ex + dx, Y + 12 + dy, pal[ch]); }));
+      if (face === 'fierce') { R(g, X + ex, Y + 12, 4, 2, INK); put(g, X + ex + (ex === 4 ? 0 : 3), Y + 12, P.S); }   // lids slope down toward the nose
+    }
+  }
 
   // ---------- body ----------
   const TORSO = [
@@ -492,7 +514,9 @@ const PH = (() => {
     }
     const hidden = head && FACE_HIDDEN.includes(head.kind);
     if (!hidden) {
-      overlay(g, FACES[face] || FACES.normal, X, Y, P);
+      if (!FACES[face]) face = 'normal';
+      overlay(g, FACES[face], X, Y, P);
+      if (OPEN_EYES.includes(face)) eyes(g, sp.eyeShape || 0, X, Y, P, sp, face);
       if (sp.girl && ['normal', 'fierce', 'hurt', 'sick', 'smile'].includes(face)) { put(g, X + 3, Y + 12, INK); put(g, X + 15, Y + 12, INK); }
       beard(g, sp.beard, X, Y, P, head && head.kind === 'alchemist');
       glasses(g, sp.glasses, X, Y);

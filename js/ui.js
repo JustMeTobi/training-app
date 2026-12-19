@@ -811,7 +811,8 @@
               ['Facial hair', lookThumbs(L, 'beard', LOOKS.beards, L.beard, 'face')],
               ['Glasses', lookThumbs(L, 'glasses', LOOKS.glasses, L.glasses, 'face')],
               ['Hair color', `<div class="opts">${swatch('hairColor', LOOKS.hairColors, L.hairColor)}</div>`],
-              ['Eyes', `<div class="opts">${LOOKS.eyes.map(k => `<button class="swatch ${(L.eyes || 'blue') === k ? 'on' : ''}" style="background:${LOOKS.eyeColors[k]}" data-look="eyes" data-val="${k}" aria-label="${k} eyes"></button>`).join('')}</div>`],
+              ['Eyes', `${lookThumbs(L, 'eyeShape', LOOKS.eyeShapes, L.eyeShape, 'face')}
+                <p class="opts-label">Eye color</p><div class="opts">${LOOKS.eyes.map(k => `<button class="swatch ${(L.eyes || 'blue') === k ? 'on' : ''}" style="background:${LOOKS.eyeColors[k]}" data-look="eyes" data-val="${k}" aria-label="${k} eyes" title="${k === 'odd' ? 'Odd eyes (two colors)' : k}"></button>`).join('')}</div>`],
               ['Skin', `<div class="opts">${swatch('skin', LOOKS.skins, L.skin)}</div>`],
               ['Scarf', `<div class="opts">${LOOKS.scarves.map(c => `<button class="swatch ${(L.scarf || LOOKS.scarves[0]) === c ? 'on' : ''}" style="background:${c}" data-look="scarf" data-val="${c}" aria-label="scarf color"></button>`).join('')}</div>`],
               ['Cape', `<div class="opts">${unlockList('cape', LOOKS.capes, L.cape)}</div>`],
@@ -2628,7 +2629,7 @@ grant select, insert, update on public.saves to authenticated;`;
       m.root.querySelectorAll('[data-pick]').forEach(x => x.classList.toggle('selected', x === b));
     }));
     // Hero creator: live preview of the anime hero (no gear yet; the wooden sword comes after you start).
-    const look = { hair: 0, hairColor: 0, skin: 0, eyes: 'blue', scarf: LOOKS.scarves[0], body: 0, beard: 0, glasses: 0 };
+    const look = { hair: 0, hairColor: 0, skin: 0, eyes: 'blue', eyeShape: 0, scarf: LOOKS.scarves[0], body: 0, beard: 0, glasses: 0 };
     const drawCreator = () => {
       m.root.querySelector('#creator-preview').innerHTML = Art.hero({ look }, 1, { noGear: true, mood: 'happy' });
       const sw = (attr, list, val, color = c => c) => list.map((c, i) => { const v = typeof val === 'number' ? i : c; return `<button type="button" class="swatch ${v === val ? 'on' : ''}" style="background:${color(c)}" data-cl="${attr}" data-val="${v}" aria-label="${attr} ${i + 1}"></button>`; }).join('');
@@ -2637,7 +2638,7 @@ grant select, insert, update on public.saves to authenticated;`;
           ['Body', `<div class="opts">${LOOKS.bodies.map((h, i) => `<button type="button" class="look-opt ${i === look.body ? 'on' : ''}" data-cl="body" data-val="${i}">${h}</button>`).join('')}</div>`],
           ['Hair', lookThumbs(look, 'hair', LOOKS.hairStyles, look.hair, 'head', 'cl')],
           ['Hair color', `<div class="opts">${sw('hairColor', LOOKS.hairColors, look.hairColor)}</div>`],
-          ['Eyes', `<div class="opts">${sw('eyes', LOOKS.eyes, look.eyes, k => LOOKS.eyeColors[k])}</div>`],
+          ['Eyes', `${lookThumbs(look, 'eyeShape', LOOKS.eyeShapes, look.eyeShape, 'face', 'cl')}<p class="opts-label">Eye color</p><div class="opts">${sw('eyes', LOOKS.eyes, look.eyes, k => LOOKS.eyeColors[k])}</div>`],
           ['Skin', `<div class="opts">${sw('skin', LOOKS.skins, look.skin)}</div>`],
           ['Scarf', `<div class="opts">${sw('scarf', LOOKS.scarves, look.scarf)}</div>`],
           ['Facial hair', lookThumbs(look, 'beard', LOOKS.beards, look.beard, 'face', 'cl')],
@@ -2649,7 +2650,7 @@ grant select, insert, update on public.saves to authenticated;`;
       const b = e.target.closest('[data-cl]');
       if (!b) return;
       const k = b.dataset.cl;
-      look[k] = ['hair', 'hairColor', 'skin', 'body', 'beard', 'glasses'].includes(k) ? +b.dataset.val : b.dataset.val;
+      look[k] = ['hair', 'hairColor', 'skin', 'body', 'beard', 'glasses', 'eyeShape'].includes(k) ? +b.dataset.val : b.dataset.val;
       if (k === 'body') { look.hair = +b.dataset.val === 1 ? 2 : 0; if (+b.dataset.val === 1) look.beard = 0; }   // a sensible default hairstyle
       Sound.play('click');
       drawCreator();

@@ -1556,3 +1556,4 @@ body { background: radial-gradient(900px 500px at 15% -10%, #173a80 0%, transpar
 .ci-pet-art svg { width: 100%; height: 100%; }
 .ci-pet b { font-size: .82rem; }
 .ci-pet small { font-size: .68rem; }
+.opts-label { margin: .6rem 0 .3rem; font-size: .72rem; font-weight: 800; color: var(--muted); }

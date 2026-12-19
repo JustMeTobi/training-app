@@ -1078,6 +1078,7 @@ const Game = (() => {
     if ('beard' in patch) L.beard = clamp(+patch.beard || 0, 0, LOOKS.beards.length - 1);
     if ('glasses' in patch) L.glasses = clamp(+patch.glasses || 0, 0, LOOKS.glasses.length - 1);
     if ('eyes' in patch) L.eyes = LOOKS.eyes.includes(patch.eyes) ? patch.eyes : 'blue';
+    if ('eyeShape' in patch) L.eyeShape = clamp(+patch.eyeShape || 0, 0, LOOKS.eyeShapes.length - 1);
     if ('scarf' in patch) L.scarf = LOOKS.scarves.includes(patch.scarf) ? patch.scarf : LOOKS.scarves[0];
     if ('cape' in patch) { const c = LOOKS.capes.find(x => x.id === patch.cape); L.cape = c && lookUnlocked(c.req) ? c.id : null; }
     if ('pet' in patch) { L.pet = patch.pet && state.pets[patch.pet] && state.pets[patch.pet].status === 'hatched' ? patch.pet : null; }

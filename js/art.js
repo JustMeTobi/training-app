@@ -323,7 +323,9 @@ const Art = (() => {
   /* The hero is a pixel sprite strip inside an SVG, so it keeps working everywhere the old SVG hero did.
      PX = SVG units per art pixel. The feet stand on y=76 like before; x=32 is the middle of the head. */
   const PX = 1.375, HX = 32 - 32 * PX, HY = 76 - 92 * PX;
-  const IRIS_PX = { brown: ['#b07a3e', '#5a3412'], blue: ['#3d9bff', '#123e8a'], green: ['#3ad17a', '#145a32'], amber: ['#ffb03a', '#8a4a0a'], purple: ['#b07aff', '#4a1a8a'], red: ['#ff5a6a', '#8a1a24'] };
+  const IRIS_PX = { brown: ['#b07a3e', '#5a3412'], blue: ['#3d9bff', '#123e8a'], green: ['#3ad17a', '#145a32'], amber: ['#ffb03a', '#8a4a0a'], purple: ['#b07aff', '#4a1a8a'], red: ['#ff5a6a', '#8a1a24'],
+    gray: ['#aab4c6', '#4a5468'], teal: ['#2ad8cc', '#0e5a5a'], pink: ['#ff86cc', '#8a1e5a'], gold: ['#ffd84a', '#8a5a06'], dark: ['#6a4a3a', '#24160e'], odd: ['#3d9bff', '#123e8a'] };
+  const IRIS_RIGHT = { odd: IRIS_PX.amber };   // odd eyes: a different color in the right eye
   const SET_TOP = {
     rover:     { K: '#8a1e2a', k: '#5e121c', G: '#b8323e', A: '#e6c27a', a: '#b8923e', D: '#5e121c', O: '#e6c27a', P: '#8a1e2a', R: '#d8b04a', Y: '#8a1e2a' },
     ki:        { K: '#d93a2a', k: '#a82a1c', G: '#ff6a4a', A: '#d93a2a', a: '#a82a1c', D: '#a82a1c', O: '#d93a2a', P: '#a82a1c', R: '#1f1f1f', Y: '#1f1f1f', skinFore: true },
@@ -363,7 +365,7 @@ const Art = (() => {
     const cape = look.cape ? LOOKS.capes.find(c => c.id === look.cape) : null;
     const sp = {
       girl: look.body === 1, skin, hair: LOOKS.hairColors[look.hairColor] || LOOKS.hairColors[0], style: LOOKS.hairStyles[look.hair] || 'Short',
-      eyes: IRIS_PX[look.eyes] || IRIS_PX.blue, beard: look.beard || 0, glasses: look.glasses || 0,
+      eyes: IRIS_PX[look.eyes] || IRIS_PX.blue, eyesR: IRIS_RIGHT[look.eyes] || null, eyeShape: look.eyeShape || 0, beard: look.beard || 0, glasses: look.glasses || 0,
       scarf: look.scarf || '#ff7a18', cape: cape ? cape.color : null, mood: sick ? 'sick' : mood,
     };
     if (!armor) sp.top = PLAIN_TOP;
