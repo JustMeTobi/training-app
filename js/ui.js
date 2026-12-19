@@ -1286,7 +1286,7 @@
     const board = rows.map((r, i) => `<button type="button" class="fr-row ${r.me ? 'me' : ''}" data-friend="${esc(r.id)}">
         <span class="fr-place">${i < 3 && rows.length > 1 ? medal[i] : i + 1}</span>
         <span class="fr-face">${Art.lookThumb(r.c.look, {}, 'face')}</span>
-        <span class="fr-who"><b>${rankBadge(r.c.rank, 'small')}${esc(r.c.name)}${r.me ? ' <small>(you)</small>' : ''}</b><small>Lv ${r.c.level} · 🔥 ${r.c.streak} day streak</small></span>
+        <span class="fr-who"><b class="fr-name">${rankBadge(r.c.rank, 'small')}<span>${esc(r.c.name)}</span>${r.me ? '<small>(you)</small>' : ''}</b><small>Lv ${r.c.level} · 🔥 ${r.c.streak} day streak</small></span>
         <span class="fr-score"><b>${r.c.wq}</b><small>quests</small></span>
         <span class="fr-wins" title="Days won this week">${'●'.repeat(r.c.ww)}${'○'.repeat(Math.max(0, 7 - r.c.ww))}</span>
       </button>`).join('');
