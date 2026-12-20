@@ -323,7 +323,9 @@ const Art = (() => {
   /* The hero is a pixel sprite strip inside an SVG, so it keeps working everywhere the old SVG hero did.
      PX = SVG units per art pixel. The feet stand on y=76 like before; x=32 is the middle of the head. */
   const PX = 1.375, HX = 32 - 32 * PX, HY = 76 - 92 * PX;
-  const IRIS_PX = { brown: ['#b07a3e', '#5a3412'], blue: ['#3d9bff', '#123e8a'], green: ['#3ad17a', '#145a32'], amber: ['#ffb03a', '#8a4a0a'], purple: ['#b07aff', '#4a1a8a'], red: ['#ff5a6a', '#8a1a24'] };
+  const IRIS_PX = { brown: ['#b07a3e', '#5a3412'], blue: ['#3d9bff', '#123e8a'], green: ['#3ad17a', '#145a32'], amber: ['#ffb03a', '#8a4a0a'], purple: ['#b07aff', '#4a1a8a'], red: ['#ff5a6a', '#8a1a24'],
+    gray: ['#aab4c6', '#4a5468'], teal: ['#2ad8cc', '#0e5a5a'], pink: ['#ff86cc', '#8a1e5a'], gold: ['#ffd84a', '#8a5a06'], dark: ['#6a4a3a', '#24160e'], odd: ['#3d9bff', '#123e8a'] };
+  const IRIS_RIGHT = { odd: IRIS_PX.amber };   // odd eyes: a different color in the right eye
   const SET_TOP = {
     rover:     { K: '#8a1e2a', k: '#5e121c', G: '#b8323e', A: '#e6c27a', a: '#b8923e', D: '#5e121c', O: '#e6c27a', P: '#8a1e2a', R: '#d8b04a', Y: '#8a1e2a' },
     ki:        { K: '#d93a2a', k: '#a82a1c', G: '#ff6a4a', A: '#d93a2a', a: '#a82a1c', D: '#a82a1c', O: '#d93a2a', P: '#a82a1c', R: '#1f1f1f', Y: '#1f1f1f', skinFore: true },
@@ -355,15 +357,16 @@ const Art = (() => {
   const headOf = (it) => (it.set ? { kind: it.set } : { kind: baseName(it).toLowerCase(), ...matOf(it) });
   const shieldOf = (it) => (it.set ? { kind: it.set } : { kind: baseName(it).toLowerCase(), ...matOf(it) });
   const weaponOf = (it) => (it.set ? { kind: SET_WEAPON[it.set] || 'sword', c: '#c3cbd8', d: '#5a3a1e', l: '#eef2f8', a: '#e6c27a', g: fxColor(it) } : { kind: baseName(it).toLowerCase(), ...matOf(it), g: fxColor(it) });
-  function heroSpec(state, { mood = 'normal', noGear = false, sick = false } = {}) {
-    const eq = (slot) => (noGear ? null : sick && (slot === 'weapon' || slot === 'shield') ? null : Game.equippedItem(slot));
+  /* gear: { slot: item } draws someone else's hero (a friend's card) instead of your own equipped gear. */
+  function heroSpec(state, { mood = 'normal', noGear = false, sick = false, gear = null } = {}) {
+    const eq = (slot) => (noGear ? null : sick && (slot === 'weapon' || slot === 'shield') ? null : gear ? gear[slot] || null : Game.equippedItem(slot));
     const weapon = eq('weapon'), helmet = eq('helmet'), armor = eq('armor'), shield = eq('shield'), boots = eq('boots');
     const look = state.look || { hair: 0, hairColor: 0, skin: 0 };
     const skin = LOOKS.skins[look.skin] || LOOKS.skins[0];
     const cape = look.cape ? LOOKS.capes.find(c => c.id === look.cape) : null;
     const sp = {
       girl: look.body === 1, skin, hair: LOOKS.hairColors[look.hairColor] || LOOKS.hairColors[0], style: LOOKS.hairStyles[look.hair] || 'Short',
-      eyes: IRIS_PX[look.eyes] || IRIS_PX.blue, beard: look.beard || 0, glasses: look.glasses || 0,
+      eyes: IRIS_PX[look.eyes] || IRIS_PX.blue, eyesR: IRIS_RIGHT[look.eyes] || null, eyeShape: look.eyeShape || 0, beard: look.beard || 0, glasses: look.glasses || 0,
       scarf: look.scarf || '#ff7a18', cape: cape ? cape.color : null, mood: sick ? 'sick' : mood,
     };
     if (!armor) sp.top = PLAIN_TOP;
@@ -393,13 +396,14 @@ const Art = (() => {
   }
   const HERO_SPECS = new Map();
   let heroSeq = 0;
-  function hero(state, level, { mood = 'normal', noGear = false, sick = false, petSleep = false } = {}) {
+  function hero(state, level, { mood = 'normal', noGear = false, sick = false, petSleep = false, gear = null } = {}) {
     const look = state.look || {};
-    const sp = heroSpec(state, { mood, noGear, sick });
+    const sp = heroSpec(state, { mood, noGear, sick, gear });
     const id = 'px' + (++heroSeq);
     HERO_SPECS.set(id, sp);
     if (HERO_SPECS.size > 30) HERO_SPECS.delete(HERO_SPECS.keys().next().value);
-    const sets = noGear || !Game.state ? {} : Game.setCounts();
+    const gearSets = () => { const c = {}; for (const it of Object.values(gear)) if (it && it.set) c[it.set] = (c[it.set] || 0) + 1; return c; };
+    const sets = noGear ? {} : gear ? gearSets() : !Game.state ? {} : Game.setCounts();
     let back = '', front = '';
     if (sets.ki >= 5) back += `<ellipse class="aura ki-aura" cx="32" cy="44" rx="27" ry="36" fill="#ffd23f" opacity=".28"/>`;
     else if (level >= 6) {
@@ -493,5 +497,20 @@ const Art = (() => {
   }
   function enemyName(e) { return e ? e.name : ''; }
   function typeName(tier) { return (ENEMIES[tier] || {}).name; }
-  return { hero, enemy, enemyName, typeName, item, pet, playHero, playFoe, METAL, SETS: SET_DRAW };
+  /* A small picture of your own hero with one look option changed, for the option buttons.
+     kind 'head' shows the whole hairdo; 'face' zooms in on beards and glasses. */
+  const THUMBS = new Map();
+  function lookThumb(look, patch, kind = 'head') {
+    const sp = heroSpec({ look: { ...look, ...patch } }, { noGear: true });
+    sp.scarf = null;   // keeps the small picture about the hair and face
+    const key = kind + JSON.stringify(sp);
+    let u = THUMBS.get(key);
+    if (!u) {
+      u = PH.portrait(sp, kind === 'face' ? [19, 44, 26, 22] : [10, 32, 44, 44]).toDataURL();
+      THUMBS.set(key, u);
+      if (THUMBS.size > 150) THUMBS.delete(THUMBS.keys().next().value);
+    }
+    return `<img class="look-thumb-img ${kind}" src="${u}" alt="" draggable="false">`;
+  }
+  return { hero, enemy, enemyName, typeName, item, pet, playHero, playFoe, lookThumb, METAL, SETS: SET_DRAW };
 })();

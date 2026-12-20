@@ -36,6 +36,7 @@ const PH = (() => {
   const hex = c => { const n = parseInt(c.slice(1, 7), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
   const mix = (c, t, k) => { if (!c || c[0] !== '#' || !t || t[0] !== '#') return c; const a = hex(c), b = hex(t); return '#' + a.map((v, i) => Math.round(v + (b[i] - v) * k).toString(16).padStart(2, '0')).join(''); };
   const dark = (c, k = .3) => mix(c, '#0a0614', k), light = (c, k = .3) => mix(c, '#ffffff', k);
+  const lum = (c) => { const [r, gg, b] = hex(c); return 0.299 * r + 0.587 * gg + 0.114 * b; };
   function outline(g) {
     const h = g.length, w = g[0].length, out = g.map(r => r.slice());
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (!g[y][x] && (g[y][x - 1] || g[y][x + 1] || (g[y - 1] && g[y - 1][x]) || (g[y + 1] && g[y + 1][x]))) out[y][x] = OUT;
@@ -93,8 +94,8 @@ const PH = (() => {
       '..hHHHHHHHHHHHHHHHh.',
       '.hHHHHHHHHHHHHHHHHHh',
       '.hHHHHHHHHHHHHHHHHHh',
-      '.hHHHHHHHhHHHHHHHHhh',
-      'hhHHH..HHH.HHHH.HHhh',
+      '.hHHHHHHHHHHHHHHHHhh',
+      'hhHHH..HHHHHHHH.HHhh',
       'hhH.......H.....H.hh',
       'hh................hh',
       'hh................h.',
@@ -127,16 +128,38 @@ const PH = (() => {
     '......hhh', '....hhHHH', '...hHHHHJ', '..hHHHHJ.', '..hHHHH..', '.hHHHHH..', '.hHHHH...',
     'hHHHHH...', 'hHHHH....', 'hHHHH....', 'hHHH.....', '.hHH.....', '.hH......', '..h......',
   ];
-  // Face overlays (rows 11-18 of the head). Eyes look slightly right, toward the enemy.
+  // Face overlays (rows 11-18 of the head): brows, blush and mouth. Open eyes are drawn by eyes() in the chosen shape;
+  // closed or squinting eyes (blink, happy, hurt, sick) are part of the overlay.
   const FACES = {
-    normal: { 11: '.....hhh....hhh.....', 12: '....eeee...eeee.....', 13: '....wiIe...wiIe.....', 14: '....eiIe...eiIe.....', 15: '....eiie...eiie.....', 16: '...p.ee.....ee..p...', 17: '..........m.........' },
+    normal: { 11: '.....hhh....hhh.....', 16: '...p............p...', 17: '..........m.........' },
     blink:  { 11: '.....hhh....hhh.....', 14: '....eeee...eeee.....', 16: '...p............p...', 17: '..........m.........' },
     happy:  { 11: '.....hhh....hhh.....', 13: '.....ee.....ee......', 14: '....e..e...e..e.....', 16: '...p............p...', 17: '.........mmm........', 18: '..........m.........' },
     hurt:   { 11: '....hh........hh....', 12: '......hh....hh......', 13: '....eeee...eeee.....', 14: '.....ee.....ee......', 16: '...p............p...', 17: '.........mmm........' },
-    fierce: { 11: '....hhhh...hhhh.....', 12: '.....eee...eee......', 13: '....wiIe...wiIe.....', 14: '....eiIe...eiIe.....', 15: '.....ee.....ee......', 17: '.........mm.........' },
-    smile:  { 11: '.....hhh....hhh.....', 12: '....eeee...eeee.....', 13: '....wiIe...wiIe.....', 14: '....eiIe...eiIe.....', 15: '....eiie...eiie.....', 16: '...p............p...', 17: '.........m..m.......', 18: '..........mm........' },
+    fierce: { 11: '....hhhh...hhhh.....', 17: '.........mm.........' },
+    smile:  { 11: '.....hhh....hhh.....', 16: '...p............p...', 17: '.........m.m........', 18: '..........m.........' },
     sick:   { 11: '.....hhh....hhh.....', 13: '....eeee...eeee.....', 14: '....wiie...wiie.....', 16: '..pp.............pp.', 17: '.........m.m........' },
   };
+  const OPEN_EYES = ['normal', 'smile', 'fierce'];
+  /* Eye shapes, rows 12-16 of one eye (4 wide). e lash line · I dark iris · i iris · c light iris · w shine · x pupil.
+     The shine sits top-left (the light comes from there) and the iris fills the eye, so the color reads at any size. */
+  const EYE_SHAPES = [
+    ['eeee', 'IwII', 'iIxi', 'icci', '.ee.'],   // Round: big and bright
+    ['.eee', 'eIwI', 'eixi', '.ee.', '....'],   // Sharp: narrow and cool
+    ['.ee.', 'eIwe', 'eixe', 'ecce', '.ee.'],   // Soft: small and rounded
+    ['....', 'eeee', 'iIxi', 'icci', '.ee.'],   // Sleepy: heavy lids
+    ['eeee', 'wIIw', 'Ixwi', 'icci', '.ee.'],   // Sparkle: two shines
+    ['eeee', 'ciii', 'wixi', 'iixc', '.ee.'],   // Cat: slit pupil
+  ];
+  function eyes(g, shape, X, Y, P, sp, face) {
+    const rows = EYE_SHAPES[shape] || EYE_SHAPES[0];
+    const right = sp.eyesR || null;
+    for (const [ex, col] of [[4, null], [11, right]]) {
+      const i = col ? col[0] : P.i, I = col ? col[1] : P.I;
+      const pal = { e: INK, I, i, c: light(i, .38), w: '#ffffff', x: dark(I, .45) };
+      rows.forEach((r, dy) => [...r].forEach((ch, dx) => { if (ch !== '.') put(g, X + ex + dx, Y + 12 + dy, pal[ch]); }));
+      if (face === 'fierce') { R(g, X + ex, Y + 12, 4, 2, INK); put(g, X + ex + (ex === 4 ? 0 : 3), Y + 12, P.S); }   // lids slope down toward the nose
+    }
+  }
 
   // ---------- body ----------
   const TORSO = [
@@ -308,6 +331,8 @@ const PH = (() => {
   }
   const FACE_HIDDEN = ['visor', 'diver', 'mech', 'shadow'];
   const HAIR_HIDDEN = ['visor', 'diver', 'mech', 'shadow', 'hood'];
+  // Hats with a closed top: a mohawk crest or hair buns would poke through them, so those stay tucked in.
+  const TOP_COVERED = ['helm', 'rover'];
 
   // ---------- shields (held on the back arm, left of the body) ----------
   function shield(g, S, x, y, f) {
@@ -390,6 +415,8 @@ const PH = (() => {
     const X = 22 + p.bx, Y = 40 + p.by, TX = X + 1, TY = Y + 20;
     const coat = ['rover', 'shadow', 'alchemist'].includes(top.kind);
     const hairOn = !head || !HAIR_HIDDEN.includes(head.kind);
+    const topOn = hairOn && !(head && TOP_COVERED.includes(head.kind));
+    const tie = sp.scarf || '#ff7a18';
 
     // cape (behind everything)
     if (sp.cape) {
@@ -397,11 +424,29 @@ const PH = (() => {
       for (let y = TY + 1; y <= 88; y++) { const k = (y - TY) / (88 - TY); const x0 = Math.round(TX + 2 - k * (8 + sway)), x1 = TX + 14 - Math.round(k * 2); for (let x = x0; x <= x1; x++) put(g, x, y, x < x0 + 2 ? dark(sp.cape, .25) : y > 85 ? dark(sp.cape, .15) : sp.cape); }
     }
     // long hair / buns behind the head
-    if (hairOn && sp.style === 'Long') for (let y = Y + 6; y < Y + 32; y++) { const w = y > Y + 28 ? 18 - (y - Y - 28) * 2 : 22; R(g, X + 10 - (w >> 1), y, w, 1, y % 5 === 0 ? P.h : P.H); }
-    if (hairOn && sp.style === 'Bob') for (let y = Y + 5; y < Y + 15; y++) R(g, X, y, 20, 1, P.h);
-    if (hairOn && sp.style === 'Buns') for (const bx of [X + 1, X + 18]) disc(g, bx, Y + 1, 3.3, (d, a, b) => d > 2.5 ? P.h : a < 0 && b < 0 ? P.J : P.H);
-    // scarf tail behind the body
-    if (sp.scarf && !coat && !sp.cape) { const sw = [0, 1, 1, 0][t % 4] + (anim === 'attack' ? 1 : 0); line(g, TX + 5, TY + 2, TX + 1, TY + 5, sp.scarf, 3); line(g, TX + 1, TY + 5, TX - 2 - sw, TY + 11, sp.scarf, 2); line(g, TX + 2, TY + 6, TX + 1 - sw, TY + 12, dark(sp.scarf, .2), 2); put(g, TX - 3 - sw, TY + 12, dark(sp.scarf, .2)); }
+    // Long hair falls in strands behind the shoulders and ends in soft points (not a flat block).
+    if (hairOn && sp.style === 'Long') for (let y = Y + 5; y <= Y + 29; y++) {
+      // it flares out a little over the shoulders, then ends in uneven points
+      const k = y - Y, flare = k > 14 ? 1 : 0;
+      for (let x = -1 - flare; x <= 20 + flare; x++) {
+        const end = 25 + ((x * 5 + 7) % 3) + (x > 3 && x < 16 ? 2 : 0) - (x < 0 || x > 19 ? 2 : 0);
+        if (k > end) continue;
+        const outer = x <= -1 || x >= 20;
+        put(g, X + x, y, k === end || outer ? P.h : (x === 0 || x === 19) && k < 20 ? P.J : (x + (k >> 3)) % 4 === 0 ? P.h : P.H);
+      }
+    }
+    if (hairOn && sp.style === 'Bob') for (let y = Y + 5; y < Y + 17; y++) R(g, X - 1, y, 22, 1, y > Y + 14 ? P.h : P.H);
+    if (topOn && sp.style === 'Buns') for (const bx of [X + 1, X + 18]) { disc(g, bx, Y + 1, 3.3, (d, a, b) => d > 2.5 ? P.h : a < 0 && b < 0 ? P.J : P.H); R(g, bx - 1, Y + 4, 3, 1, tie); }
+    // scarf tail: flows back from the neck over the back shoulder, and flaps a little
+    if (sp.scarf && !coat && !sp.cape) {
+      // two thin ends trail behind the back shoulder; the arm is drawn over their root
+      const sw = [0, 1, 1, 0][t % 4] + (anim === 'attack' ? 2 : 0), d2 = dark(sp.scarf, .22), wv = t % 2;
+      line(g, TX + 5, TY + 1, TX + 1, TY + 2, sp.scarf, 2);
+      line(g, TX + 1, TY + 2, TX - 4 - sw, TY + 1 + wv, sp.scarf);
+      line(g, TX - 4 - sw, TY + 1 + wv, TX - 8 - sw, TY + 3 - wv, sp.scarf);
+      line(g, TX + 1, TY + 3, TX - 3 - sw, TY + 5 - wv, d2);
+      line(g, TX - 3 - sw, TY + 5 - wv, TX - 6 - sw, TY + 6 + wv, d2);
+    }
     // legs + boots
     const legs = LEGS[p.legs], tall = ['greaves', 'rover', 'alchemist', 'mech'].includes(feet.kind);
     legs.forEach((r, y) => [...r].forEach((ch, x) => {
@@ -451,7 +496,15 @@ const PH = (() => {
     map(g, SKULL, X, Y, P);
     if (hairOn) {
       if (sp.style === 'Bald') { put(g, X + 6, Y + 3, P.L); put(g, X + 7, Y + 3, P.L); put(g, X + 6, Y + 4, P.L); }
-      else if (sp.style === 'Mohawk') { for (let y = -4; y < 8; y++) R(g, X + 8, Y + y, 4, 1, y < -2 ? P.J : y % 3 ? P.H : P.h); for (let y = 3; y < 10; y++) { put(g, X + 2, Y + y + 1, P.s); put(g, X + 17, Y + y + 1, P.s); } }
+      else if (sp.style === 'Mohawk') {
+        // buzzed sides, then a tapered crest that leans back a little
+        const buzz = mix(P.S, P.H, .2), speck = mix(P.S, P.H, .38);
+        for (let y = 1; y < 10; y++) for (let x = 1; x < 19; x++) if ((x < 7 || x > 12) && get(g, X + x, Y + y) === P.S) put(g, X + x, Y + y, (x * 3 + y * 5) % 6 === 0 ? speck : buzz);
+        if (topOn) {
+          for (let y = -5; y < 9; y++) { const w = y < -3 ? 2 : y < -1 ? 3 : 4, x0 = X + 8 + (y < -1 ? 1 : 0) - (y < -3 ? 1 : 0); for (let i = 0; i < w; i++) put(g, x0 + i, Y + y, i === 0 ? P.J : i === w - 1 ? P.h : P.H); }
+          put(g, X + 8, Y - 6, P.J); put(g, X + 11, Y - 4, P.H); put(g, X + 12, Y - 2, P.h);
+        } else R(g, X + 8, Y, 4, 8, P.H);
+      }
       else map(g, HAIR[sp.style === 'Spiky' ? 'Spiky' : sp.style === 'Short' || !sp.style ? 'Short' : 'Fringe'], X, Y, P);
       if (sp.style === 'Bob') {
         // chin-length sides that curl in at the bottom
@@ -461,9 +514,11 @@ const PH = (() => {
     }
     const hidden = head && FACE_HIDDEN.includes(head.kind);
     if (!hidden) {
-      overlay(g, FACES[face] || FACES.normal, X, Y, P);
+      if (!FACES[face]) face = 'normal';
+      overlay(g, FACES[face], X, Y, P);
+      if (OPEN_EYES.includes(face)) eyes(g, sp.eyeShape || 0, X, Y, P, sp, face);
       if (sp.girl && ['normal', 'fierce', 'hurt', 'sick', 'smile'].includes(face)) { put(g, X + 3, Y + 12, INK); put(g, X + 15, Y + 12, INK); }
-      beard(g, sp.beard, X, Y, P);
+      beard(g, sp.beard, X, Y, P, head && head.kind === 'alchemist');
       glasses(g, sp.glasses, X, Y);
     }
     if (head) helmet(g, head, X, Y, P, { t });
@@ -499,28 +554,63 @@ const PH = (() => {
   }
 
   /* Facial hair frames the mouth instead of covering it: cheeks and lips stay visible. */
-  function beard(g, kind, X, Y, P) {
+  /* Facial hair takes the hair color. When hair and skin are close in tone (blond on fair skin, black on dark skin)
+     it is darkened or given a sheen so it still reads. */
+  function beardColors(P) {
+    let B = P.H;
+    const d = lum(B) - lum(P.S);
+    if (Math.abs(d) < 55) B = d >= 0 && lum(B) > 150 ? mix(B, '#7a5a3a', .25) : dark(B, .28);
+    return { B, b: dark(B, .35), j: lum(B) < 60 ? mix(B, '#8a8aa0', .35) : light(B, .25) };
+  }
+  function beard(g, kind, X, Y, P, masked = false) {
     if (!kind) return;
-    const H = P.H, h = P.h, on = (x, y, c) => { if (get(g, X + x, Y + y)) put(g, X + x, Y + y, c); };
-    if (kind === 1) { for (let y = 16; y < 20; y++) for (let x = 3; x < 17; x++) if ((x + y) % 2 === 0 && !(y === 17 && x >= 8 && x <= 12) && get(g, X + x, Y + y) === P.S) put(g, X + x, Y + y, mix(P.S, H, .35)); return; }
-    for (let x = 8; x <= 12; x++) on(x, 16, H);
-    if (kind === 2) { on(8, 17, h); on(12, 17, h); return; }
-    if (kind === 3) { on(8, 17, h); on(12, 17, h); for (let y = 18; y <= 19; y++) for (let x = 9; x <= 11; x++) on(x, y, y === 19 ? h : H); put(g, X + 10, Y + 20, h); return; }
-    // full beard: sideburns, jaw and chin around the mouth
-    for (let y = 12; y <= 15; y++) { on(1, y, h); on(2, y, H); on(17, y, H); on(18, y, h); }
-    for (const x of [2, 3, 4, 15, 16, 17]) on(x, 16, H);
-    for (const x of [3, 4, 5, 6, 7, 13, 14, 15, 16]) on(x, 17, H);
-    for (let x = 4; x <= 15; x++) on(x, 18, H);
-    for (let x = 5; x <= 14; x++) on(x, 19, x < 7 || x > 12 ? h : H);
-    for (let x = 8; x <= 11; x++) put(g, X + x, Y + 20, h);
+    const { B, b, j } = beardColors(P);
+    const on = (x, y, c) => { if (get(g, X + x, Y + y)) put(g, X + x, Y + y, c); };
+    const skin = (x, y) => { const c = get(g, X + x, Y + y); return c === P.S || c === P.s; };
+    if (kind === 1) {
+      // stubble: a soft shadow on the upper lip, jaw and chin, with a few darker specks
+      const soft = mix(P.S, B, .3), speck = mix(P.S, B, .55);
+      const zone = (x, y) => (y === 16 && x >= 8 && x <= 12) || (y === 17 && (x <= 8 || x >= 12) && x >= 3 && x <= 16) || y >= 18;
+      for (let y = 16; y < 20; y++) for (let x = 2; x < 18; x++) if (zone(x, y) && skin(x, y)) put(g, X + x, Y + y, (x * 3 + y * 5) % 7 === 0 ? speck : soft);
+      return;
+    }
+    // The mouth moves down one row so the mustache can sit on the upper lip; it is drawn again last so it always shows.
+    const mouth = [];
+    for (let y = 17; y <= 18; y++) for (let x = 6; x <= 14; x++) if (get(g, X + x, Y + y) === P.m) { mouth.push([x, y + 1]); put(g, X + x, Y + y, P.S); }
+    // mustache: a thick bar on the upper lip, tips curving down beside the mouth
+    for (let x = 7; x <= 13; x++) on(x, 17, x === 8 || x === 9 ? j : B);
+    on(6, 18, b); on(7, 18, B); on(13, 18, B); on(14, 18, b);
+    if (kind === 3) { for (let x = 9; x <= 11; x++) { on(x, 19, B); put(g, X + x, Y + 20, x === 10 ? B : b); } put(g, X + 10, Y + 21, b); }
+    if (kind === 4) {
+      // full beard: sideburns, jaw and chin around the mouth (sideburns stay hidden under a gas mask)
+      if (!masked) for (let y = 12; y <= 15; y++) { on(1, y, b); on(2, y, B); on(17, y, B); on(18, y, b); }
+      for (const x of [2, 3, 4, 15, 16, 17]) on(x, 16, B);
+      for (const x of [3, 4, 5, 6, 14, 15, 16]) on(x, 17, B);
+      for (let x = 4; x <= 15; x++) on(x, 18, x === 5 || x === 15 ? j : B);
+      for (let x = 5; x <= 14; x++) on(x, 19, x < 7 || x > 12 ? b : x === 8 || x === 11 ? j : B);
+      for (let x = 7; x <= 12; x++) put(g, X + x, Y + 20, x === 7 || x === 12 ? b : B);
+      for (let x = 8; x <= 11; x++) put(g, X + x, Y + 21, b);
+    }
+    for (const [x, y] of mouth) put(g, X + x, Y + y, kind === 4 ? '#5a1a1a' : P.m);
   }
   function glasses(g, kind, X, Y) {
     if (!kind) return;
-    const fr = (x, c) => { R(g, X + x, Y + 11, 6, 1, c); R(g, X + x, Y + 16, 6, 1, c); R(g, X + x, Y + 12, 1, 4, c); R(g, X + x + 5, Y + 12, 1, 4, c); };
-    if (kind === 1) { fr(3, '#8a5a2b'); fr(10, '#8a5a2b'); R(g, X + 9, Y + 13, 1, 1, '#8a5a2b'); return; }
-    if (kind === 2) { fr(3, INK); fr(10, INK); R(g, X + 3, Y + 12, 6, 1, INK); R(g, X + 10, Y + 12, 6, 1, INK); put(g, X + 9, Y + 13, INK); return; }
-    R(g, X + 3, Y + 12, 6, 4, '#14141c'); R(g, X + 10, Y + 12, 6, 4, '#14141c'); put(g, X + 9, Y + 13, '#14141c');
-    put(g, X + 4, Y + 13, '#9aa3b2'); put(g, X + 11, Y + 13, '#9aa3b2');
+    const arms = (c) => { put(g, X + 2, Y + 12, c); put(g, X + 17, Y + 12, c); put(g, X + 18, Y + 12, c); };
+    if (kind === 1) {
+      // round: two rings with soft corners, a thin gold rim that shows on every skin tone
+      const c = '#c8913f', ring = (x) => { R(g, X + x + 1, Y + 11, 4, 1, c); R(g, X + x + 1, Y + 16, 4, 1, c); R(g, X + x, Y + 12, 1, 4, c); R(g, X + x + 5, Y + 12, 1, 4, c); };
+      ring(3); ring(10); put(g, X + 9, Y + 12, c); arms(c); return;
+    }
+    if (kind === 2) {
+      const fr = (x) => { R(g, X + x, Y + 11, 6, 2, INK); R(g, X + x, Y + 16, 6, 1, INK); R(g, X + x, Y + 13, 1, 3, INK); R(g, X + x + 5, Y + 13, 1, 3, INK); };
+      fr(3); fr(10); R(g, X + 9, Y + 12, 1, 2, INK); arms(INK);
+      put(g, X + 4, Y + 11, '#4a4a66'); put(g, X + 11, Y + 11, '#4a4a66');
+      return;
+    }
+    R(g, X + 3, Y + 12, 6, 4, '#14141c'); R(g, X + 10, Y + 12, 6, 4, '#14141c'); R(g, X + 3, Y + 11, 13, 1, '#14141c');
+    R(g, X + 4, Y + 15, 4, 1, '#2a2a3c'); R(g, X + 11, Y + 15, 4, 1, '#2a2a3c');
+    put(g, X + 4, Y + 12, '#c8d2e6'); put(g, X + 5, Y + 13, '#7a8498'); put(g, X + 11, Y + 12, '#c8d2e6'); put(g, X + 12, Y + 13, '#7a8498');
+    arms('#14141c');
   }
 
   const SIZE = { idle: 64, attack: 96, hit: 64, victory: 64 };
@@ -574,5 +664,13 @@ const PH = (() => {
     o.forEach((row, y) => row.forEach((col, x) => { if (col) { ctx.fillStyle = col; ctx.fillRect(x + ox, y + oy, 1, 1); } }));
     return c;
   }
-  return { strip, icon, dark, light };
+  /* A still head-and-shoulders picture (first idle frame, cropped) for the look option buttons. */
+  function portrait(sp, [cx, cy, cw, ch] = [10, 32, 44, 44]) {
+    const f = frame(sp, POSES.idle[0], 64, 0, 'idle');
+    const c = document.createElement('canvas'); c.width = cw; c.height = ch;
+    const ctx = c.getContext('2d');
+    for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) { const col = f[cy + y] && f[cy + y][cx + x]; if (col) { ctx.fillStyle = col; ctx.fillRect(x, y, 1, 1); } }
+    return c;
+  }
+  return { strip, icon, portrait, dark, light };
 })();

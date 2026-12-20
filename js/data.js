@@ -484,8 +484,9 @@ const GEAR_SETS = {
 };
 /* Gear look families by material tier. */
 const GEAR_FAMILIES = ['Scavenger', 'Scavenger', 'Dieselpunk', 'Dieselpunk', 'Cyber knight', 'Cyber knight', 'Neon cyberpunk', 'Neon cyberpunk', 'Mythic tech', 'Mythic tech'];
-LOOKS.eyes = ['blue', 'brown', 'green', 'amber', 'purple', 'red'];
-LOOKS.eyeColors = { blue: '#2f8bff', brown: '#8a5a2b', green: '#2fbf6a', amber: '#ff9a2e', purple: '#9a5aff', red: '#ff4a5a' };
+LOOKS.eyes = ['blue', 'brown', 'green', 'amber', 'purple', 'red', 'gray', 'teal', 'pink', 'gold', 'dark', 'odd'];
+LOOKS.eyeColors = { blue: '#2f8bff', brown: '#8a5a2b', green: '#2fbf6a', amber: '#ff9a2e', purple: '#9a5aff', red: '#ff4a5a', gray: '#9aa6b8', teal: '#22c8c0', pink: '#ff7ac8', gold: '#ffd23f', dark: '#3a2a22', odd: 'linear-gradient(90deg, #2f8bff 50%, #ff9a2e 50%)' };
+LOOKS.eyeShapes = ['Round', 'Sharp', 'Soft', 'Sleepy', 'Sparkle', 'Cat'];
 LOOKS.scarves = ['#ff7a18', '#2fb6ff', '#e33b3b', '#22c55e', '#f6f6f6', '#1f2937', '#a855f7'];
 SHOP.splice(SHOP.findIndex(s => s.id === 'epic') + 1, 0, { id: 'anime', name: 'Anime crate', icon: '🎌', desc: 'A piece from a special set: Sea Rover, Ki Fighter, Shinobi, Shadow Hunter, Deep Diver, Rust Mech or Alchemist. Always Epic or better.', price: (lvl) => 900 + lvl * 25 });
 

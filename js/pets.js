@@ -53,6 +53,7 @@ const PP = (() => {
 
   // ---------- the pets ----------
   // Each draw returns anchors: { hx, top, hw, ey, ex: [x1, x2], neck: [x, y] }
+  const HATS = ['party', 'pirate', 'crown', 'wizard'];
   const PETS = {
     dog: { forms: ['Puppy', 'Wolf Pup', 'Spirit Wolf'], draw(g, s, f) {
       const P = [['#f6d2a0', '#c8904e', '#9a642e', '#6a421c'], ['#e6ecf5', '#a2aec6', '#6e7a94', '#454d62'], ['#ffffff', '#dceeff', '#a2c6f0', '#6a86c0']][f];
@@ -92,11 +93,11 @@ const PP = (() => {
         for (let y = 0; y < 5; y++) R(g, cx - 5 + Math.max(0, 2 - y), top - 4 + y, 11 - Math.max(0, 2 - y) * 2, 1, y < 1 ? '#eef2f8' : y === 4 ? '#76808f' : '#c3cbd8');
         R(g, cx - 1, top - 6, 2, 2, '#e33b3b'); put(g, cx, top - 7, '#ff6a6a');
       }
-      if (f === 2) { // crown + cape
+      if (f === 2 && !HATS.includes(s.acc)) { // its own crown (a hat accessory takes its place)
         R(g, cx - 5, top - 2, 11, 3, '#ffc93c'); for (const x of [-5, -2, 1, 4]) { put(g, cx + x, top - 3, '#ffc93c'); put(g, cx + x, top - 4, '#fff1a0'); }
         R(g, cx - 5, top, 11, 1, '#c27a0a'); put(g, cx - 3, top - 1, '#ff4a5a'); put(g, cx + 2, top - 1, '#3ad8ff');
       }
-      return { hx: cx + 1, top: f ? top - (f === 1 ? 4 : 3) : top, hw: 7, ey: cy - 1, ex: [cx - 1, cx + 4], neck: [cx, cy + 3] };
+      return { hx: cx + 1, top: f === 1 ? top - 4 : f === 2 && !HATS.includes(s.acc) ? top - 3 : top, hw: 7, ey: cy - 1, ex: [cx - 1, cx + 4], neck: [cx, cy + 3] };
     } },
 
     cat: { forms: ['Cat', 'Shadow Cat', 'Nekomata'], draw(g, s, f) {
@@ -255,13 +256,12 @@ const PP = (() => {
       for (const [dx, dy, c] of [[-4, -2, '#2fb6ff'], [w + 2, -4, '#ff3a8a'], [w + 4, 1, '#ffd23f']]) if ((t + dx) % 2 === 0) put(g, x0 + dx, y0 + dy - (t % 2), c);
     } },
     bow: { name: 'Bow', draw(g, A, t) {
-      const cx = A.hx + Math.round(A.hw * .45), cy = A.top + 1;
-      tri(g, [cx, cy], [cx - 6, cy - 4], [cx - 6, cy + 3], '#ff5aa0'); tri(g, [cx, cy], [cx + 6, cy - 4], [cx + 6, cy + 3], '#ff5aa0');
-      tri(g, [cx - 1, cy], [cx - 4, cy - 2], [cx - 4, cy + 1], '#c2186b'); tri(g, [cx + 1, cy], [cx + 4, cy - 2], [cx + 4, cy + 1], '#c2186b');
-      put(g, cx - 5, cy - 3, '#ffd0e6'); put(g, cx + 5, cy - 3, '#ffd0e6');
-      R(g, cx - 1, cy - 1, 3, 3, '#ff7ab8'); put(g, cx, cy, '#ffffff');
-      L(g, cx - 1, cy + 2, cx - 3, cy + 5, '#ff5aa0'); L(g, cx + 1, cy + 2, cx + 3, cy + 5, '#ff5aa0');
-      if (t % 4 === 1) spark(g, cx + 7, cy - 5, '#ffd0e6');
+      // a small bow on top of the head, to one side, well clear of the eyes
+      const cx = Math.round(A.hx - A.hw * .35), cy = Math.min(A.top - 1, A.ey - 5);
+      tri(g, [cx, cy], [cx - 4, cy - 3], [cx - 4, cy + 2], '#ff5aa0'); tri(g, [cx, cy], [cx + 4, cy - 3], [cx + 4, cy + 2], '#ff5aa0');
+      put(g, cx - 3, cy - 1, '#c2186b'); put(g, cx + 3, cy - 1, '#c2186b'); put(g, cx - 3, cy - 2, '#ffd0e6'); put(g, cx + 3, cy - 2, '#ffd0e6');
+      R(g, cx - 1, cy - 1, 2, 2, '#ff7ab8'); put(g, cx, cy, '#ffffff');
+      if (t % 4 === 1) spark(g, cx + 6, cy - 4, '#ffd0e6');
     } },
     flower: { name: 'Flower crown', draw(g, A, t) {
       const n = A.hw >= 6 ? 4 : 3, span = A.hw * 2 - 1;
@@ -314,9 +314,10 @@ const PP = (() => {
       L(g, nx - 3, ny + 1, nx - 9, ny - 1 + sw, '#ff7a18', 2); L(g, nx - 9, ny - 1 + sw, nx - 13, ny + 1 - sw, '#ff7a18', 2); put(g, nx - 14, ny + 1 - sw, '#ffd23f');
     } },
     headphones: { name: 'Headphones', draw(g, A, t) {
-      const x0 = Math.round(A.hx - A.hw) - 1, x1 = Math.round(A.hx + A.hw) + 1, y = A.ey;
-      for (let i = 0; i <= 12; i++) { const a = Math.PI * i / 12; put(g, A.hx - Math.cos(a) * (A.hw + 1), A.top + 1 - Math.sin(a) * 3 + 2, '#2a2d3c'); }
-      for (const x of [x0, x1]) { R(g, x - 1, y - 2, 3, 5, '#2a2d3c'); R(g, x - 1, y - 1, 3, 3, '#ff3a8a'); }
+      // the band arches over the top of the head; dark cups with a pink pad sit at the sides
+      const x0 = Math.round(A.hx - A.hw) - 1, x1 = Math.round(A.hx + A.hw) + 1, y = A.ey, rise = y - A.top + 2;
+      for (let i = 0; i <= 24; i++) { const a = Math.PI * i / 24, bx = A.hx - Math.cos(a) * (A.hw + 1), by = y - 2 - Math.sin(a) * rise; put(g, bx, by, '#2a2d3c'); put(g, bx, by - 1, i > 6 && i < 18 ? '#5a6078' : '#2a2d3c'); }
+      for (const x of [x0, x1]) { R(g, x - 1, y - 2, 3, 5, '#2a2d3c'); R(g, x, y - 1, 1, 3, '#ff3a8a'); put(g, x - 1, y - 2, '#5a6078'); }
       if (t % 2) { put(g, x1 + 3, y - 4, '#ffd23f'); put(g, x1 + 4, y - 5, '#ffd23f'); } else put(g, x1 + 3, y - 6, '#2fb6ff');
     } },
   };
@@ -328,7 +329,7 @@ const PP = (() => {
     sleep: [{ face: 'sleep', pose: 'sleep', dy: 1 }, { face: 'sleep', pose: 'sleep', dy: 1 }],
   };
   function frame(id, form, st, i, acc) {
-    const g = blank(), s = { dy: 0, face: 'normal', pose: 'idle', t: i, ...st };
+    const g = blank(), s = { dy: 0, face: 'normal', pose: 'idle', t: i, acc, ...st };
     const A = PETS[id].draw(g, s, form);
     if (acc && ACC[acc]) ACC[acc].draw(g, A, i);
     let o = outline(g);
