@@ -1949,14 +1949,40 @@ grant select, insert, update on public.saves to authenticated;`;
       ${S.gate ? '<p class="warn">⚔️ You are inside a gate. Go to Quests.</p>' : ''}
       ${S.keys.length ? `<div class="key-list">${S.keys.map(k => `<button class="gate-key ${k.red ? 'red' : ''}" data-gate-key="${k.id}" style="--gr:${k.red ? '#ff3a3a' : GATE_RANKS[k.rank].color}" ${S.gate ? 'disabled' : ''}><span>${k.rank}</span><b>${k.red ? 'Red Gate' : `${k.rank}-rank gate`}</b><small>${GATE_RANKS[k.rank].n} workouts · ${Math.round(GATE_RANKS[k.rank].minutes * (k.red ? 0.8 : 1))} min</small></button>`).join('')}</div>` : '<p class="empty">No gate keys. Max ' + MAX_KEYS + ' at a time.</p>'}
       <p class="muted tiny">Gates cleared: ${s.stats.gatesCleared || 0}</p>`;
+    const open = S.vault.filter(v => !v.claimed).sort((a, b) => (b.cost <= S.essence) - (a.cost <= S.essence) || a.cost - b.cost);
+    const claimed = S.vault.filter(v => v.claimed);
+    const next = open.find(v => v.cost > S.essence);
+    const day = (k) => { try { return new Date(k + 'T12:00:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short' }); } catch { return k; } };
+    const vcard = (v) => {
+      const pct = Math.min(1, S.essence / v.cost), ready = S.essence >= v.cost;
+      return `<li class="vcard ${ready ? 'ready' : ''}">
+        <div class="vc-top"><span class="vc-icon">🎁</span><div class="vc-name"><b>${esc(v.name)}</b><small>Added ${day(v.added)}</small></div><span class="vc-price">💠 ${v.cost}</span>
+          <button type="button" class="vc-del" data-vault-del="${v.id}" aria-label="Remove ${esc(v.name)}" title="Remove">✕</button></div>
+        <div class="vc-bar"><div class="fill" style="width:${(pct * 100).toFixed(1)}%"></div></div>
+        <div class="vc-foot"><span><b>${Math.min(S.essence, v.cost)}</b> / ${v.cost}</span><span>${ready ? 'Ready to claim!' : `${v.cost - S.essence} to go · ${Math.floor(pct * 100)}%`}</span></div>
+        ${ready ? `<button class="btn btn-primary btn-block vc-claim" data-vault-claim="${v.id}">Claim reward</button>` : ''}
+      </li>`;
+    };
     const vault = `
-      <p class="muted">Add real-life gifts you really want and give them an Essence price. Essence only comes from Gold/Platinum days, gates, bosses, exams and hidden quests, so you can't buy your way there.</p>
-      <div class="essence-big">💠 <b>${S.essence}</b> <small>Essence</small></div>
-      <ul class="vault-list">${S.vault.filter(v => !v.claimed).map(v => `<li class="vault-item ${S.essence >= v.cost ? 'can' : ''}"><span class="vault-gift">🎁</span><div><b>${esc(v.name)}</b><div class="bar"><div class="fill" style="width:${Math.min(100, S.essence / v.cost * 100)}%"></div></div><small>${Math.min(S.essence, v.cost)} / ${v.cost} 💠</small></div>
-        ${S.essence >= v.cost ? `<button class="btn btn-primary btn-small" data-vault-claim="${v.id}">Claim</button>` : `<button class="q-action del" data-vault-del="${v.id}" aria-label="Remove ${esc(v.name)}">✖</button>`}</li>`).join('') || '<li class="empty">Your vault is empty. Add something worth fighting for.</li>'}</ul>
-      <form class="vault-form" id="vault-form" autocomplete="off"><input name="name" maxlength="80" placeholder="e.g. New running shoes" required><input name="cost" type="number" min="1" max="999" value="15" aria-label="Essence price"><button class="btn btn-primary" type="submit">Add</button></form>
-      <p class="muted tiny">Guide: a small treat 5 💠 · something nice 15 💠 · a big reward 40 💠</p>
-      ${S.vault.some(v => v.claimed) ? `<details class="vault-claimed"><summary>Claimed (${S.vault.filter(v => v.claimed).length})</summary><ul>${S.vault.filter(v => v.claimed).map(v => `<li>✅ ${esc(v.name)} <small class="muted">${v.claimed}</small></li>`).join('')}</ul></details>` : ''}`;
+      <div class="vault-wallet">
+        <div class="vw-crystal"><span>💠</span></div>
+        <div class="vw-main"><small>YOUR ESSENCE</small><b>${S.essence}</b>
+          <span>${open.some(v => v.cost <= S.essence) ? 'A reward is ready to claim!' : next ? `Next: <em>${esc(next.name)}</em> · ${next.cost - S.essence} to go` : 'Add a reward worth fighting for'}</span></div>
+      </div>
+      <div class="vw-earn"><span>⭐ Gold day <b>+1</b></span><span>💎 Platinum <b>+3</b></span><span>🌀 Gates <b>+1–10</b></span><span>👑 Boss <b>+2</b></span><span>📋 Rank exam <b>+3</b></span><span>❗ Hidden <b>+2–5</b></span></div>
+      ${open.length ? `<ul class="vault-cards">${open.map(vcard).join('')}</ul>` : '<p class="vault-empty">🎁 Your vault is empty. Add a real reward you really want, and earn it.</p>'}
+      <details class="vault-add" ${open.length ? '' : 'open'}>
+        <summary><span>＋</span> Add a reward</summary>
+        <form class="va-form" id="vault-form" autocomplete="off">
+          <input name="name" maxlength="80" placeholder="What do you want? e.g. New running shoes" required>
+          <div class="va-price"><span class="va-label">Price</span>
+            ${[[5, 'Treat'], [15, 'Nice'], [40, 'Big'], [100, 'Epic']].map(([n, l]) => `<button type="button" class="va-chip ${n === 15 ? 'on' : ''}" data-vault-preset="${n}"><b>💠 ${n}</b><small>${l}</small></button>`).join('')}
+            <input name="cost" type="number" min="1" max="999" value="15" aria-label="Essence price"></div>
+          <button class="btn btn-primary btn-block" type="submit">Add to vault</button>
+          <p class="muted tiny">A Gold day gives 1 Essence, so 15 is roughly two good weeks.</p>
+        </form>
+      </details>
+      ${claimed.length ? `<div class="vault-trophies"><span class="vt-head">🏆 Claimed rewards</span><div>${claimed.map(v => `<span class="vt-badge" title="Claimed ${day(v.claimed)}">✅ ${esc(v.name)}</span>`).join('')}</div></div>` : ''}`;
     const hid = Game.hiddenInfo();
     const hidden = `
       <p class="muted">Secret quests. Each one has a clue: follow it and the System reveals the quest when you get close.</p>
@@ -2820,6 +2846,8 @@ grant select, insert, update on public.saves to authenticated;`;
         }
         return;
       }
+      const vp = e.target.closest('[data-vault-preset]');
+      if (vp) { const f = vp.closest('form'); f.querySelector('[name=cost]').value = vp.dataset.vaultPreset; f.querySelectorAll('[data-vault-preset]').forEach(x => x.classList.toggle('on', x === vp)); Sound.play('click'); return; }
       const vd = e.target.closest('[data-vault-del]');
       if (vd && confirm('Remove this gift from your vault?')) { Game.removeVault(vd.dataset.vaultDel); renderAll(); }
     });

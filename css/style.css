@@ -1500,3 +1500,53 @@ body { background: radial-gradient(900px 500px at 15% -10%, #173a80 0%, transpar
 .sec-tile .st-label { font-family: 'Nunito', sans-serif; font-weight: 900; font-size: .72rem; letter-spacing: -.01em; }
 .sec-tile .st-badge { top: 2px; right: 2px; font-size: .56rem; padding: 0 .3rem; }
 .arise-cta > .shadow-art { flex: 0 0 56px; width: 56px; }
+
+/* ---------- v47: premium Gift Vault ---------- */
+.vault-wallet { display: flex; align-items: center; gap: .9rem; padding: .9rem 1rem; border-radius: 16px; margin-bottom: .6rem;
+  background: radial-gradient(circle at 12% 30%, rgba(47, 182, 255, .28), transparent 55%), linear-gradient(135deg, #0f2a5e, #0a1430 70%);
+  border: 1px solid rgba(122, 232, 255, .35); box-shadow: 0 10px 26px -14px #2fb6ff, inset 0 1px 0 rgba(255, 255, 255, .08); }
+.vw-crystal { width: 58px; height: 58px; flex: 0 0 58px; border-radius: 16px; display: grid; place-items: center; font-size: 2rem;
+  background: radial-gradient(circle, rgba(122, 232, 255, .35), rgba(47, 182, 255, .05) 70%); box-shadow: 0 0 22px rgba(47, 182, 255, .45), inset 0 0 0 1px rgba(122, 232, 255, .35); }
+.vw-crystal span { animation: crystalFloat 3s ease-in-out infinite; display: inline-block; }
+@keyframes crystalFloat { 50% { transform: translateY(-3px) rotate(4deg); } }
+.vw-main { display: grid; min-width: 0; }
+.vw-main small { font-family: var(--pixel); font-size: .55rem; letter-spacing: .14em; color: #8fd8ff; }
+.vw-main b { font-family: var(--pixel); font-size: 1.9rem; line-height: 1.2; color: #e6fbff; text-shadow: 0 0 14px #2fb6ff; }
+.vw-main span { font-size: .82rem; color: #b9c6e8; } .vw-main em { color: #fff; font-style: normal; font-weight: 800; }
+.vw-earn { display: flex; flex-wrap: wrap; gap: .3rem; margin: 0 0 .8rem; }
+.vw-earn span { font-size: .7rem; color: #9fb4e8; background: rgba(255, 255, 255, .04); border: 1px solid rgba(120, 160, 255, .16); border-radius: 999px; padding: .15rem .55rem; }
+.vw-earn b { color: #7ae8ff; }
+.vault-cards { list-style: none; padding: 0; margin: 0 0 .7rem; display: grid; gap: .55rem; }
+.vcard { position: relative; padding: .8rem .85rem .75rem; border-radius: 16px; background: linear-gradient(180deg, #111d44, #0a1330); border: 1px solid rgba(120, 160, 255, .2); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .05); }
+.vcard.ready { border-color: #7ae8ff; box-shadow: 0 0 0 1px #7ae8ff55, 0 0 24px -4px #2fb6ff99; animation: vcGlow 2.4s ease-in-out infinite; }
+@keyframes vcGlow { 50% { box-shadow: 0 0 0 1px #7ae8ff99, 0 0 32px -2px #2fb6ffcc; } }
+.vc-top { display: flex; align-items: center; gap: .65rem; }
+.vc-icon { width: 42px; height: 42px; flex: 0 0 42px; border-radius: 12px; display: grid; place-items: center; font-size: 1.4rem; background: linear-gradient(135deg, #1d3a7a, #10204a); border: 1px solid rgba(120, 160, 255, .25); }
+.vc-name { flex: 1; min-width: 0; display: grid; }
+.vc-name b { font-size: 1rem; line-height: 1.25; overflow-wrap: anywhere; }
+.vc-name small { color: var(--muted); font-size: .72rem; }
+.vc-price { flex: 0 0 auto; font-family: var(--pixel); font-size: .72rem; color: #7ae8ff; background: rgba(47, 182, 255, .1); border: 1px solid rgba(122, 232, 255, .35); border-radius: 999px; padding: .3rem .55rem; }
+.vc-del { position: absolute; top: .35rem; right: .4rem; width: 22px; height: 22px; border-radius: 50%; border: 0; background: transparent; color: #5a6a9a; font-size: .75rem; cursor: pointer; opacity: .7; }
+.vc-del:hover, .vc-del:focus-visible { color: #ff8a8a; background: rgba(255, 74, 74, .12); opacity: 1; }
+.vcard .vc-price { margin-right: 1.1rem; }
+.vc-bar { height: 10px; margin: .65rem 0 .35rem; border-radius: 999px; background: #060c22; border: 1px solid rgba(120, 160, 255, .18); overflow: hidden; }
+.vc-bar .fill { height: 100%; min-width: 6px; border-radius: 999px; background: linear-gradient(90deg, #2fb6ff, #7ae8ff); box-shadow: 0 0 10px #2fb6ff; transition: width .8s cubic-bezier(.2, .8, .2, 1); }
+.vc-foot { display: flex; justify-content: space-between; font-size: .74rem; color: var(--muted); } .vc-foot b { color: #e6fbff; }
+.vcard.ready .vc-foot span:last-child { color: #7ae8ff; font-weight: 800; }
+.vc-claim { margin-top: .6rem; }
+.vault-empty { text-align: center; color: var(--muted); padding: 1rem; border: 1px dashed rgba(120, 160, 255, .25); border-radius: 14px; margin: 0 0 .7rem; }
+.vault-add { border-radius: 14px; border: 1px dashed rgba(122, 232, 255, .35); background: rgba(47, 182, 255, .04); }
+.vault-add > summary { list-style: none; cursor: pointer; padding: .75rem .9rem; font-weight: 800; color: #9be0ff; display: flex; align-items: center; gap: .5rem; }
+.vault-add > summary::-webkit-details-marker { display: none; }
+.vault-add > summary span { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: rgba(122, 232, 255, .15); }
+.vault-add[open] > summary { border-bottom: 1px solid rgba(120, 160, 255, .14); }
+.va-form { display: grid; gap: .6rem; padding: .8rem .9rem .9rem; }
+.va-form > input, .va-price input { padding: .65rem .75rem; border-radius: 12px; border: 1.5px solid var(--line); background: #08112a; color: var(--text); font: inherit; min-width: 0; }
+.va-price { display: grid; grid-template-columns: repeat(4, 1fr) 70px; gap: .35rem; align-items: stretch; }
+.va-label { grid-column: 1 / -1; font-size: .72rem; color: var(--muted); font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
+.va-chip { display: grid; justify-items: center; gap: .05rem; padding: .4rem .2rem; border-radius: 12px; border: 1.5px solid var(--line); background: #0a1430; color: var(--text); font: inherit; cursor: pointer; }
+.va-chip b { font-size: .78rem; } .va-chip small { font-size: .62rem; color: var(--muted); }
+.va-chip.on { border-color: #7ae8ff; background: rgba(47, 182, 255, .14); box-shadow: 0 0 12px -2px #2fb6ff88; }
+.vault-trophies { margin-top: .8rem; } .vt-head { display: block; font-size: .72rem; color: var(--muted); font-weight: 800; letter-spacing: .06em; text-transform: uppercase; margin-bottom: .35rem; }
+.vault-trophies > div { display: flex; flex-wrap: wrap; gap: .3rem; }
+.vt-badge { font-size: .75rem; padding: .2rem .55rem; border-radius: 999px; background: rgba(34, 197, 94, .1); border: 1px solid rgba(34, 197, 94, .35); color: #b6f5c8; }
