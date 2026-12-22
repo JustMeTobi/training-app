@@ -121,12 +121,12 @@ const ShopArt = (() => {
       if (['shield', 'epic', 'crate'].includes(id)) glint(g, t, 0, 32);
       g.forEach((row, y) => row.forEach((col, x) => { if (col) { ctx.fillStyle = col; ctx.fillRect(t * N + x, y, 1, 1); } }));
     }
-    return (cache[id] = { u: c.toDataURL(), n: FR, w: N });
+    return (cache[id] = { canvas: c, n: FR, w: N });
   }
-  /* The picture as an SVG (same sprite-strip trick as the hero), or '' if there's none for that id. */
+  /* The picture as an SVG (same animated frames as the hero), or '' if there's none for that id. */
   function svg(id, ms = 260) {
     const s = strip(id); if (!s) return '';
-    return `<svg viewBox="0 0 ${N} ${N}" class="shop-px" aria-hidden="true"><svg width="${N}" height="${N}" viewBox="0 0 ${N} ${N}" overflow="hidden"><image class="px-strip" x="0" y="0" href="${s.u}" width="${N * s.n}" height="${N}">${pxAnim(s.n, N, ms)}</image></svg></svg>`;
+    return `<svg viewBox="0 0 ${N} ${N}" class="shop-px" aria-hidden="true">${pxFrames(s, ms)}</svg>`;
   }
   return { svg, ids: Object.keys(DRAW) };
 })();

@@ -1334,11 +1334,9 @@ body { background: radial-gradient(900px 500px at 15% -10%, #173a80 0%, transpar
   background: linear-gradient(135deg, #ffb35c, #ff7a18 55%, #e0560a) !important; box-shadow: 0 6px 18px -4px #ff7a18aa, inset 0 1px 0 rgba(255, 255, 255, .45) !important; }
 .sec-bar:not(.glided) .sec-glider, .lt-bar:not(.glided) .lt-glider, .tabs:not(.glided) .tabs-glider { opacity: 0; }
 
-/* ---------- v39: pixel-art hero and enemies (sprite strips inside SVG) ---------- */
-.px-strip { image-rendering: pixelated; }
-@keyframes pxStrip { from { transform: translateX(0); } to { transform: translateX(calc(var(--fw) * var(--n) * -1px)); } }
+/* ---------- v39: pixel-art hero and enemies (animated frames inside SVG) ---------- */
+.px-img { image-rendering: pixelated; }
 .hero-svg.hero-px, .enemy-svg.px-foe { animation: none; overflow: visible; }
-.px-frame { overflow: hidden; }
 .arena-enemy { width: 45%; max-width: 202px; right: 3%; bottom: 3%; }
 .arena-enemy.wide { width: 52%; max-width: 236px; right: 1%; }
 .arena-enemy.down .px-foe, .arena-enemy[class*="die-"] .px-foe { filter: none; transform: none; opacity: 1; animation: none; }

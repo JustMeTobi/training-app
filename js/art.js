@@ -377,22 +377,22 @@ const Art = (() => {
     if (weapon) sp.weapon = weaponOf(weapon);
     return sp;
   }
-  /* Sprite strips are cached as data URLs; the same look + gear is only drawn once. */
+  /* Sprite strips are cached; the same look + gear is only drawn once. */
   const STRIPS = new Map();
   function heroStrip(sp, anim) {
     const key = anim + JSON.stringify(sp);
     let s = STRIPS.get(key);
     if (!s) {
       const r = PH.strip(sp, anim);
-      s = { u: r.canvas.toDataURL(), n: r.n, w: r.w, h: r.h };
+      s = { canvas: r.canvas, n: r.n, w: r.w, h: r.h };
       STRIPS.set(key, s);
       if (STRIPS.size > 80) STRIPS.delete(STRIPS.keys().next().value);
     }
     return s;
   }
-  /* A strip as a nested SVG: the image slides one frame at a time (CSS steps), the frame box clips it. */
+  /* An animated sprite at x, y, drawn k units per pixel. */
   function pxFrame(s, x, y, k, ms, once = false) {
-    return `<svg class="px-frame" x="${x}" y="${y}" width="${s.w * k}" height="${s.h * k}" viewBox="0 0 ${s.w} ${s.h}" overflow="hidden"><image class="px-strip" x="0" y="0" href="${s.u}" width="${s.w * s.n}" height="${s.h}" preserveAspectRatio="none">${pxAnim(s.n, s.w, ms, once)}</image></svg>`;
+    return `<g class="px-frame" transform="translate(${x} ${y}) scale(${k})">${pxFrames(s, ms, once)}</g>`;
   }
   const HERO_SPECS = new Map();
   let heroSeq = 0;

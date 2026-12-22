@@ -36,7 +36,7 @@ QuestFit is a gamified workout and daily-task app in the style of *Solo Leveling
 
 ## Pixel art rules
 
-- Every sprite strip is animated with SVG `<animate>` through `pxAnim()` in `pixelhero.js`. **Don't** animate a strip with a CSS transform. Some Android browsers then show the whole strip at once, so you see duplicated characters.
+- Every animation frame is its own `<image>`, and SVG `<animate>` shows one at a time (`pxFrames()` in `pixelhero.js`). **Don't** slide a strip behind a crop window (nested `<svg>`, clip or CSS transform). Some phone browsers resize or ignore the window, so you see extra or shrunken characters.
 - Everything uses the same pixel size, a 1px dark outline (`#1a1028`) and light from the top-left.
 
 ## Shipping a change

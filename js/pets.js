@@ -342,7 +342,7 @@ const PP = (() => {
     const set = ANIMS[anim], c = document.createElement('canvas'); c.width = FW * set.length; c.height = FH;
     const ctx = c.getContext('2d');
     set.forEach((st, i) => frame(id, form, st, i, acc).forEach((row, y) => row.forEach((col, x) => { if (col) { ctx.fillStyle = col; ctx.fillRect(i * FW + x, y, 1, 1); } })));
-    const r = { canvas: c, u: c.toDataURL(), n: set.length, w: FW, h: FH };
+    const r = { canvas: c, n: set.length, w: FW, h: FH };
     cache.set(k, r); return r;
   }
   return { strip, PETS, ACC, FW, FH };
@@ -355,7 +355,7 @@ const PetArt = (() => {
   const formOf = (lv) => (lv >= 10 ? 2 : lv >= 5 ? 1 : 0);
   function draw(id, lv = 1, { sleeping = false, acc = null, cls = '' } = {}) {
     const s = PP.strip(PP.PETS[id] ? id : 'dog', formOf(lv), sleeping ? 'sleep' : 'idle', acc && PP.ACC[acc] ? acc : null);
-    return `<g class="pet-px ${cls}"><svg class="px-frame" width="${s.w}" height="${s.h}" viewBox="0 0 ${s.w} ${s.h}" overflow="hidden"><image class="px-strip" x="0" y="0" href="${s.u}" width="${s.w * s.n}" height="${s.h}" preserveAspectRatio="none">${pxAnim(s.n, s.w, sleeping ? 700 : 170)}</image></svg></g>`;
+    return `<g class="pet-px ${cls}">${pxFrames(s, sleeping ? 700 : 170)}</g>`;
   }
   function svg(id, lv = 1, opts = {}) {
     return `<svg viewBox="0 1 40 34" class="pet-svg" aria-hidden="true">${draw(id, lv, opts)}</svg>`;

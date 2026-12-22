@@ -4,13 +4,28 @@
    Frames are 64x96 (attack 96x96 so the weapon fits). The feet stand on row 91. */
 'use strict';
 
-/* Sprite strips are animated by stepping the image's x with SVG <animate> (not CSS transforms): some phone
-   browsers let a CSS-animated image escape its frame's clip, which showed several copies of a character. */
-function pxAnim(n, w, ms, once = false) {
-  if (n < 2) return '';
-  try { if (window.matchMedia('(prefers-reduced-motion: reduce)').matches && !once) return ''; } catch { /* ignore */ }
-  const vals = Array.from({ length: n }, (_, i) => -i * w).join(';');
-  return `<animate attributeName="x" calcMode="discrete" values="${vals}" dur="${n * ms}ms" ${once ? 'begin="indefinite" fill="remove"' : 'repeatCount="indefinite"'}/>`;
+/* Every animation frame is its own picture, and SVG <animate> shows one at a time. Nothing is cropped, so no
+   browser can show the neighbouring frames. (Before, one wide strip slid behind a nested <svg> window. Browsers
+   that apply CSS sizes to nested SVGs stretched that window, which showed extra or shrunken characters.) */
+function pxCut(s) {
+  if (s.frames) return s.frames;
+  s.frames = Array.from({ length: s.n }, (_, i) => {
+    const c = document.createElement('canvas'); c.width = s.w; c.height = s.canvas.height;
+    c.getContext('2d').drawImage(s.canvas, -i * s.w, 0);
+    return c.toDataURL();
+  });
+  return s.frames;
+}
+/* The frames of a strip as SVG images, w x h units each. once: play one time, started by pxStart(). */
+function pxFrames(s, ms, once = false) {
+  const h = s.canvas.height, n = s.n;
+  let still = n < 2;
+  try { if (!once && window.matchMedia('(prefers-reduced-motion: reduce)').matches) still = true; } catch { /* ignore */ }
+  return pxCut(s).slice(0, still ? 1 : n).map((u, i) => {
+    const vals = Array.from({ length: n }, (_, k) => (k === i ? 'visible' : 'hidden')).join(';');
+    const anim = still ? '' : `<animate attributeName="visibility" calcMode="discrete" values="${vals}" dur="${n * ms}ms" ${once ? 'begin="indefinite" fill="freeze"' : 'repeatCount="indefinite"'}/>`;
+    return `<image class="px-img" href="${u}" width="${s.w}" height="${h}" visibility="${i ? 'hidden' : 'visible'}">${anim}</image>`;
+  }).join('');
 }
 /* Start the one-off animations inside an element that was just put on screen. */
 function pxStart(el) { el.querySelectorAll('animate[begin="indefinite"]').forEach(a => { try { a.beginElement(); } catch { /* ignore */ } }); }

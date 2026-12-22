@@ -501,7 +501,7 @@ const PF = (() => {
     const W = F.W || 96, H = F.H || 96, c = document.createElement('canvas'); c.width = W * set.length; c.height = H;
     const ctx = c.getContext('2d');
     set.forEach((st, i) => frame(slug, st, i).forEach((row, y) => row.forEach((col, x) => { if (col) { ctx.fillStyle = col; ctx.fillRect(i * W + x, y, 1, 1); } })));
-    return (cache[k] = { canvas: c, u: c.toDataURL(), n: set.length, w: W, h: H });
+    return (cache[k] = { canvas: c, n: set.length, w: W, h: H });
   }
   const bcache = {};
   /* Tight box around the idle animation (all frames), for small previews. */
