@@ -34,6 +34,14 @@ QuestFit is a gamified workout and daily-task app in the style of *Solo Leveling
 | `js/icons.js` | Swaps common emojis in the UI for pixel icons automatically. |
 | `js/cloud*.js`, `supabase/` | Optional cloud sync and push reminders through Supabase. The edge function `send-reminders` loads `taunts.js` from Pages. |
 
+## Security rules
+
+- Logins are handled by Supabase only. Never store, log or show passwords, and never put an email address in the friends' hero card.
+- The repo is public: only the anon key may be in it. Never the service role key, the push private key or the cron token.
+- Every table needs row-level security with "own rows only" rules, and no access for `anon`.
+- Text from players goes through `esc()`, and friends' cards through `cleanCard()`.
+- `index.html` has a Content-Security-Policy. No inline scripts or `onclick=`. A new outside address, a new Supabase project or a new library version (also `LIB_HASH` in `cloud.js`) must be updated there.
+
 ## Pixel art rules
 
 - Every animation frame is its own `<image>`, and SVG `<animate>` shows one at a time (`pxFrames()` in `pixelhero.js`). **Don't** slide a strip behind a crop window (nested `<svg>`, clip or CSS transform). Some phone browsers resize or ignore the window, so you see extra or shrunken characters.

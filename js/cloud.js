@@ -6,6 +6,8 @@
 
 const Cloud = (() => {
   const LIB = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js';
+  // Fingerprint of that exact file: the browser refuses to run it if even one byte was changed.
+  const LIB_HASH = 'sha384-0w2KAL2YHP6wKOkUDzkCDGgVvfmHnj02DHeQ6XcHOgTfFsGyonKOpShMH1x6nk9o';
   const CFG_KEY = 'questfit.cloud.cfg';
   const SYNC_KEY = 'questfit.cloud.lastSync';
   let client = null, user = null, status = 'off', lastError = '', pushTimer = null, busy = false;
@@ -36,7 +38,7 @@ const Cloud = (() => {
     if (window.supabase && window.supabase.createClient) return Promise.resolve();
     return new Promise((res, rej) => {
       const s = document.createElement('script');
-      s.src = LIB; s.async = true;
+      s.src = LIB; s.integrity = LIB_HASH; s.crossOrigin = 'anonymous'; s.async = true;
       s.onload = () => res(); s.onerror = () => rej(new Error('Could not load the sync library (are you offline?)'));
       document.head.appendChild(s);
     });
