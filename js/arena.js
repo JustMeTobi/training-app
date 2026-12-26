@@ -196,7 +196,7 @@ const Arena = (() => {
   }
 
   /* One quest = one attack: run in, strike with the equipped weapon, enemy reels, run back. */
-  function attack({ damage = 100, crit = false, combo = 1 }) {
+  function attack({ damage = 100, foeHit = null, crit = false, combo = 1 }) {
     return queue(async () => {
       if (!el || !el.isConnected) return;
       const { base, color } = weaponInfo();
@@ -220,10 +220,31 @@ const Arena = (() => {
         spawn('move-banner', {}, `<span>${Anime.moveName()}</span>`, 1500);
         Anime.vibrate([40, 30, 70]);
       } else Anime.vibrate(25);
-      spawn(`arena-dmg ${crit ? 'crit' : ''}`, {}, `${crit ? 'CRIT! ' : ''}-${damage}`, 1100);
+      // Workouts take HP, tasks break armor. Extra quests only hurt the weekly boss, so they show that number.
+      const shown = foeHit && foeHit.hp > 0 ? foeHit.hp : foeHit && foeHit.armor ? 0 : damage;
+      if (shown) spawn(`arena-dmg ${crit ? 'crit' : ''}`, {}, `${crit ? 'CRIT! ' : ''}-${shown}`, 1100);
+      if (foeHit && foeHit.armor) {
+        spawn('arena-dmg armor', {}, foeHit.broke ? '🛡️ BROKEN!' : '🛡️ CRACK!', 1200);
+        for (let i = 0; i < (foeHit.broke ? 10 : 5); i++) spawn('fx-debris', { '--dx': `${Math.round((Math.random() - 0.5) * 100)}px`, '--dy': `${-15 - Math.round(Math.random() * 45)}px`, background: i % 2 ? '#9fd4ff' : '#5b7fb5', 'animation-delay': `${i * 20}ms` }, '', 800);
+      }
       await wait(crit ? 420 : 260);
       heroEl.classList.remove('run');
       await wait(320);
+    });
+  }
+
+  /* The enemy attacks you: it leaps over, hits, and jumps back. */
+  function foeStrike(damage) {
+    return queue(async () => {
+      if (!el || !el.isConnected) return;
+      el.style.setProperty('--run', `${Math.round(el.clientWidth * 0.33)}px`);
+      cls(enemyEl, 'pounce', 900);
+      Sound.play('whoosh');
+      await wait(380);
+      cls(heroEl, 'struck', 500);
+      Sound.play('hurt'); Anime.vibrate([60, 40, 60]);
+      spawn('arena-dmg on-hero', {}, `-${damage}`, 1200);
+      await wait(700);
     });
   }
 
@@ -285,5 +306,5 @@ const Arena = (() => {
   }
   function hideBubble() { clearInterval(typingTimer); if (bubbleEl) bubbleEl.hidden = true; }
 
-  return { petSay, petMove, heal, mount, update, attack, defeat, monster, say, hideBubble, whenIdle, isBusy };
+  return { petSay, petMove, heal, mount, update, attack, foeStrike, defeat, monster, say, hideBubble, whenIdle, isBusy };
 })();

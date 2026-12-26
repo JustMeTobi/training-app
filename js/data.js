@@ -53,6 +53,11 @@ const EFFORTS = {
 };
 
 /* Water counter: a daily goal of 2 liters. One tap on + is 100 ml, a glass is 250 ml. */
+/* Battle rules.
+   armorShare: how much weaker workouts are while the enemy's armor is whole (tasks break the armor).
+   anger: how hard the enemy hits after 0, 1, 2+ lost days in a row. wound: max HP lost per lost day.
+   noon*: the enemy strikes early if nothing is done by that hour, for a part of its normal attack. */
+const BATTLE = { armorShare: 0.5, anger: [1, 1.5, 2], wound: 0.1, maxWounds: 3, healWins: 2, noonHour: 12, noonHit: 0.25 };
 const WATER = { goal: 2000, step: 100, glass: 250, max: 10000, quest: 'Drink 2 liters of water' };
 
 const DEFAULT_TASKS = [

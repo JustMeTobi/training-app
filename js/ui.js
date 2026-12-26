@@ -93,6 +93,7 @@
     const rank = Game.rankFor(info.level);
     const hpMax = Game.heroMaxHP();
     const hpPct = Math.max(0, Math.min(1, s.hero.hp / hpMax));
+    const bi = Game.battleInfo(), woundPct = bi.wounds * BATTLE.wound * 100;
     const canPotion = s.consumables.potion > 0 && s.hero.hp < hpMax;
     $('#hero-card').innerHTML = `
       <div class="hero-art ${hpPct < 0.3 ? 'hurt' : ''}" id="hero-art">${Art.hero(s, info.level, { mood: hpPct < 0.3 ? 'hurt' : 'normal' })}</div>
@@ -103,8 +104,9 @@
         <div class="bar-label"><span>XP</span><span><b id="xp-num">${fmt(info.into)}</b> / ${fmt(info.need)}</span></div>
         <div class="bar xp-bar" id="xp-bar"><div class="fill" style="width:${(info.pct * 100).toFixed(1)}%"></div></div>
         <div class="bar-label"><span>HP</span><span>${Math.max(0, s.hero.hp)} / ${hpMax}</span></div>
-        <div class="bar hp-bar ${hpPct < 0.3 ? 'low' : ''}"><div class="fill" style="width:${(hpPct * 100).toFixed(1)}%"></div></div>
+        <div class="bar hp-bar ${hpPct < 0.3 ? 'low' : ''}"><div class="fill" style="width:${(hpPct * (100 - woundPct)).toFixed(1)}%"></div>${woundPct ? `<div class="wounded" style="width:${woundPct}%"></div>` : ''}</div>
         <div class="hero-chips">
+          ${bi.wounds ? `<span class="chip chip-danger" title="Win ${BATTLE.healWins} days in a row to heal. Potions and gear can't.">🩹 Wounded: −${woundPct}% max HP · ${BATTLE.healWins - bi.healWins} win${BATTLE.healWins - bi.healWins === 1 ? '' : 's'} to heal</span>` : ''}
           <span class="chip" title="Days in a row you beat the enemy">🔥 ${s.hero.streak} day streak</span>
           ${s.sys.essence ? `<span class="chip chip-essence" title="Essence for your Gift Vault">💠 ${s.sys.essence}</span>` : ''}
           ${s.sys.job ? `<span class="chip" style="--c:${JOBS[s.sys.job].color}" title="Your job">${JOBS[s.sys.job].icon} ${JOBS[s.sys.job].name}</span>` : ''}
@@ -197,9 +199,10 @@
       card.querySelector('#arena-slot').appendChild(Arena.mount());
     }
     Arena.update(s);
-    const hp = Math.round(d.enemy.maxHp * (1 - p.pct));
+    const bi = Game.battleInfo();
+    const hp = Math.round(d.enemy.maxHp * bi.hp);
     const defeated = p.met;
-    const pct = (1 - p.pct) * 100;
+    const pct = bi.hp * 100;
     const startPct = lastEnemyPct == null ? pct : lastEnemyPct;
     lastEnemyPct = pct;
     const meter = (label, icon, got, need) => {
@@ -212,7 +215,14 @@
       ? '<span class="rest-tag sick-tag">🤒 SICK DAY</span>'
       : d.rest
       ? '<span class="rest-tag">😴 REST DAY</span>'
-      : defeated ? '<span class="defeated-tag">DEFEATED</span>' : `<span class="enemy-atk" title="Damage you take tonight if the goal isn't met">⚔️ hits for ${d.enemy.attack}</span>`;
+      : defeated ? '<span class="defeated-tag">DEFEATED</span>' : `<span class="enemy-atk" title="Damage you take tonight if the goal isn't met">${bi.mult > 1 ? `<b class="angry-tag">😡 ×${bi.mult}</b> ` : ''}⚔️ hits for ${Math.round(d.enemy.attack * bi.mult)}</span>`;
+    const armorLeft = Math.max(0, d.req.tasks - p.tasks);
+    const armorBar = !d.req.tasks ? '' : `
+        <div class="bar-label"><span>🛡️ Armor</span><span>${armorLeft ? `${armorLeft} / ${d.req.tasks}` : 'BROKEN'}</span></div>
+        <div class="armor-bar ${armorLeft ? '' : 'broken'}">${Array.from({ length: d.req.tasks }, (_, i) => `<i class="${i < armorLeft ? 'on' : ''}"></i>`).join('')}</div>`;
+    const tip = defeated || d.rest || d.sick ? '' : !armorLeft
+      ? '💥 Armor broken! Workouts hit at full power.'
+      : p.workouts >= d.req.workouts ? '📜 Finish your tasks to break the armor and finish it off.' : '📜 Tasks break the armor. Until then, workouts do less damage.';
     card.querySelector('#battle-top').innerHTML = `
       <div class="battle-head"><span class="eyebrow">Today's enemy</span>${head}</div>
       ${s.motivation.why ? `<div class="why-quote">💭 <span>“${esc(s.motivation.why)}”</span></div>` : ''}`;
@@ -222,15 +232,18 @@
         ${d.sick ? `<div class="bar-label"><span>Recovery</span><span>${Math.min(p.recovery, p.need)} / ${p.need}</span></div>
         <div class="bar recovery-bar"><div class="fill" style="width:${(p.pct * 100).toFixed(1)}%"></div></div>
         <div class="goals">${meter('Recovery quests', '💊', p.recovery, p.need)}</div>` : `
+        ${armorBar}
         <div class="bar-label"><span>Enemy HP</span><span>${hp} / ${d.enemy.maxHp}</span></div>
         <div class="bar enemy-bar"><div class="fill" id="enemy-fill" style="width:${startPct.toFixed(1)}%"></div></div>
         <div class="goals">
           ${meter('Workouts', '🏋️', p.workouts, d.req.workouts)}
           ${meter('Tasks', '📜', p.tasks, d.req.tasks)}
-        </div>`}
+        </div>
+        ${tip ? `<p class="battle-tip">${tip}</p>` : ''}`}
       </div>
       ${petMoveButton()}
       <div class="combo-meter" id="combo-meter" ${comboText() ? '' : 'hidden'}>${comboText()}</div>
+      ${bi.noonOpen ? `<div class="noon-box">⏰ <span><b>First strike at ${BATTLE.noonHour}:00</b> (−${bi.noonDamage} HP). Finish any quest before then to stop it.</span></div>` : bi.noonDmg ? `<div class="noon-box hit">💥 <span>The enemy struck at noon: <b>−${bi.noonDmg} HP</b></span></div>` : ''}
       <div class="countdown ${defeated || d.rest || d.sick ? 'safe' : ''}" title="When today's quests reset">
         <span>${defeated || d.rest || d.sick ? '🌙 New day in' : '⏳ Enemy strikes in'}</span>
         <b id="day-countdown">${countdownText()}</b>
@@ -319,6 +332,8 @@
         <div class="stakes-title">If you lose tonight</div>
         <ul>
           <li>💔 −${st.dmg} HP <small>(${Math.max(0, s.hero.hp)} → ${Math.max(0, st.hpAfter)})</small></li>
+          ${st.newWound ? `<li>🩹 A wound: −${BATTLE.wound * 100}% max HP until you win ${BATTLE.healWins} days in a row</li>` : ''}
+          ${Game.battleInfo().anger < BATTLE.anger.length - 1 ? `<li>😡 The next enemy hits harder (×${BATTLE.anger[Game.battleInfo().anger + 1]})</li>` : ''}
           ${s.hero.streak ? (st.shield ? `<li>🛡️ A streak shield will save your ${s.hero.streak}-day streak</li>` : `<li>🔥 Lose your ${s.hero.streak}-day streak</li>`) : ''}
           ${st.phoenix && st.hpAfter <= 0 ? '<li>🔥 Phoenix will save you from the knockout (1 HP left)</li>' : ''}
           ${Game.gearStats().armor ? `<li>🛡️ Armor blocks ${Game.gearStats().armor}% of the damage</li>` : ''}
@@ -537,7 +552,7 @@
   /* Exercise + amount fields shared by the add form, edit popup and link popup. */
   function exerciseFields(prefix, exId, amount, { required = false } = {}) {
     const ex = exId ? Game.exerciseInfo(exId) : null;
-    const opts = Game.allExercises().map(x => `<option value="${x.id}" ${x.id === exId ? 'selected' : ''}>${x.icon} ${esc(x.name)} (${x.unit})</option>`).join('');
+    const opts = Game.allExercises().map(x => `<option value="${x.id}" ${x.id === exId ? 'selected' : ''}>${esc(x.name)} (${x.unit})</option>`).join('');
     return `<div class="field-row ex-fields" data-prefix="${prefix}">
       <label class="field"><span>Exercise <small class="muted">(counts in your stats)</small></span>
         <select name="${prefix}exId" class="ex-select">${required ? '' : '<option value="">— Not tracked —</option>'}${opts}<option value="other" ${exId === 'other' ? 'selected' : ''}>➕ Other…</option></select></label>
@@ -1218,7 +1233,7 @@
         <label class="switch field"><input type="checkbox" id="vibrate-on" ${Anime.vibrateOn ? 'checked' : ''}><span>📳 Vibrate on hits and crits <small class="muted">(Android phones)</small></span></label>
         <label class="switch field"><input type="checkbox" id="jump-battle" ${st.jumpToBattle !== false ? 'checked' : ''}><span>🏟️ Scroll up to the battle scene when I finish a quest</span></label>
         <label class="field"><span>💬 Enemy taunts</span>
-          <select id="taunt-mode">${[['off', 'Off'], ['normal', 'Normal'], ['savage', '🔥 Savage (harsh and personal)']].map(([v, l]) => `<option value="${v}" ${(st.taunts || 'normal') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+          <select id="taunt-mode">${[['off', 'Off'], ['normal', 'Normal'], ['savage', 'Savage (harsh and personal)']].map(([v, l]) => `<option value="${v}" ${(st.taunts || 'normal') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
         <div class="field"><span>Real-life motivation</span><div><button class="btn btn-ghost" id="reasons-btn2">🎯 Edit reason, rewards & forfeit</button></div></div>
       `, { cls: 'card', open: false, elId: 'settings-card' })}
       ${fold('friends', '👥 Friends', friendsState.friends.length ? `<span class="chip">${friendsState.friends.length}</span>` : '', `<div id="friends-card">${friendsHTML()}</div>`, { cls: 'card' })}
@@ -1734,7 +1749,7 @@ grant select, insert, update on public.saves to authenticated;`;
         animate($('#hero-art'), 'attack');
         lastActivity = Date.now();
         const willDefeat = events.some(e => e.type === 'defeat');
-        (Game.state.day.sick ? Arena.heal() : Arena.attack({ damage: ev.damage, crit: ev.crit, combo: ev.combo })).then(() => {
+        (Game.state.day.sick ? Arena.heal() : Arena.attack({ damage: ev.damage, foeHit: ev.foeHit, crit: ev.crit, combo: ev.combo })).then(() => {
           if (willDefeat || Game.state.day.sick) return;
           const p = Game.progress();
           speak(ev.crit ? 'crit' : ev.combo >= 3 ? 'combo' : p.pct >= 0.66 ? 'nervous' : 'hit');
@@ -1977,11 +1992,13 @@ grant select, insert, update on public.saves to authenticated;`;
         : d.met
         ? `<li class="win">${d.rest ? '😴 Rest day done' : `🏆 You beat the ${esc(d.enemy)}`} and recovered ${d.heal} HP</li>`
         : d.rest ? '<li class="loss">😴 You skipped your light activity on rest day (no damage)</li>'
-        : `<li class="loss">💀 ${d.key === 'skipped' ? 'Skipped day — the' : 'The'} ${esc(d.enemy)} hit you for <b>${d.dmg}</b> damage${d.absorbed ? ' (half was absorbed by your pet 🫧)' : ''}</li>`).join('');
+        : `<li class="loss">💀 ${d.key === 'skipped' ? 'Skipped day — the' : 'The'} ${esc(d.enemy)} hit you for <b>${d.dmg}</b> damage${d.absorbed ? ' (half was absorbed by your pet 🫧)' : ''}${d.mult > 1 ? ` 😡 ×${d.mult} for losing again` : ''}</li>`).join('');
       modal(`
         <div class="modal-burst">🌅</div>
         <h2>A new day begins</h2>
         <ul class="report">${lines}
+          ${report.newWounds ? `<li class="loss">🩹 You're wounded: max HP is down ${Game.state.hero.wounds * BATTLE.wound * 100}%. Win ${BATTLE.healWins} days in a row to heal.</li>` : ''}
+          ${report.woundsHealed ? `<li class="win">🩹 ${BATTLE.healWins} wins in a row: your wounds are healed!</li>` : ''}
           ${report.phoenix ? '<li class="win">🔥 <b>Phoenix!</b> Your gear saved you from a knockout with 1 HP left.</li>' : ''}
           ${report.petSaved ? `<li class="win">🐦‍🔥 <b>${esc(Game.petName('phoenix'))}</b> saved your streak! (once a month)</li>` : ''}
           ${report.shieldUsed ? `<li class="win">🛡️ A streak shield saved your streak${report.shieldUsed > 1 ? ` (${report.shieldUsed} used)` : ''}!</li>` : ''}
@@ -2320,6 +2337,9 @@ grant select, insert, update on public.saves to authenticated;`;
       case 'keyOverflow': summary.push(`🗝️ Key ring full: a ${ev.rank}-rank key was sold for ${ev.gold} gold`); return true;
       case 'boxReady': summary.push('🎁 Daily Reward Box unlocked: earn more ★ before you open it'); return true;
       case 'penaltyCleared': sysWindow('[PENALTY ZONE CLEARED]', '<p>You survived. The penalty is lifted.</p>', { sys: 'SURVIVED', sound: 'victory' }); return true;
+      case 'noonHit':
+        Arena.foeStrike(ev.dmg).then(() => { speak('cocky'); sysWindow('[SURPRISE ATTACK]', `<p>It's past ${BATTLE.noonHour}:00 and no quest is done yet. The <b>${esc(Art.enemyName(ev.enemy))}</b> struck first: <b>−${ev.dmg} HP</b>.</p><p class="muted">Tomorrow, finish any quest before noon to stop it.</p>`, { sys: 'WARNING', cls: 'sys-red', sound: 'hurt', actions: '<button class="btn btn-primary" data-close>Fight back</button>' }); });
+        return true;
       case 'examStep': summary.push('📋 Exam quest done'); return true;
       case 'extractReady': setTimeout(ariseModal, 300); return true;
       case 'penaltyFailed': sysWindow('[PENALTY ZONE FAILED]', `<ul class="report">
@@ -2855,7 +2875,9 @@ grant select, insert, update on public.saves to authenticated;`;
       <h2>How QuestFit works</h2>
       <button class="btn btn-primary btn-block" id="tour-again">🧭 Show the tour</button>
       <div class="help-list">
-        ${sec('⚔️ The daily enemy', 'Finish the required number of workouts and tasks before midnight to beat today\'s enemy. You get gear, gold and +1 streak. If you don\'t, it hits you at midnight. At 0 HP you\'re knocked out: you lose XP and a piece of gear.')}
+        ${sec('⚔️ The daily enemy', 'Finish the required number of workouts and tasks before midnight to beat today\'s enemy. Tasks break its armor, workouts take its HP: with the armor broken, workouts hit twice as hard. You get gear, gold and +1 streak. If you don\'t, it hits you at midnight. At 0 HP you\'re knocked out: you lose XP and a piece of gear.')}
+        ${sec('🩹 Losing days', 'Every lost day leaves a wound: −10% max HP (30% at most). Potions and gear can\'t heal it, only 2 wins in a row can. The enemy also gets angrier: it hits ×1.5 after one lost day and ×2 after two or more. One win calms it down. Rest days and sick days are always safe.')}
+        ${sec('⏰ The noon attack', 'If you haven\'t finished any quest by 12:00, the enemy strikes early for a quarter of its normal damage. One quest of any kind stops it. It can\'t knock you out, and it never happens on rest days, sick days or your first day.')}
         ${sec('⬆️ Levels', 'Quests give XP. Each level needs a bit more XP, and higher levels need more quests per day and bigger workouts. Every 5 levels you get a skill point (Hero tab).')}
         ${sec('🔁 Habits', 'Your own quests are your habits. Set them to every day or certain weekdays. Each has its own streak and success rate, and levels up at 7, 30, 100 and 365 completions. See them in Journey → My habits.')}
         ${sec('💧 Water', 'Tap + for every 100 ml you drink, or Glass for 250 ml. Tap − to fix a mistake. At 2 liters your water quest is ticked off by itself. The counter starts again every day, and you can see older days by tapping a day in the calendar.')}
@@ -3273,7 +3295,7 @@ grant select, insert, update on public.saves to authenticated;`;
     }, true);
     window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installPrompt = e; if (Game.state) renderJourney(); });
 
-    const tick = () => { if (Game.state) { const rep = Game.ensureToday(); if (rep) { renderAll(); showReport(rep); vsIntro(); } const se = Game.systemTick(); if (se.length) { renderAll(); handleEvents(se); } checkReminder(); } };
+    const tick = () => { if (Game.state) { const rep = Game.ensureToday(); if (rep) { renderAll(); showReport(rep); vsIntro(); } const se = Game.systemTick(); if (se.length) { renderAll(); handleEvents(se); } noonCheck(); checkReminder(); } };
     setInterval(tick, 60 * 1000);
     let lastKey = Game.todayKey(), comboWas = false;
     setInterval(() => {
@@ -3298,6 +3320,18 @@ grant select, insert, update on public.saves to authenticated;`;
       if (key !== lastKey) { lastKey = key; tick(); }
     }, 1000);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) { tick(); if (Game.state && Date.now() - lastTauntAt > 30 * 60 * 1000) greet(); } });
+  }
+
+  /* The noon attack. If you're logged in, first ask the cloud whether you already did a quest on another device. */
+  let noonBusy = false, cloudReady = false;
+  async function noonCheck() {
+    if (noonBusy || !cloudReady || document.hidden || !Game.noonDue()) return;
+    noonBusy = true;
+    try {
+      if (Cloud.user()) { await Cloud.sync('noon'); if (Cloud.info().status !== 'synced') return; }
+      const ev = Game.noonStrike();
+      if (ev.length) { renderAll(); handleEvents(ev); }
+    } finally { noonBusy = false; }
   }
 
   function boot() {
@@ -3343,7 +3377,7 @@ grant select, insert, update on public.saves to authenticated;`;
   Icons.watch();
   wire();
   if (Game.load()) boot(); else onboarding();
-  Cloud.init({ onConflict: cloudConflict, onApplied: cloudApplied });
+  Cloud.init({ onConflict: cloudConflict, onApplied: cloudApplied }).then(() => { cloudReady = true; noonCheck(); });
   // Check for changes from the other device when coming back to the app, and every 2 minutes while open.
   document.addEventListener('visibilitychange', () => { if (!document.hidden) Cloud.sync('focus'); });
   setInterval(() => { if (!document.hidden) Cloud.sync('poll'); }, 2 * 60 * 1000);

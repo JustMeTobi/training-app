@@ -43,7 +43,9 @@ const Game = (() => {
   function rankFor(lv) { let r = RANKS[0]; for (const x of RANKS) if (lv >= x.level) r = x; return r; }
   function hunterRank(lv) { let r = HUNTER_RANKS[0]; for (const x of HUNTER_RANKS) if (lv >= x.level) r = x; return state && state.sys ? HUNTER_RANKS[Math.min(HUNTER_RANKS.indexOf(r), state.sys.rankIdx)] : r; }
   function nextRank(lv) { return RANKS.find(r => r.level > lv) || null; }
-  function maxHP(lv) { return 100 + (lv - 1) * 5 + (state ? state.skills.tank * 10 + gearStats().hp : 0); }
+  /* Max HP without wounds, and what is left of it: every wound takes 10% until you win 2 days in a row. */
+  function fullHP(lv) { return 100 + (lv - 1) * 5 + (state ? state.skills.tank * 10 + gearStats().hp : 0); }
+  function maxHP(lv, wounds = state ? state.hero.wounds || 0 : 0) { return Math.max(1, Math.round(fullHP(lv) * (1 - wounds * BATTLE.wound))); }
   const heroMaxHP = () => maxHP(level());
 
   function requirements(lv, diffId) {
@@ -376,7 +378,7 @@ const Game = (() => {
       done: {}, enemy,
       challenge: { ...ch, xp: Math.round(effortXP('hard', lv, diff) * 1.5), gold: 40 + lv * 3 },
       lootGiven: false, bonusXP: 0, streakCounted: false,
-      water: 0, waterAt: 0,
+      water: 0, waterAt: 0, noon: null, noonDmg: 0,
       combo: 0, lastAt: 0, swaps: 1, chest: 'closed', quick: [], quickDone: 0,
     };
     if (state.sys && state.sys.exam && !rest) state.day.exam = makeExamQuest();
@@ -442,6 +444,61 @@ const Game = (() => {
     const got = Math.min(w, day.req.workouts) + Math.min(t, day.req.tasks);
     return { workouts: w, tasks: t, pct: need ? got / need : 1, met: got >= need };
   }
+  /* What the enemy has left, both from 1 (untouched) to 0. Tasks break its armor, workouts take its HP.
+     While the armor holds, workouts only do part of their damage; the rest lands as the armor breaks.
+     So the order never matters, and it only falls when both goals are met. */
+  function foeBars(day = state.day) {
+    const p = progress(day);
+    if (day.sick) return { armor: 0, hp: 1 - p.pct };
+    const { workouts: W, tasks: T } = day.req;
+    const armor = T ? 1 - Math.min(p.tasks, T) / T : 0;
+    return { armor, hp: W ? 1 - Math.min(p.workouts, W) / W * (1 - armor * BATTLE.armorShare) : armor };
+  }
+  const angerMult = () => BATTLE.anger[Math.min(state.hero.anger || 0, BATTLE.anger.length - 1)];
+  /* A lost day leaves a wound (less max HP) and makes the enemy angrier. After a knockout it calms down. */
+  function loseDay(attack, report) {
+    const mult = angerMult(), kos = report.knockouts;
+    const dmg = damageHero(Math.max(1, Math.round(attack * mult)), report);
+    state.hero.anger = report.knockouts > kos ? 0 : (state.hero.anger || 0) + 1;
+    state.hero.healWins = 0;
+    const before = state.hero.wounds || 0;
+    state.hero.wounds = Math.min(BATTLE.maxWounds, before + 1);
+    if (state.hero.wounds > before) report.newWounds = (report.newWounds || 0) + 1;
+    state.hero.hp = Math.min(state.hero.hp, heroMaxHP());
+    return { dmg, mult };
+  }
+  /* A won day calms the enemy. Two in a row heal all wounds. Rest and sick days change nothing. */
+  function winDay(report) {
+    state.hero.anger = 0;
+    if (!state.hero.wounds) return;
+    state.hero.healWins = (state.hero.healWins || 0) + 1;
+    if (state.hero.healWins >= BATTLE.healWins) { state.hero.wounds = 0; state.hero.healWins = 0; report.woundsHealed = true; }
+  }
+
+  /* ---------- the noon attack ---------- */
+  const isRestKey = (key) => state.settings.restDay !== null && keyToDate(key).getDay() === state.settings.restDay;
+  /* Could today's enemy still strike at noon? Not on rest, sick or comeback days, or on your very first day. */
+  function noonOpen() {
+    const d = state.day;
+    return !!d && !d.noon && !d.rest && !d.sick && !d.comeback && d.key !== state.hero.created && !Object.keys(d.done).length;
+  }
+  const noonTime = () => new Date(keyToDate(state.day.key).setHours(BATTLE.noonHour, 0, 0, 0)).getTime();
+  const noonDue = () => !!state && noonOpen() && state.day.key === todayKey() && Date.now() >= noonTime();
+  const noonDamage = () => armorReduce(Math.max(1, Math.round(state.day.enemy.attack * angerMult() * BATTLE.noonHit)));
+  /* It can hurt, but never knock you out. */
+  function noonStrike() {
+    if (!noonDue()) return [];
+    const d = state.day, dmg = Math.max(0, Math.min(noonDamage(), state.hero.hp - 1));
+    state.hero.hp -= dmg;
+    d.noon = 'hit'; d.noonDmg = dmg;
+    save();
+    return [{ type: 'noonHit', dmg, enemy: d.enemy }];
+  }
+  function battleInfo() {
+    const h = state.hero;
+    return { ...foeBars(), anger: h.anger || 0, mult: angerMult(), wounds: h.wounds || 0, healWins: h.healWins || 0, fullHP: fullHP(level()), noonOpen: noonOpen() && Date.now() < noonTime(), noonAt: noonTime(), noonDamage: noonDamage(), noonDmg: state.day.noon === 'hit' ? state.day.noonDmg : 0 };
+  }
+
   function comboWindow() {
     const gs = gearStats();
     return ((gs.uniques.has('timelord') ? 30 : 15) + gs.combo) * 60 * 1000;
@@ -507,9 +564,10 @@ const Game = (() => {
     const q = key === 'c:daily' ? challengeQuest() : key.startsWith('q:') ? quickQuests().find(x => x.key === key) : quests().find(x => x.key === key);
     if (!q || q.done) return [];
     const d = state.day, events = [];
-    const lvBefore = level();
+    const lvBefore = level(), foeBefore = foeBars();
     const now = Date.now();
 
+    if (!d.noon) d.noon = 'safe';   // one finished quest is enough to stop the noon attack
     d.combo = now - d.lastAt < comboWindow() ? d.combo + 1 : 1;
     d.lastAt = now;
     state.stats.maxCombo = Math.max(state.stats.maxCombo, d.combo);
@@ -578,7 +636,9 @@ const Game = (() => {
       d.done[key].eggs.push(id);
       if (p.progress >= PET_HATCH) { p.status = 'hatched'; p.level = 1; p.xp = 0; p.mood = 70; if (!state.look.pet) state.look.pet = id; petEvents.push({ type: 'petHatch', id }); }
     }
-    events.push({ type: 'xp', amount: xp, gold, crit, critMult, combo: d.combo, kind: q.kind, damage, healed, secondWind: first, speed, halfQuick });
+    const foe = foeBars();
+    const foeHit = { hp: Math.round(d.enemy.maxHp * foeBefore.hp) - Math.round(d.enemy.maxHp * foe.hp), armor: foeBefore.armor > foe.armor, broke: foeBefore.armor > 0 && foe.armor === 0 };
+    events.push({ type: 'xp', amount: xp, gold, crit, critMult, combo: d.combo, kind: q.kind, damage, foeHit, healed, secondWind: first, speed, halfQuick });
     // A wandering monster rides along with some quick quests.
     const qq = q.quick && (d.quick || []).find(x => 'q:' + x.id === key);
     if (qq && qq.monster && !qq.monsterBeaten) {
@@ -1186,6 +1246,7 @@ const Game = (() => {
       state.hero.hp = Math.min(heroMaxHP(), state.hero.hp + heal);
       report.days.push({ key: d.key, met: p.met, enemy: d.enemy.name, heal, sick: true, dmg: 0 });
     } else if (p.met) {
+      if (!d.rest) winDay(report);
       const heal = d.rest ? Math.round(heroMaxHP() * 0.4) : Math.round(heroMaxHP() * 0.25);
       state.hero.hp = Math.min(heroMaxHP(), state.hero.hp + heal);
       report.days.push({ key: d.key, met: true, enemy: d.enemy.name, heal, rest: d.rest });
@@ -1195,8 +1256,8 @@ const Game = (() => {
     } else {
       loseStreak(report);
       const absorb = d.petBuff && d.petBuff.halfDmg ? 0.5 : 1;
-      const dmg = damageHero(Math.max(1, Math.round(d.enemy.attack * (1 - p.pct) * absorb)), report);
-      report.days.push({ key: d.key, met: false, enemy: d.enemy.name, dmg, absorbed: absorb < 1 });
+      const { dmg, mult } = loseDay(d.enemy.attack * (1 - p.pct) * absorb, report);
+      report.days.push({ key: d.key, met: false, enemy: d.enemy.name, dmg, mult, absorbed: absorb < 1 });
     }
     const missed = Math.min(3, daysBetween(d.key, today) - 1);
     const failed = state.sys ? settleSystem(d, p, report, today) : false;
@@ -1212,8 +1273,10 @@ const Game = (() => {
       logHabits(todayKey(sk), null);
       const e = makeEnemy(level(), state.hero.difficulty);
       loseStreak(report);
-      const dmg = damageHero(e.attack, report);
-      report.days.push({ key: 'skipped', met: false, enemy: e.name, dmg });
+      // Your rest day stays safe, even if you didn't open the app.
+      if (isRestKey(todayKey(sk))) { report.days.push({ key: 'skipped', met: false, enemy: e.name, dmg: 0, rest: true }); continue; }
+      const { dmg, mult } = loseDay(e.attack, report);
+      report.days.push({ key: 'skipped', met: false, enemy: e.name, dmg, mult });
     }
     state.history = state.history.slice(-400);
     return report;
@@ -1242,10 +1305,11 @@ const Game = (() => {
     const p = progress();
     const info = levelInfo(state.hero.totalXP);
     const absorb = state.day.petBuff && state.day.petBuff.halfDmg ? 0.5 : 1;
-    const dmg = p.met || state.day.rest || state.day.sick ? 0 : armorReduce(Math.max(1, Math.round(state.day.enemy.attack * (1 - p.pct) * absorb)));
-    const hpAfter = state.hero.hp - dmg;
+    const dmg = p.met || state.day.rest || state.day.sick ? 0 : armorReduce(Math.max(1, Math.round(state.day.enemy.attack * (1 - p.pct) * absorb * angerMult())));
+    const wounds = Math.min(BATTLE.maxWounds, (state.hero.wounds || 0) + 1), newWound = wounds > (state.hero.wounds || 0);
+    const hpAfter = dmg ? Math.min(state.hero.hp - dmg, maxHP(level(), wounds)) : state.hero.hp;
     const phoenix = gearStats().uniques.has('phoenix') && state.phoenixWeek !== weekKey();
-    return { dmg, hpAfter, phoenix, knockout: hpAfter <= 0 && !phoenix, xpLoss: Math.floor(info.into / 2), met: p.met, shield: state.consumables.shield > 0 };
+    return { dmg, hpAfter, newWound, phoenix, knockout: hpAfter <= 0 && !phoenix, xpLoss: Math.floor(info.into / 2), met: p.met, shield: state.consumables.shield > 0 };
   }
 
   /* ---------- motivation & settings ---------- */
@@ -1294,6 +1358,9 @@ const Game = (() => {
     // A long illness (day 4+) only asks for 1 easy recovery quest: it's about getting better, nothing else.
     d.sickNeed = d.sickDay >= LONG_SICK ? 1 : L.need;
     d.enemy.sick = true;
+    // Being sick is never punished: give back what the noon attack took.
+    if (d.noon === 'hit') { state.hero.hp = Math.min(heroMaxHP(), state.hero.hp + d.noonDmg); d.noonDmg = 0; }
+    d.noon = 'safe';
     d.combo = 0;
     save();
     return { ok: true };
@@ -1687,6 +1754,7 @@ const Game = (() => {
   function migrate(s) {
     s.version = 2;
     s.hero.gold ??= 0;
+    s.hero.wounds ??= 0; s.hero.healWins ??= 0; s.hero.anger ??= 0;
     s.consumables = { potion: 0, shield: 0, ...(s.consumables || {}) };
     s.skills = { warrior: 0, scholar: 0, tank: 0, lucky: 0, ...(s.skills || {}) };
     s.attrs = { str: 0, end: 0, dis: 0, ...(s.attrs || {}) };
@@ -1728,6 +1796,7 @@ const Game = (() => {
       const d = s.day;
       // The water quest was already ticked off before the counter existed: show it as reached.
       if (d.water == null) { const wt = s.tasks.find(t => t.water); d.water = wt && d.done['t:' + wt.id] ? WATER.goal : 0; d.waterAt = 0; }
+      if (!('noon' in d)) { d.noon = 'safe'; d.noonDmg = 0; }   // no surprise attack on the day of the update
       d.quick ??= []; d.quickDone ??= 0;
       d.combo ??= 0; d.lastAt ??= 0; d.swaps ??= 1; d.chest ??= 'closed'; d.rest ??= false; d.sick ??= null; d.recovery ??= [];
       if (!d.challenge) {
@@ -1803,7 +1872,7 @@ const Game = (() => {
     const old = state.day;
     const keepDone = Object.fromEntries(Object.entries(old.done).filter(([k]) => !k.startsWith('w:')));
     newDay(todayKey());
-    Object.assign(state.day, { done: keepDone, lootGiven: old.lootGiven, bonusXP: old.bonusXP, streakCounted: old.streakCounted, chest: old.chest, swaps: old.swaps, challenge: old.challenge, water: old.water, waterAt: old.waterAt });
+    Object.assign(state.day, { done: keepDone, lootGiven: old.lootGiven, bonusXP: old.bonusXP, streakCounted: old.streakCounted, chest: old.chest, swaps: old.swaps, challenge: old.challenge, water: old.water, waterAt: old.waterAt, noon: old.noon, noonDmg: old.noonDmg });
     save();
   }
   function rename(name) { name = String(name || '').trim().slice(0, 20); if (name) { state.hero.name = name; save(); } }
@@ -1817,7 +1886,7 @@ const Game = (() => {
     buy, shopPrice, usePotion, skillPoints, spendSkill, resetSkills, lookUnlocked, setLook, checkAchievements,
     exerciseInfo, allExercises, resolveExercise, scheduledOn, upcomingTasks, tomorrowKey, habitInfo, setNote, dayItems, weekReview, lastWeekKey,
     overloadSuggestion, acceptOverload, snoozeOverload, activePet, setPet, onSave, replaceState, detectExercise, updateTask, unlinkedWorkouts, dismissLinking, addReps,
-    waterInfo, addWater, addWaterQuest, syncWater, markDay, stakes, setMotivation, hasMotivation, setSetting, ensureToday, start, load, reset, exportData, importData,
+    foeBars, battleInfo, noonDue, noonStrike, waterInfo, addWater, addWaterQuest, syncWater, markDay, stakes, setMotivation, hasMotivation, setSetting, ensureToday, start, load, reset, exportData, importData,
     setDifficulty, rename, workoutAmount,
   };
 })();
