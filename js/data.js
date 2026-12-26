@@ -53,6 +53,21 @@ const EFFORTS = {
 };
 
 /* Water counter: a daily goal of 2 liters. One tap on + is 100 ml, a glass is 250 ml. */
+/* The "What's new" timeline, newest first. Each player sees new entries once, the next time they open the app.
+   To announce a change: add an entry at the top with a new id. Never reuse or change an old id. */
+const UPDATES = [
+  { id: 'battle-rules', date: '2026-12-26', icon: '🛡️', title: 'Battles got smarter', items: [
+    'Enemies wear armor. Tasks break it, then workouts hit twice as hard.',
+    'A lost day leaves a wound: less max HP until you win 2 days in a row.',
+    'Lose again and the enemy gets angrier and hits harder.',
+    'No quest done by 12:00? The enemy strikes early.'] },
+  { id: 'pixel-icons', date: '2026-12-26', icon: '🎨', title: 'Pixel icons everywhere', items: ['About 150 new hand-drawn icons replace the emojis.'] },
+  { id: 'water', date: '2026-12-26', icon: '💧', title: 'Water counter', items: ['Tap + for every 100 ml. At 2 liters your water quest is done.'] },
+  { id: 'friends', date: '2026-12-19', icon: '👥', title: 'Friends', items: ['Add friends with a code and compare your week on the leaderboard.'] },
+  { id: 'looks', date: '2026-12-19', icon: '👀', title: 'New looks', items: ['Redrawn hair, beards and glasses, plus 6 eye shapes and 12 eye colors.'] },
+  { id: 'system', date: '2026-12-18', icon: '🌀', title: 'The System', items: ['Gates, a Shadow Army, rank exams, hidden quests and the Gift Vault.'] },
+  { id: 'pixel-art', date: '2026-12-18', icon: '👾', title: 'New pixel art', items: ['Your hero, all enemies, pets and gear were redrawn.'] },
+];
 /* Battle rules.
    armorShare: how much weaker workouts are while the enemy's armor is whole (tasks break the armor).
    anger: how hard the enemy hits after 0, 1, 2+ lost days in a row. wound: max HP lost per lost day.

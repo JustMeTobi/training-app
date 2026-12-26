@@ -1709,3 +1709,16 @@ body { background: radial-gradient(900px 500px at 15% -10%, #173a80 0%, transpar
 .arena-hero.struck { animation: heroStruck .5s ease-out; }
 @keyframes heroStruck { 0% { filter: brightness(3) saturate(0); } 25% { transform: translateX(-12px) rotate(-5deg); } 60% { transform: translateX(5px); filter: none; } 100% { transform: none; } }
 @media (prefers-reduced-motion: reduce) { .arena-enemy.pounce, .arena-hero.struck { animation: none; } }
+
+/* ===== What's new timeline ===== */
+.news { list-style: none; margin: .9rem 0 0; padding: 0; text-align: left; }
+.news li { position: relative; display: grid; grid-template-columns: 40px 1fr; gap: .8rem; padding-bottom: 1.1rem; animation: rise .4s ease-out backwards; animation-delay: calc(var(--i) * 90ms); }
+.news li:not(:last-child)::before { content: ''; position: absolute; left: 19px; top: 40px; bottom: 0; width: 2px; background: var(--line); }
+.news-dot { width: 40px; height: 40px; display: grid; place-items: center; font-size: 1.25rem; border-radius: 8px; background: #08112a; border: 2px solid var(--line); }
+.news li.new .news-dot { border-color: var(--gold); box-shadow: 0 0 12px #ff9a3c66; }
+.news small { display: block; color: var(--muted); font-weight: 700; font-size: .72rem; }
+.news em { font-style: normal; margin-left: .35rem; padding: .05rem .4rem; border-radius: 4px; background: var(--gold); color: #1a1028; font-weight: 900; }
+.news b { display: block; font-size: 1rem; }
+.news p { margin: .25rem 0 0; font-size: .85rem; line-height: 1.4; color: #cfdcf7; }
+.news-old summary { cursor: pointer; padding: .4rem; color: var(--muted); font-size: .85rem; font-weight: 800; }
+@media (prefers-reduced-motion: reduce) { .news li { animation: none; } }

@@ -52,4 +52,5 @@ QuestFit is a gamified workout and daily-task app in the style of *Solo Leveling
 1. Run `node --check` on each changed JS file.
 2. Test in Chromium with Playwright (it's preinstalled): serve the repo with `python3 -m http.server` and go through onboarding.
 3. Bump `VERSION` in `sw.js` (e.g. `questfit-v46` → `v47`). Otherwise phones keep the old cached files.
-4. Commit, then push to the claude branch and to `main`.
+4. If players should know about the change (new features, changed rules, a new look; not small fixes), add a short entry at the top of `UPDATES` in `js/data.js` with a new `id`. It pops up once for everyone as "What's new". Unsure? Ask the owner.
+5. Commit, then push to the claude branch and to `main`.

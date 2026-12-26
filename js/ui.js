@@ -2824,6 +2824,32 @@ grant select, insert, update on public.saves to authenticated;`;
   }
 
   /* ================= help & tour ================= */
+  /* ---------- What's new ----------
+     A timeline of updates that opens by itself once per update. What was seen is remembered on this device only,
+     so showing it never touches the save or the cloud. */
+  const NEWS_KEY = 'questfit.newsSeen';
+  function markNewsSeen() { try { localStorage.setItem(NEWS_KEY, UPDATES[0].id); } catch { /* ignore */ } }
+  function unseenUpdates() {
+    let seen = null;
+    try { seen = localStorage.getItem(NEWS_KEY); } catch { return []; }   // can't remember it: don't show it every time
+    const i = UPDATES.findIndex(u => u.id === seen);
+    return i >= 0 ? UPDATES.slice(0, i) : UPDATES.filter(u => u.date === UPDATES[0].date);
+  }
+  function newsModal(fresh, onClose) {
+    const day = (k) => Game.keyToDate(k).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+    const row = (u, i) => `<li class="${fresh.includes(u) ? 'new' : ''}" style="--i:${i}"><span class="news-dot">${u.icon}</span>
+      <div><small>${day(u.date)}${fresh.includes(u) ? ' <em>NEW</em>' : ''}</small><b>${esc(u.title)}</b>${u.items.map(t => `<p>${esc(t)}</p>`).join('')}</div></li>`;
+    const top = fresh.length ? fresh : UPDATES.slice(0, 3), old = UPDATES.filter(u => !top.includes(u));
+    modal(`<h2>What's new</h2>
+      <ol class="news">${top.map(row).join('')}</ol>
+      ${old.length ? `<details class="news-old"><summary>Earlier updates</summary><ol class="news">${old.map(row).join('')}</ol></details>` : ''}
+      <div class="modal-actions"><button class="btn btn-primary" data-close>Got it</button></div>`, { sys: 'UPDATE', cls: 'news-modal', onClose });
+  }
+  function showNews() {
+    if (!unseenUpdates().length) return;
+    enqueueModal((done) => { Sound.play('bell'); newsModal(unseenUpdates(), () => { markNewsSeen(); done(); }); });
+  }
+
   const TOUR_KEY = 'questfit.tourDone';
   const TOUR = [
     { sel: '#arena', title: 'Your battle', text: 'This is you and today\'s enemy. Every quest you finish makes your hero attack. Beat the enemy by finishing your daily goal before midnight!' },
@@ -2874,6 +2900,7 @@ grant select, insert, update on public.saves to authenticated;`;
       <div class="modal-burst">❓</div>
       <h2>How QuestFit works</h2>
       <button class="btn btn-primary btn-block" id="tour-again">🧭 Show the tour</button>
+      <button class="btn btn-ghost btn-block" id="news-again">🎁 What's new</button>
       <div class="help-list">
         ${sec('⚔️ The daily enemy', 'Finish the required number of workouts and tasks before midnight to beat today\'s enemy. Tasks break its armor, workouts take its HP: with the armor broken, workouts hit twice as hard. You get gear, gold and +1 streak. If you don\'t, it hits you at midnight. At 0 HP you\'re knocked out: you lose XP and a piece of gear.')}
         ${sec('🩹 Losing days', 'Every lost day leaves a wound: −10% max HP (30% at most). Potions and gear can\'t heal it, only 2 wins in a row can. The enemy also gets angrier: it hits ×1.5 after one lost day and ×2 after two or more. One win calms it down. Rest days and sick days are always safe.')}
@@ -2890,6 +2917,7 @@ grant select, insert, update on public.saves to authenticated;`;
         ${sec('🔄 Sync', 'Use cloud sync (Journey → Cloud sync) to keep your phone and computer in sync, or a sync code / backup file.')}
       </div>
       <div class="modal-actions"><button class="btn btn-ghost" data-close>Close</button></div>`);
+    md.root.querySelector('#news-again').addEventListener('click', () => newsModal([]));
     md.root.querySelector('#tour-again').addEventListener('click', () => { md.close(); setTimeout(startTour, 100); });
   }
 
@@ -2957,6 +2985,7 @@ grant select, insert, update on public.saves to authenticated;`;
       e.preventDefault();
       Game.start(new FormData(e.target).get('name'), chosen, look);
       m.close();
+      markNewsSeen();   // everything is new to a new player
       boot();
       reasonsModal(true, () => { let seen = false; try { seen = !!localStorage.getItem(TOUR_KEY); } catch { /* ignore */ } if (!seen) setTimeout(startTour, 300); });
     });
@@ -3344,6 +3373,7 @@ grant select, insert, update on public.saves to authenticated;`;
     handleEvents(Game.checkAchievements());
     handleEvents([...Game.systemTick(), ...Game.checkHidden()]);
     linkWorkoutsModal();
+    showNews();
     checkReminder();
     lastActivity = Date.now();
     setTimeout(greet, 900);
