@@ -57,6 +57,7 @@ Open `index.html` in a browser, or host it free on **GitHub Pages** (Settings �
 **Habits**
 - 📅 **Weekday quests:** your own quests can repeat every day, on certain weekdays (e.g. Gym on Mon/Wed/Fri) or today only.
 - 🔥 **Streaks per habit** with a 30-day success rate, and **habit levels** (🥉 7, 🥈 30, 🥇 100, 💎 365 completions). See Journey → My habits.
+- 💧 **Water counter:** tap + for every 100 ml (or Glass for 250 ml) and watch the bottle fill up. At 2 liters your water quest is ticked off by itself.
 - 📝 **Notes** on finished quests; tap a day in the calendar to see what you did and your notes.
 - 📊 **Weekly review** every Monday: wins, quests, top exercises, perfect habits, and tips for habits that slipped.
 - 💪 **Progressive overload:** after doing a workout 10 times at the same amount, the app suggests a little more (you decide).

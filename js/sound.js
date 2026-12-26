@@ -102,6 +102,8 @@ const Sound = (() => {
     },
     buy() { tone(1047, 0, 0.06, { vol: 0.08 }); tone(1568, 0.06, 0.06, { vol: 0.08 }); tone(2093, 0.12, 0.2, { type: 'triangle', vol: 0.08 }); },
     potion() { for (let i = 0; i < 5; i++) tone(400 + i * 120, i * 0.05, 0.08, { type: 'sine', vol: 0.1, slide: 200 }); },
+    // One sip of water: a soft bloop that gets higher as the bottle fills (0 to 1)
+    water(p = 0) { tone(300 + p * 320, 0, 0.09, { type: 'sine', vol: 0.12, slide: 180 }); tone(520 + p * 420, 0.07, 0.1, { type: 'sine', vol: 0.08, slide: 160 }); },
     swap() { tone(523, 0, 0.07, { type: 'triangle', vol: 0.09 }); tone(784, 0.07, 0.1, { type: 'triangle', vol: 0.09 }); },
     blip() { tone(520 + Math.random() * 240, 0, 0.035, { type: 'square', vol: 0.025 }); },
     whoosh() { noise(0, 0.14, 0.06); tone(300, 0, 0.12, { type: 'sine', vol: 0.03, slide: 400 }); },

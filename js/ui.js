@@ -382,7 +382,7 @@
         <span class="check" aria-hidden="true">✓</span>
         <div class="q-body"><div class="q-title">${q.icon} ${esc(q.title)}</div><div class="q-detail">${detail}${q.crit ? ' · <b class="crit-tag">💥 CRIT</b>' : ''}</div>${noteOf(q.key) ? `<div class="q-note">📝 ${esc(noteOf(q.key))}</div>` : ''}</div>
         <span class="xp-chip earned">+${q.awarded} XP</span>
-        <span class="done-actions"><button class="note-btn" data-note="${q.key}" aria-label="Add a note to ${esc(q.title)}" title="Add a note">📝</button><button class="undo-btn" data-undo="${q.key}" aria-label="Undo ${esc(q.title)}">Undo</button></span>
+        <span class="done-actions"><button class="note-btn" data-note="${q.key}" aria-label="Add a note to ${esc(q.title)}" title="Add a note">📝</button>${q.water ? '' : `<button class="undo-btn" data-undo="${q.key}" aria-label="Undo ${esc(q.title)}">Undo</button>`}</span>
       </li>`;
     }
     const d = Game.state.day;
@@ -403,8 +403,68 @@
     </li>`;
   }
 
+  /* ---------- water counter ---------- */
+  const liters = (ml) => `${(ml / 1000).toFixed(ml % 100 ? 2 : 1)} L`;
+  const amountText = (ml) => ml < 1000 ? `${ml} ml` : liters(ml);
+  /* A pixel bottle with 20 rows of water: every row is 100 ml, so each tap on + fills one row. */
+  const BOTTLE_ROWS = WATER.goal / WATER.step;
+  function waterBottle(ml) {
+    const n = Math.min(BOTTLE_ROWS, Math.floor(ml / WATER.step)), top = 7, W = 14;
+    const r = (x, y, w, h, c) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${c}"/>`;
+    let s = r(4, 0, 6, 1, '#1a1028') + r(3, 1, 8, 3, '#1a1028') + r(4, 1, 6, 2, '#ff8a1e') + r(4, 1, 2, 1, '#ffc93c') + r(4, 3, 6, 1, '#c25a0a');
+    s += r(3, 4, 8, 1, '#1a1028') + r(4, 4, 6, 1, '#8fb6e8') + r(1, 5, 12, 1, '#1a1028') + r(4, 5, 6, 1, '#4a6da8') + r(0, 6, W, 22, '#1a1028');
+    s += r(1, 6, 12, 21, '#1b3363');                                        // empty glass
+    if (n) {
+      const y = top + BOTTLE_ROWS - n;
+      s += r(1, y, 12, n, '#2fb6ff') + r(11, y, 2, n, '#1a5fd1') + r(1, y, 12, 1, '#bff4ff');
+    }
+    for (let i = 5; i < BOTTLE_ROWS; i += 5) s += r(9, top + BOTTLE_ROWS - i, 4, 1, '#eef4ff');   // a mark every half liter
+    s += r(2, 8, 1, 12, '#dff6ff') + r(2, 22, 1, 2, '#dff6ff');               // shine, light from the top left
+    return `<svg viewBox="0 0 ${W} 28" shape-rendering="crispEdges" aria-hidden="true">${s}</svg>`;
+  }
+  function waterCard() {
+    const w = Game.waterInfo(), q = w.quest;
+    const h = q && Game.habitInfo(q.taskId);
+    const status = w.full ? (w.ml > w.goal ? `Goal reached, plus ${amountText(w.ml - w.goal)} extra` : 'Goal reached. Well done!') : `${amountText(w.left)} left`;
+    const chip = q ? (q.done ? `<span class="xp-chip earned">+${q.awarded} XP</span>` : `<span class="xp-chip">+${q.xp} XP</span>`) : '';
+    const edit = editingTasks && q && !q.done ? `<button type="button" class="q-action" data-edit="${q.taskId}" aria-label="Edit ${esc(q.title)}">✏️</button><button type="button" class="q-action del" data-del="${q.taskId}" aria-label="Delete ${esc(q.title)}">🗑️</button>` : '';
+    return `<section class="water card ${w.full ? 'full' : ''}" id="water-card" aria-label="Water counter">
+      <div class="water-bottle">${waterBottle(w.ml)}</div>
+      <div class="water-body">
+        <div class="water-head"><h3>💧 Water today</h3>${chip}</div>
+        <div class="water-num" role="status"><b>${liters(w.ml)}</b> <span>of ${liters(w.goal)}</span></div>
+        <div class="water-sub">${status}${w.at ? ` · last at ${timeOf(w.at)}` : ''}${h && h.streak >= 2 ? ` · <span class="habit-streak" title="Habit streak">🔥${h.streak}</span>` : ''}</div>
+      </div>
+      <div class="water-btns">
+        <button type="button" class="water-btn minus" data-water="-${WATER.step}" ${w.ml ? '' : 'disabled'} aria-label="Remove ${WATER.step} milliliters">−</button>
+        <button type="button" class="water-btn plus" data-water="${WATER.step}" aria-label="Add ${WATER.step} milliliters"><b>+</b> ${WATER.step} ml</button>
+        <button type="button" class="water-btn" data-water="${WATER.glass}" aria-label="Add a glass, ${WATER.glass} milliliters"><span>Glass</span> <small>${WATER.glass} ml</small></button>
+      </div>
+      ${edit ? `<div class="water-edit">${edit}</div>` : ''}
+      ${w.hasQuest ? '' : '<button type="button" class="link-btn water-link" id="water-quest">＋ Make it a daily quest and earn XP</button>'}
+    </section>`;
+  }
+  function drinkWater(ml) {
+    const card = document.getElementById('water-card'), wasDone = !!(Game.waterInfo().quest || {}).done;
+    const chip = card.querySelector('.xp-chip') || card, rect = chip.getBoundingClientRect(), capY = window.scrollY;
+    const { change, events } = Game.addWater(ml);
+    if (!change) return;
+    const w = Game.waterInfo(), isDone = !!(w.quest || {}).done;
+    if (change > 0) Sound.play('water', Math.min(1, w.ml / w.goal)); else Sound.play('undo');
+    if (isDone !== wasDone) renderAll();                 // the quest was ticked off (or reopened): everything changes
+    else card.outerHTML = waterCard();                   // a normal sip only redraws this card
+    const now = document.getElementById('water-card');
+    floatText(now.querySelector('.water-bottle'), `${change > 0 ? '+' : '−'}${Math.abs(change)} ml`, 'water-float', 10);
+    animate(now.querySelector('.water-num b'), 'water-pop');
+    const btn = now.querySelector(`[data-water="${ml}"]`);
+    if (btn && !btn.disabled) btn.focus({ preventScroll: true });
+    if (events.length) withArenaInView(() => handleEvents(events, { getBoundingClientRect: () => ({ left: rect.left, width: rect.width, top: rect.top + capY - window.scrollY }) }));
+    else if (isDone !== wasDone) toast('💧 Under 2 liters again: the water quest is open');
+    else if (!w.hasQuest && w.full && w.ml - change < w.goal) toast('💧 2 liters done. Well done!');
+  }
+
   function sickQuestGroups(qs, p) {
-    const rec = qs.filter(q => !q.done && q.kind === 'recovery'), tasks = qs.filter(q => !q.done && q.kind === 'task');
+    const rec = qs.filter(q => !q.done && q.kind === 'recovery'), tasks = qs.filter(q => !q.done && q.kind === 'task' && !q.water);
     return `<div class="group sick-group">
         <div class="group-head"><h3>💊 Recovery quests</h3><span class="req ${p.met ? 'ok' : ''}">${p.met ? '✓ recovered' : `${p.need - p.recovery} more needed`}</span></div>
         ${rec.length ? `<ul class="quest-list">${rec.map(questRow).join('')}</ul>` : '<p class="empty">All recovery quests done. Rest up! 💚</p>'}
@@ -421,7 +481,8 @@
     const quickTodo = quick.filter(q => !q.done);
     const todoW = qs.filter(q => !q.done && q.kind === 'workout' && !q.penalty && !q.exam);
     const sysQ = qs.filter(q => !q.done && (q.penalty || q.exam));
-    const todoT = qs.filter(q => !q.done && q.kind === 'task');
+    const todoT = qs.filter(q => !q.done && q.kind === 'task' && !q.water);   // water has its own card
+    const waterLeft = qs.some(q => q.water && !q.done);
     const done = [...qs, ch, ...quick].filter(q => q.done).sort((a, b) => (d.done[b.key].at - d.done[a.key].at));
     const total = qs.length;
     const doneCount = qs.filter(q => q.done).length;
@@ -454,10 +515,11 @@
           <div class="summary-sub">${d.sick ? `Take it easy. Finish <b>${p.need} recovery quest${p.need > 1 ? 's' : ''}</b> to heal up. Your tasks are optional today.` : `${d.rest ? 'Just <b>one light activity</b> keeps your streak alive.' : `Tap a quest when you've done it. Need <b>${d.req.workouts} workouts</b> and <b>${d.req.tasks} tasks</b> to beat the enemy.`} Quick quests in a row build a ⚡ combo.`}</div>
         </div>
       </div>
+      ${waterCard()}
       ${d.sick ? sickQuestGroups(qs, p) : ''}
       ${!ch.done && !d.sick ? `<div class="group"><div class="group-head"><h3>⭐ Daily challenge</h3><span class="req">bonus · counts as ${ch.kind}</span></div><ul class="quest-list">${questRow(ch)}</ul></div>` : ''}
       ${d.sick ? '' : group(d.rest ? '🧘 Light activity' : '🏋️ Workouts', d.req.workouts, p.workouts, todoW, 'All workouts done — nice work! 💪')}
-      ${d.sick ? '' : group('📜 Tasks', d.req.tasks, p.tasks, todoT, 'No tasks left. Add one below!')}
+      ${d.sick ? '' : group('📜 Tasks', d.req.tasks, p.tasks, todoT, waterLeft ? 'Only your water is left. Keep sipping! 💧' : 'No tasks left. Add one below!')}
       ${taskShortfall && !d.sick ? `<p class="warn">⚠️ You need ${taskShortfall} more task${taskShortfall > 1 ? 's' : ''} on your list to be able to beat today's enemy.</p>` : ''}
       <div class="quest-tools">
         <button class="btn btn-primary" id="add-toggle">${addOpen ? '✕ Close' : '＋ Add quest'}</button>
@@ -2327,7 +2389,8 @@ grant select, insert, update on public.saves to authenticated;`;
       e.preventDefault();
       const f = new FormData(form);
       Game.updateTask(id, { title: f.get('title'), effort: f.get('effort'), ...(t.repeat !== 'once' ? { repeat: f.get('repeat'), days: f.getAll('days') } : {}), ...(t.kind === 'workout' ? readExercise(f) : {}) });
-      Sound.play('loot'); md.close(); toast('✏️ Quest updated');
+      const ev = Game.syncWater();
+      Sound.play('loot'); md.close(); toast('✏️ Quest updated'); handleEvents(ev);
     });
   }
 
@@ -2411,6 +2474,7 @@ grant select, insert, update on public.saves to authenticated;`;
       <h2>${date}</h2>
       <p><b>${result}</b></p>
       ${items.length ? `<ul class="day-items">${items.map(x => `<li><span>${x.i} ${esc(x.t)}${x.q ? ' <small class="muted">(Quick Quest)</small>' : ''}</span>${x.n ? `<em>📝 ${esc(x.n)}</em>` : ''}</li>`).join('')}</ul>` : `<p class="muted">${h ? 'This day was saved before the calendar kept details.' : 'Nothing completed yet.'}</p>`}
+      ${(today ? Game.state.day.water : h && h.water) ? `<p>💧 Water: <b>${liters(today ? Game.state.day.water : h.water)}</b></p>` : ''}
       ${repLines ? `<h3 class="sub">Reps</h3><ul class="day-reps">${repLines}</ul>` : ''}
       <div class="modal-actions"><button class="btn btn-primary" data-close>Close</button></div>`);
   }
@@ -2794,6 +2858,7 @@ grant select, insert, update on public.saves to authenticated;`;
         ${sec('⚔️ The daily enemy', 'Finish the required number of workouts and tasks before midnight to beat today\'s enemy. You get gear, gold and +1 streak. If you don\'t, it hits you at midnight. At 0 HP you\'re knocked out: you lose XP and a piece of gear.')}
         ${sec('⬆️ Levels', 'Quests give XP. Each level needs a bit more XP, and higher levels need more quests per day and bigger workouts. Every 5 levels you get a skill point (Hero tab).')}
         ${sec('🔁 Habits', 'Your own quests are your habits. Set them to every day or certain weekdays. Each has its own streak and success rate, and levels up at 7, 30, 100 and 365 completions. See them in Journey → My habits.')}
+        ${sec('💧 Water', 'Tap + for every 100 ml you drink, or Glass for 250 ml. Tap − to fix a mistake. At 2 liters your water quest is ticked off by itself. The counter starts again every day, and you can see older days by tapping a day in the calendar.')}
         ${sec('💪 Getting stronger', 'After you do a workout 10 times at the same amount, the app suggests a little more. You decide whether to raise it.')}
         ${sec('🎲 Quick Quests', 'Random 2–15 minute challenges for spare time. They give bonus XP and gold but don\'t count toward the daily goal. The first 5 per day give full rewards.')}
         ${sec('🐾 Pets', 'Earn eggs by reaching goals (see Gear → Pets). An egg hatches after 10 quests. Bring a pet along and it grows with every quest, giving a bonus up to level 10. Pets evolve at level 5 and 10, have a special move you can use once a day (on the battle card), and talk back to the enemy. Doing quests makes them happy (+25% bonus); treats from the shop help too.')}
@@ -2967,6 +3032,9 @@ grant select, insert, update on public.saves to authenticated;`;
       if (gs) { Sound.play('check'); const ev = Game.gateStep(+gs.dataset.gateStep); renderAll(); handleEvents(ev); return; }
       if (e.target.closest('#gate-leave')) { if (confirm('Leave the gate? The key will be lost.')) { const ev = Game.leaveGate(); renderAll(); handleEvents(ev); } return; }
       if (e.target.closest('#quick-btn')) { Sound.play('click'); quickModal(); return; }
+      const wb = e.target.closest('[data-water]');
+      if (wb) { drinkWater(+wb.dataset.water); return; }
+      if (e.target.closest('#water-quest')) { const ev = Game.addWaterQuest(); Sound.play('loot'); renderAll(); toast('💧 Water is now a daily quest'); handleEvents(ev); return; }
       const nb = e.target.closest('[data-note]');
       if (nb) { noteModal(nb.dataset.note); return; }
       const ol = e.target.closest('[data-overload]');
@@ -3018,7 +3086,7 @@ grant select, insert, update on public.saves to authenticated;`;
       e.preventDefault();
       const f = new FormData(e.target);
       const t = Game.addTask({ title: f.get('title'), effort: f.get('effort'), kind: f.get('kind'), repeat: f.get('repeat'), days: f.getAll('days'), date: f.get('date'), ...readExercise(f) });
-      if (t) { toast(t.repeat === 'once' && t.day > Game.todayKey() ? `📅 Planned for ${dayLabel(t.day)}: ${t.title}` : `📜 New quest: ${t.title}`); addOpen = false; renderAll(); }
+      if (t) { toast(t.repeat === 'once' && t.day > Game.todayKey() ? `📅 Planned for ${dayLabel(t.day)}: ${t.title}` : `📜 New quest: ${t.title}`); addOpen = false; const ev = Game.syncWater(); renderAll(); handleEvents(ev); }
     });
 
     $('#tab-gear').addEventListener('click', (e) => {

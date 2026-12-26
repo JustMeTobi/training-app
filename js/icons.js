@@ -92,6 +92,19 @@ const Icons = (() => {
       '..N..Y......',
       '.N..........',
       'n...........'],
+    water: [
+      '.....C......',
+      '.....C......',
+      '....CBB.....',
+      '....CBB.....',
+      '...CBBBB....',
+      '..CBBBBBB...',
+      '..CWBBBBB...',
+      '.CWBBBBBBb..',
+      '.CWBBBBBBb..',
+      '.CBBBBBBbb..',
+      '..BBBBBbb...',
+      '...bbbbb....'],
     potion: [
       '....nnnn....',
       '....NNNN....',
@@ -713,7 +726,7 @@ const Icons = (() => {
     '🏆': 'trophy', '🥇': 'trophy', '🏅': 'medal', '⏳': 'hourglass', '⌛': 'hourglass', '⏱': 'hourglass',
     '🏋': 'dumbbell', '💪': 'muscle', '✅': 'check', '💀': 'skull', '☠': 'skull', '🎯': 'target', '🎲': 'dice',
     '🔨': 'hammer', '🔒': 'lock', '👾': 'monster', '🌳': 'tree', '😴': 'sleep', '☁': 'cloud', '📊': 'chart',
-    '🔔': 'bell', '📅': 'calendar', '🗓': 'calendar', '🚌': 'bus', '📖': 'book', '📚': 'book', '📓': 'book',
+    '💧': 'water', '🔔': 'bell', '📅': 'calendar', '🗓': 'calendar', '🚌': 'bus', '📖': 'book', '📚': 'book', '📓': 'book',
     '⬆': 'up', '➕': 'plus', '🔄': 'refresh', '🔁': 'refresh', '❓': 'question', '🔊': 'speaker', '🔇': 'mute', '🌱': 'sprout',
   };
 

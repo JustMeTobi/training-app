@@ -376,6 +376,7 @@ const Game = (() => {
       done: {}, enemy,
       challenge: { ...ch, xp: Math.round(effortXP('hard', lv, diff) * 1.5), gold: 40 + lv * 3 },
       lootGiven: false, bonusXP: 0, streakCounted: false,
+      water: 0, waterAt: 0,
       combo: 0, lastAt: 0, swaps: 1, chest: 'closed', quick: [], quickDone: 0,
     };
     if (state.sys && state.sys.exam && !rest) state.day.exam = makeExamQuest();
@@ -411,10 +412,10 @@ const Game = (() => {
       const ex = t.kind === 'workout' && t.exId ? exerciseInfo(t.exId) : null;
       const amt = ex && t.amount ? `${t.amount} ${ex.unit} · ` : '';
       list.push({
-        key: 't:' + t.id, taskId: t.id, kind: t.kind, title: t.title,
+        key: 't:' + t.id, taskId: t.id, water: !!t.water, kind: t.kind, title: t.title,
         attr: ex ? ex.attr : t.kind === 'workout' ? 'end' : 'dis',
         exId: ex && t.amount ? ex.id : undefined, amount: ex && t.amount ? t.amount : undefined,
-        icon: t.forfeit ? '⚖️' : t.jarvisId ? '🛰️' : t.kind === 'workout' ? (ex && WORKOUTS.some(w => w.id === ex.id) ? ex.icon : '🏋️') : '📜',
+        icon: t.water ? '💧' : t.forfeit ? '⚖️' : t.jarvisId ? '🛰️' : t.kind === 'workout' ? (ex && WORKOUTS.some(w => w.id === ex.id) ? ex.icon : '🏋️') : '📜',
         detail: `${amt}${EFFORTS[t.effort].label}${t.jarvisId ? ' · from JARVIS' : scheduleText(t) ? ' · ' + scheduleText(t) : ''}`, habit: !t.forfeit && t.repeat !== 'once',
         xp: effortXP(t.effort, d.level, diff), generated: false,
         timer: ex && t.amount ? timerSeconds(ex.unit, t.amount) : 0,
@@ -808,6 +809,7 @@ const Game = (() => {
     if (t.kind === 'workout') Object.assign(t, resolveExercise({ exId, amount, customName, customUnit }), { linkAsked: true });
     if (jarvisId) t.jarvisId = jarvisId;   // sent from the JARVIS app
     state.tasks.push(t);
+    linkWater(state.tasks);
     save();
     return t;
   }
@@ -842,6 +844,50 @@ const Game = (() => {
     state.tasks = state.tasks.filter(t => t.id !== id);
     save();
     return true;
+  }
+
+  /* ---------- water counter ---------- */
+  /* The counter ticks off your "Drink 2 liters of water" quest by itself. A quest that asks for another amount
+     (or "only drink water") isn't linked, because the 2-liter counter can't tell when that one is done. */
+  function looksLikeWater(t) {
+    const s = t.title.toLowerCase();
+    if (t.kind !== 'task' || t.repeat === 'once' || !/\bwater\b/.test(s) || !/\bdrink\b|\d\s*(l|liters?|litres?|ml)\b/.test(s) || /\bonly\b|\bglass(es)?\b|\bbefore\b|\bafter\b/.test(s)) return false;
+    const n = s.match(/(\d+(?:[.,]\d+)?)\s*(ml|l|liters?|litres?)?\b/);
+    return !n || (!!n[2] && parseFloat(n[1].replace(',', '.')) * (n[2] === 'ml' ? 1 : 1000) === WATER.goal);
+  }
+  function linkWater(tasks) {
+    if (tasks.some(t => t.water)) return;
+    const t = tasks.find(looksLikeWater);
+    if (t) t.water = true;
+  }
+  function waterInfo() {
+    const ml = state.day.water || 0;
+    return { ml, goal: WATER.goal, left: Math.max(0, WATER.goal - ml), full: ml >= WATER.goal, at: state.day.waterAt || 0, quest: quests().find(q => q.water) || null, hasQuest: state.tasks.some(t => t.water) };
+  }
+  /* Keep the linked quest in step with the counter: done at 2 liters, open again if you correct it to less. */
+  function syncWater() {
+    const { full, quest } = waterInfo();
+    if (!quest || quest.done === full) return [];
+    if (full) return complete(quest.key);
+    undo(quest.key);
+    return [];
+  }
+  function addWater(ml) {
+    const d = state.day, before = d.water || 0;
+    d.water = clamp(before + ml, 0, WATER.max);
+    if (d.water > before) d.waterAt = Date.now();
+    if (!d.water) d.waterAt = 0;
+    const events = syncWater();
+    save();
+    return { change: d.water - before, events };
+  }
+  /* For players without a water quest: put it on the daily list. */
+  function addWaterQuest() {
+    if (state.tasks.some(t => t.water)) return [];
+    const t = addTask({ title: WATER.quest, effort: 'easy', kind: 'task', repeat: 'daily' });
+    t.water = true;
+    save();
+    return syncWater();
   }
 
   /* ---------- habits ---------- */
@@ -1132,7 +1178,7 @@ const Game = (() => {
     const d = state.day;
     const report = { days: [], damage: 0, knockouts: 0, xpLost: 0, stolen: [], penalty: null, shieldUsed: 0 };
     const p = progress(d);
-    state.history.push({ key: d.key, met: p.met, grade: state.sys && p.met ? dayGrade(d) : undefined, workouts: p.workouts, tasks: p.tasks, done: p.workouts + p.tasks, enemy: d.enemy.name, rest: !!d.rest, sick: d.sick || undefined, items: dayItems(), reps: dayReps(d) });
+    state.history.push({ key: d.key, met: p.met, grade: state.sys && p.met ? dayGrade(d) : undefined, workouts: p.workouts, tasks: p.tasks, done: p.workouts + p.tasks, enemy: d.enemy.name, rest: !!d.rest, sick: d.sick || undefined, items: dayItems(), reps: dayReps(d), water: d.water || undefined });
     logHabits(d.key, d.done);
     if (d.sick) {
       // Sick: never damage, never lose the streak. Recovering heals a lot.
@@ -1677,8 +1723,11 @@ const Game = (() => {
     // The System: existing heroes keep the rank they already earned.
     if (!s.sys) { s.sys = SYS_DEFAULT(); s.sys.rankIdx = levelRankIdx(levelInfo(s.hero.totalXP).level); }
     else s.sys = { ...SYS_DEFAULT(), ...s.sys };
+    linkWater(s.tasks);
     if (s.day) {
       const d = s.day;
+      // The water quest was already ticked off before the counter existed: show it as reached.
+      if (d.water == null) { const wt = s.tasks.find(t => t.water); d.water = wt && d.done['t:' + wt.id] ? WATER.goal : 0; d.waterAt = 0; }
       d.quick ??= []; d.quickDone ??= 0;
       d.combo ??= 0; d.lastAt ??= 0; d.swaps ??= 1; d.chest ??= 'closed'; d.rest ??= false; d.sick ??= null; d.recovery ??= [];
       if (!d.challenge) {
@@ -1754,7 +1803,7 @@ const Game = (() => {
     const old = state.day;
     const keepDone = Object.fromEntries(Object.entries(old.done).filter(([k]) => !k.startsWith('w:')));
     newDay(todayKey());
-    Object.assign(state.day, { done: keepDone, lootGiven: old.lootGiven, bonusXP: old.bonusXP, streakCounted: old.streakCounted, chest: old.chest, swaps: old.swaps, challenge: old.challenge });
+    Object.assign(state.day, { done: keepDone, lootGiven: old.lootGiven, bonusXP: old.bonusXP, streakCounted: old.streakCounted, chest: old.chest, swaps: old.swaps, challenge: old.challenge, water: old.water, waterAt: old.waterAt });
     save();
   }
   function rename(name) { name = String(name || '').trim().slice(0, 20); if (name) { state.hero.name = name; save(); } }
@@ -1768,7 +1817,7 @@ const Game = (() => {
     buy, shopPrice, usePotion, skillPoints, spendSkill, resetSkills, lookUnlocked, setLook, checkAchievements,
     exerciseInfo, allExercises, resolveExercise, scheduledOn, upcomingTasks, tomorrowKey, habitInfo, setNote, dayItems, weekReview, lastWeekKey,
     overloadSuggestion, acceptOverload, snoozeOverload, activePet, setPet, onSave, replaceState, detectExercise, updateTask, unlinkedWorkouts, dismissLinking, addReps,
-    markDay, stakes, setMotivation, hasMotivation, setSetting, ensureToday, start, load, reset, exportData, importData,
+    waterInfo, addWater, addWaterQuest, syncWater, markDay, stakes, setMotivation, hasMotivation, setSetting, ensureToday, start, load, reset, exportData, importData,
     setDifficulty, rename, workoutAmount,
   };
 })();

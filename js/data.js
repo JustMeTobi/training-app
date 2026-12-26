@@ -52,8 +52,11 @@ const EFFORTS = {
   hard:   { label: 'Hard',   xp: 40 },
 };
 
+/* Water counter: a daily goal of 2 liters. One tap on + is 100 ml, a glass is 250 ml. */
+const WATER = { goal: 2000, step: 100, glass: 250, max: 10000, quest: 'Drink 2 liters of water' };
+
 const DEFAULT_TASKS = [
-  { title: 'Drink 2 liters of water', effort: 'easy',   kind: 'task' },
+  { title: WATER.quest, effort: 'easy',   kind: 'task' },
   { title: 'Make your bed',           effort: 'easy',   kind: 'task' },
   { title: 'Read for 15 minutes',     effort: 'medium', kind: 'task' },
   { title: 'Tidy up for 10 minutes',  effort: 'easy',   kind: 'task' },
