@@ -1722,3 +1722,6 @@ body { background: radial-gradient(900px 500px at 15% -10%, #173a80 0%, transpar
 .news p { margin: .25rem 0 0; font-size: .85rem; line-height: 1.4; color: #cfdcf7; }
 .news-old summary { cursor: pointer; padding: .4rem; color: var(--muted); font-size: .85rem; font-weight: 800; }
 @media (prefers-reduced-motion: reduce) { .news li { animation: none; } }
+
+/* Only the top pop-up is visible; the ones below wait. */
+.modal-layer:not(:last-child) { display: none; }

@@ -1534,7 +1534,7 @@ grant select, insert, update on public.saves to authenticated;`;
     });
   }
   function cloudApplied() {
-    if ($('#app').hidden) { $('#modal-root').innerHTML = ''; boot(); toast('☁️ Your progress was loaded from the cloud'); return; }
+    if ($('#app').hidden) { clearModals(); boot(); toast('☁️ Your progress was loaded from the cloud'); return; }
     const rep = Game.ensureToday();
     renderAll();
     toast('☁️ Updated with progress from your other device');
@@ -1564,25 +1564,50 @@ grant select, insert, update on public.saves to authenticated;`;
   }
 
   /* ================= modals & effects ================= */
+  /* Pop-ups. Each one is its own layer: a window that opens on top of another hides it, and closing it brings the
+     first one back. Nothing is ever thrown away unseen, so every onClose runs. */
+  const layers = [];
   function modal(html, { onClose, dismissable = true, cls = '', sys = '' } = {}) {
-    const root = $('#modal-root');
+    const root = document.createElement('div');
+    root.className = 'modal-layer';
     const head = sys ? `<div class="sys-head"><span>[ SYSTEM ]</span><b>${sys}</b></div>` : '';
     root.innerHTML = `<div class="modal-backdrop"><div class="modal ${cls} ${sys ? 'sys-window' : ''}" role="dialog" aria-modal="true">${head}${html}</div></div>`;
+    const turn = opening;   // the queued pop-up this window belongs to, if any
+    opening = null;
+    layers.push(root);
+    $('#modal-root').appendChild(root);
     let closed = false;
-    const close = () => { if (closed) return; closed = true; root.innerHTML = ''; onClose && onClose(); };
+    const close = () => {
+      if (closed) return;
+      closed = true;
+      root.remove();
+      if (layers.includes(root)) layers.splice(layers.indexOf(root), 1);
+      // Even if onClose fails, the next pop-up must get its turn.
+      try { if (onClose) onClose(); } finally { if (turn) endTurn(turn); else nextModal(); }
+    };
     if (dismissable) root.querySelector('.modal-backdrop').addEventListener('click', (e) => { if (e.target.classList.contains('modal-backdrop')) close(); });
     root.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', close));
     return { root, close };
   }
+  /* Pop-ups that come by themselves (loot, level up, reports) wait in line: one at a time, after the fight
+     animation, and never on top of a window that's already open. */
   const queue = [];
-  let showing = false;
-  function enqueueModal(fn) { queue.push(fn); if (!showing) nextModal(); }
+  let current = null, opening = null;
+  function enqueueModal(fn) { queue.push(fn); nextModal(); }
   function nextModal() {
-    const fn = queue.shift();
-    if (!fn) { showing = false; return; }
-    showing = true;
-    Arena.whenIdle().then(() => fn(() => nextModal()));
+    if (current || layers.length || !queue.length) return;
+    const turn = current = {};
+    Arena.whenIdle().then(() => {
+      if (current !== turn) return;
+      if (layers.length) { current = null; return; }   // you opened a window meanwhile: go on when it closes
+      opening = turn;
+      try { queue.shift()(() => endTurn(turn)); }
+      catch (e) { console.error(e); endTurn(turn); }
+      finally { opening = null; }
+    });
   }
+  function endTurn(turn) { if (current === turn) { current = null; nextModal(); } }
+  function clearModals() { layers.length = 0; queue.length = 0; current = null; $('#modal-root').innerHTML = ''; }
 
   function toast(text, cls = '', ms = 2600) {
     const el = document.createElement('div');
