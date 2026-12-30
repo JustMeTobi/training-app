@@ -1814,6 +1814,13 @@ const Game = (() => {
     return { ok: true, gift: v };
   }
 
+  /* Training mode: sets already done for each quest today. */
+  const trainingSets = (key) => (state.day.training && state.day.training[key]) || 0;
+  function setTrainingSets(key, n) {
+    state.day.training = state.day.training || {};
+    if (n) state.day.training[key] = n; else delete state.day.training[key];
+    save();
+  }
   function markDay(k) { if (state.day) { state.day[k] = true; save(); } }
 
   /* ---------- persistence ---------- */
@@ -1954,7 +1961,7 @@ const Game = (() => {
     buy, shopPrice, usePotion, skillPoints, spendSkill, resetSkills, lookUnlocked, setLook, checkAchievements,
     exerciseInfo, allExercises, resolveExercise, scheduledOn, upcomingTasks, tomorrowKey, habitInfo, setNote, dayItems, weekReview, lastWeekKey,
     overloadSuggestion, acceptOverload, snoozeOverload, activePet, setPet, onSave, replaceState, detectExercise, updateTask, unlinkedWorkouts, dismissLinking, addReps,
-    lossRules, angerAt, foeBars, battleInfo, noonDue, noonStrike, waterInfo, addWater, addWaterQuest, syncWater, markDay, stakes, setMotivation, hasMotivation, setSetting, ensureToday, start, load, reset, exportData, importData,
+    trainingSets, setTrainingSets, lossRules, angerAt, foeBars, battleInfo, noonDue, noonStrike, waterInfo, addWater, addWaterQuest, syncWater, markDay, stakes, setMotivation, hasMotivation, setSetting, ensureToday, start, load, reset, exportData, importData,
     setDifficulty, rename, workoutAmount, rateFit, canRate, fitAnswer,
   };
 })();

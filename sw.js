@@ -2,7 +2,7 @@
 const VERSION = 'questfit-v60';
 const FILES = [
   './', './index.html', './manifest.json', './css/style.css',
-  './js/data.js', './js/game.js', './js/sprites.js', './js/pixelhero.js', './js/pixelfoes.js', './js/pets.js', './js/shopart.js', './js/art.js', './js/icons.js', './js/sound.js', './js/taunts.js', './js/anime.js', './js/arena.js', './js/cloud-config.js', './js/cloud.js', './js/jarvis.js', './js/ui.js',
+  './js/data.js', './js/game.js', './js/sprites.js', './js/pixelhero.js', './js/pixelfoes.js', './js/pets.js', './js/shopart.js', './js/art.js', './js/icons.js', './js/sound.js', './js/taunts.js', './js/anime.js', './js/arena.js', './js/cloud-config.js', './js/cloud.js', './js/jarvis.js', './js/training.js', './js/ui.js',
   './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png',
 ];
 

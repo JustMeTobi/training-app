@@ -525,7 +525,7 @@
       <div class="next-main"><span class="check" aria-hidden="true"></span><span class="q-body"><span class="q-title">${q.icon} ${esc(q.title)}</span><span class="q-detail">${kind}</span></span><span class="xp-chip">+${q.xp} XP</span></div>
       <button class="btn btn-primary btn-block next-done" data-complete="${q.key}">✓ Done</button>
       <div class="next-actions">
-        ${q.timer ? `<button class="btn btn-ghost btn-small" data-timer="${q.key}">⏱️ Timer</button>` : ''}
+        ${q.kind === 'workout' ? '<button class="btn btn-ghost btn-small" data-train-now>⚔️ Train</button>' : ''}
         ${q.generated && q.kind !== 'recovery' && d.swaps > 0 ? `<button class="btn btn-ghost btn-small" data-swap="${q.key}">🔄 Swap</button>` : ''}
         ${q.forfeit ? `<button class="btn btn-ghost btn-small" data-forfeit-info="${q.forfeit}">❔ Why?</button>` : ''}
         ${n.more ? `<button class="btn btn-ghost btn-small" data-skip-next="${q.key}">Skip for now ›</button>` : ''}
@@ -594,6 +594,7 @@
       ${quickTodo.length ? `<div class="group"><div class="group-head"><h3>🎲 Quick Quests</h3><span class="req ok">bonus · not part of the daily goal</span></div><ul class="quest-list">${quickTodo.map(questRow).join('')}</ul></div>` : ''}
       ${d.sick ? sickQuestGroups(todo, p) : ''}
       ${!ch.done && !d.sick ? `<div class="group"><div class="group-head"><h3>⭐ Daily challenge</h3><span class="req">bonus · counts as ${ch.kind}</span></div><ul class="quest-list">${questRow(ch)}</ul></div>` : ''}
+      ${d.sick || editingTasks ? '' : trainButton()}
       ${d.sick ? '' : group(d.rest ? '🧘 Light activity' : '🏋️ Workouts', d.req.workouts, p.workouts, todoW, next && next.q && next.q.kind === 'workout' ? 'Your last workout is in the card at the top ⬆️' : 'All workouts done — nice work! 💪')}
       ${d.sick ? '' : taskSlots(todoT, p, d, next && next.q && next.q.kind === 'task' ? 'Your last task is in the card at the top ⬆️' : waterLeft ? 'Only your water is left. Keep sipping! 💧' : 'No tasks left. Add one below!')}
       ${taskShortfall && !d.sick ? `<p class="warn">⚠️ You need ${taskShortfall} more task${taskShortfall > 1 ? 's' : ''} on your list to be able to beat today's enemy.</p>` : ''}
@@ -2264,6 +2265,38 @@ grant select, insert, update on public.saves to authenticated;`;
   }
 
   /* ---------- Gates ---------- */
+  /* ---------- training mode ---------- */
+  /* Today's workouts still open (the daily challenge is its own thing). */
+  const trainList = () => Game.quests().filter(q => !q.done && q.kind === 'workout').map(q => {
+    const ex = q.exId ? Game.exerciseInfo(q.exId) : null;
+    return { key: q.key, title: q.title, icon: q.icon, amount: ex && q.amount ? q.amount : 1, unit: ex && q.amount ? ex.unit : 'times', rate: true };
+  });
+  function trainButton() {
+    const n = trainList().length;
+    if (!n || Game.state.day.sick) return '';
+    const going = Object.keys(Game.state.day.training || {}).length;
+    return `<button class="btn btn-primary btn-block train-start" id="train-start">⚔️ ${going ? 'Resume' : 'Start'} training <small>${n} exercise${n > 1 ? 's' : ''}</small></button>`;
+  }
+  const trainHooks = () => ({
+    esc, wake: requestWake, sleep: releaseWake,
+    onClose: (events) => { renderAll(); if (events.length) handleEvents(events, $('#hero-art')); },
+  });
+  function startTraining() {
+    Sound.play('whoosh');
+    Training.open({ title: 'Daily training', items: trainList, finish: (it) => Game.complete(it.key), getDone: Game.trainingSets, setDone: Game.setTrainingSets, hooks: trainHooks() });
+  }
+  /* A gate run uses the same screen: each step is one exercise, against the gate's timer. */
+  function startGateTraining() {
+    const G = Game.state.sys.gate;
+    if (!G) return;
+    const id = (i) => `g:${G.id}:${i}`;
+    Sound.play('whoosh');
+    Training.open({
+      title: `${G.red ? 'Red Gate' : 'Gate'} · ${G.rank}-rank`, deadline: G.endsAt,
+      items: () => (Game.state.sys.gate && Game.state.sys.gate.id === G.id ? G.steps.map((s, i) => ({ key: id(i), i, title: s.name, icon: s.icon, amount: s.amount, unit: s.unit, done: Game.state.sys.gate.steps[i].done })).filter(x => !x.done) : []),
+      finish: (it) => Game.gateStep(it.i), getDone: Game.trainingSets, setDone: Game.setTrainingSets, hooks: trainHooks(),
+    });
+  }
   function gatePanel() {
     const G = Game.state.sys.gate;
     if (!G) return '';
@@ -2271,6 +2304,7 @@ grant select, insert, update on public.saves to authenticated;`;
     return `<div class="gate-panel ${G.red ? 'red' : ''}" style="--gr:${G.red ? '#ff3a3a' : R.color}">
       <div class="gate-head"><span class="gate-rank">${G.rank}</span><div><b>${G.red ? 'RED GATE' : 'GATE'} · ${G.rank}-rank dungeon</b><small>${left} left · clear them all before the timer runs out</small></div><span class="gate-timer" data-until="${G.endsAt}">${fmtLeft(G.endsAt - Date.now())}</span></div>
       <ul class="gate-steps">${G.steps.map((s, i) => `<li><button class="gate-step ${s.done ? 'done' : ''}" data-gate-step="${i}" ${s.done ? 'disabled' : ''}><span class="check">${s.done ? '✓' : ''}</span>${s.icon} <b>${s.amount} ${esc(s.unit)}</b> ${esc(s.name)}</button></li>`).join('')}</ul>
+      <button class="btn btn-primary btn-block" id="gate-train">⚔️ Train through the gate</button>
       ${G.red ? '<p class="gate-warn">⚠️ You cannot leave a Red Gate. Fail and you lose XP, HP and a shadow.</p>' : '<button class="btn btn-ghost btn-small" id="gate-leave">Leave the gate (the key is lost)</button>'}
     </div>`;
   }
@@ -2979,6 +3013,7 @@ grant select, insert, update on public.saves to authenticated;`;
         ${sec('🩹 Losing days', (Game.lossRules().soft ? 'On Beginner a lost day costs less: at most one wound (−10% max HP), the enemy only hits ×1.25 harder, there is no noon attack and a failed Penalty Zone takes less. On Intermediate and Hard: ' : '') + 'Every lost day leaves a wound: −10% max HP (30% at most). Potions and gear can\'t heal it, only 2 wins in a row can. The enemy also gets angrier: it hits ×1.5 after one lost day and ×2 after two or more. One win calms it down. Rest days and sick days are always safe.')}
         ${sec('⏰ The noon attack', (Game.lossRules().soft ? 'Not on Beginner. ' : '') + 'If you haven\'t finished any quest by 12:00, the enemy strikes early for a quarter of its normal damage. One quest of any kind stops it. It can\'t knock you out, and it never happens on rest days, sick days or your first day.')}
         ${sec('⬆️ Levels', 'Quests give XP. Each level needs a bit more XP, and higher levels need more quests per day and bigger workouts. Every 5 levels you get a skill point (Hero tab).')}
+        ${sec('🏋️ Training mode', 'Tap Start training to do today\'s workouts one by one, set by set, with a rest timer. A workout counts when its last set is done. You can leave halfway and resume later. Gates have the same button.')}
         ${sec('🔁 Habits', 'Your own quests are your habits. Set them to every day or certain weekdays. Each has its own streak and success rate, and levels up at 7, 30, 100 and 365 completions. See them in Journey → My habits.')}
         ${sec('💧 Water', 'Tap + for every 100 ml you drink, or Glass for 250 ml. Tap − to fix a mistake. At 2 liters your water quest is ticked off by itself. The counter starts again every day, and you can see older days by tapping a day in the calendar.')}
         ${sec('💪 Getting stronger', 'After you do a workout 10 times at the same amount, the app suggests a little more. You decide whether to raise it.')}
@@ -3150,6 +3185,8 @@ grant select, insert, update on public.saves to authenticated;`;
         return;
       }
       if (e.target.closest('#chest-btn')) { Sound.play('click'); boxFlow(); return; }
+      if (e.target.closest('#train-start, [data-train-now]')) { startTraining(); return; }
+      if (e.target.closest('#gate-train')) { startGateTraining(); return; }
       const sk = e.target.closest('[data-skip-next]');
       if (sk) { skipped.add(sk.dataset.skipNext); Sound.play('click'); renderQuests(); return; }
       const sa = e.target.closest('[data-show-all]');
