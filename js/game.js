@@ -434,7 +434,7 @@ const Game = (() => {
       const ex = t.kind === 'workout' && t.exId ? exerciseInfo(t.exId) : null;
       const amt = ex && t.amount ? `${t.amount} ${ex.unit} · ` : '';
       list.push({
-        key: 't:' + t.id, taskId: t.id, water: !!t.water, kind: t.kind, title: t.title,
+        key: 't:' + t.id, taskId: t.id, water: !!t.water, when: t.when || 'any', kind: t.kind, title: t.title,
         attr: ex ? ex.attr : t.kind === 'workout' ? 'end' : 'dis',
         exId: ex && t.amount ? ex.id : undefined, amount: ex && t.amount ? t.amount : undefined,
         icon: t.water ? '💧' : t.forfeit ? '⚖️' : t.jarvisId ? '🛰️' : t.kind === 'workout' ? (ex && WORKOUTS.some(w => w.id === ex.id) ? ex.icon : '🏋️') : '📜',
@@ -481,7 +481,13 @@ const Game = (() => {
     const armor = T ? 1 - Math.min(p.tasks, T) / T : 0;
     return { armor, hp: W ? 1 - Math.min(p.workouts, W) / W * (1 - armor * BATTLE.armorShare) : armor };
   }
-  const angerMult = () => BATTLE.anger[Math.min(state.hero.anger || 0, BATTLE.anger.length - 1)];
+  /* What losing costs on this difficulty. Beginner has softer rules (DIFFICULTIES.beginner.soft). */
+  function lossRules(diffId = state.hero.difficulty) {
+    const soft = DIFFICULTIES[diffId].soft;
+    return { soft: !!soft, maxWounds: BATTLE.maxWounds, anger: BATTLE.anger, noon: true, penaltyMult: null, penaltyXp: 0.5, forfeits: 2, ...soft };
+  }
+  const angerAt = (n) => { const a = lossRules().anger; return a[Math.min(n, a.length - 1)]; };
+  const angerMult = () => angerAt(state.hero.anger || 0);
   /* A lost day leaves a wound (less max HP) and makes the enemy angrier. After a knockout it calms down. */
   function loseDay(attack, report) {
     const mult = angerMult(), kos = report.knockouts;
@@ -489,7 +495,7 @@ const Game = (() => {
     state.hero.anger = report.knockouts > kos ? 0 : (state.hero.anger || 0) + 1;
     state.hero.healWins = 0;
     const before = state.hero.wounds || 0;
-    state.hero.wounds = Math.min(BATTLE.maxWounds, before + 1);
+    state.hero.wounds = Math.min(lossRules().maxWounds, before + 1);
     if (state.hero.wounds > before) report.newWounds = (report.newWounds || 0) + 1;
     state.hero.hp = Math.min(state.hero.hp, heroMaxHP());
     return { dmg, mult };
@@ -507,7 +513,7 @@ const Game = (() => {
   /* Could today's enemy still strike at noon? Not on rest, sick or comeback days, or on your very first day. */
   function noonOpen() {
     const d = state.day;
-    return !!d && !d.noon && !d.rest && !d.sick && !d.comeback && d.key !== state.hero.created && !Object.keys(d.done).length;
+    return !!d && lossRules().noon && !d.noon && !d.rest && !d.sick && !d.comeback && d.key !== state.hero.created && !Object.keys(d.done).length;
   }
   const noonTime = () => new Date(keyToDate(state.day.key).setHours(BATTLE.noonHour, 0, 0, 0)).getTime();
   const noonDue = () => !!state && noonOpen() && state.day.key === todayKey() && Date.now() >= noonTime();
@@ -909,7 +915,7 @@ const Game = (() => {
   function tomorrowKey() { const d = keyToDate(todayKey()); d.setDate(d.getDate() + 1); return todayKey(d); }
   /* One-off quests planned for a later day. */
   function upcomingTasks() { const today = todayKey(); return state.tasks.filter(t => t.repeat === 'once' && t.day > today).sort((a, b) => a.day.localeCompare(b.day)); }
-  function addTask({ title, effort, kind, repeat, days, date, exId, amount, customName, customUnit, jarvisId }) {
+  function addTask({ title, effort, kind, repeat, days, date, exId, amount, customName, customUnit, jarvisId, when }) {
     title = String(title || '').trim().slice(0, 80);
     if (!title) return null;
     const t = { id: uid(), title, effort: EFFORTS[effort] ? effort : 'medium', kind: kind === 'workout' ? 'workout' : 'task', repeat: ['once', 'days'].includes(repeat) ? repeat : 'daily', day: todayKey() };
@@ -918,6 +924,7 @@ const Game = (() => {
     if (repeat === 'tomorrow') { t.repeat = 'once'; t.day = tomorrowKey(); }
     if (repeat === 'date') { t.repeat = 'once'; t.day = /^\d{4}-\d{2}-\d{2}$/.test(date || '') && date >= todayKey() ? date : tomorrowKey(); }
     if (t.kind === 'workout') Object.assign(t, resolveExercise({ exId, amount, customName, customUnit }), { linkAsked: true });
+    t.when = TIMES_OF_DAY[when] ? when : 'any';
     if (jarvisId) t.jarvisId = jarvisId;   // sent from the JARVIS app
     state.tasks.push(t);
     linkWater(state.tasks);
@@ -929,6 +936,7 @@ const Game = (() => {
     if (!t) return null;
     if (patch.title != null && String(patch.title).trim()) t.title = String(patch.title).trim().slice(0, 80);
     if (patch.effort && EFFORTS[patch.effort]) t.effort = patch.effort;
+    if (TIMES_OF_DAY[patch.when]) t.when = patch.when;
     if (t.kind === 'workout' && 'exId' in patch) Object.assign(t, resolveExercise(patch));
     if (patch.repeat && t.repeat !== 'once') {
       t.repeat = patch.repeat === 'days' ? 'days' : 'daily';
@@ -1357,7 +1365,7 @@ const Game = (() => {
     const info = levelInfo(state.hero.totalXP);
     const absorb = state.day.petBuff && state.day.petBuff.halfDmg ? 0.5 : 1;
     const dmg = p.met || state.day.rest || state.day.sick ? 0 : armorReduce(Math.max(1, Math.round(state.day.enemy.attack * (1 - p.pct) * absorb * angerMult())));
-    const wounds = Math.min(BATTLE.maxWounds, (state.hero.wounds || 0) + 1), newWound = wounds > (state.hero.wounds || 0);
+    const wounds = Math.min(lossRules().maxWounds, (state.hero.wounds || 0) + 1), newWound = wounds > (state.hero.wounds || 0);
     const hpAfter = dmg ? Math.min(state.hero.hp - dmg, maxHP(level(), wounds)) : state.hero.hp;
     const phoenix = gearStats().uniques.has('phoenix') && state.phoenixWeek !== weekKey();
     return { dmg, hpAfter, newWound, phoenix, knockout: hpAfter <= 0 && !phoenix, xpLoss: Math.floor(info.into / 2), met: p.met, shield: state.consumables.shield > 0 };
@@ -1483,7 +1491,7 @@ const Game = (() => {
   /* ---------- Penalty Zone ---------- */
   function makePenalty(dayKey) {
     const P = pick(PENALTY_QUESTS), w = WORKOUTS.find(x => x.id === P.exId);
-    const amount = workoutAmount(w, level(), state.hero.difficulty, P.mult);
+    const amount = workoutAmount(w, level(), state.hero.difficulty, lossRules().penaltyMult || P.mult);
     const noon = keyToDate(dayKey); noon.setHours(12, 0, 0, 0);
     return { day: dayKey, exId: w.id, icon: w.icon, unit: w.unit, attr: w.attr, amount, title: P.text.replace('{n}', amount), noon: noon.getTime(), deadline: null, xp: Math.round(workoutXP(w, level(), state.hero.difficulty) * 0.5) };
   }
@@ -1494,18 +1502,25 @@ const Game = (() => {
     return { key: 'p:zone', kind: 'workout', title: p.title, icon: '⚠️', exId: p.exId, attr: p.attr, amount: p.amount, detail: `${p.amount} ${p.unit} · PENALTY ZONE`, xp: p.xp, gold: 0, penalty: true, deadline: p.deadline, timer: 0, done: !!state.day.done['p:zone'], awarded: state.day.done['p:zone']?.xp };
   }
   function failPenalty(events) {
-    const p = sys().penalty;
+    const p = sys().penalty, R = lossRules();
     sys().penalty = null;
-    const info = levelInfo(state.hero.totalXP), lost = Math.floor(info.into / 2);
+    const info = levelInfo(state.hero.totalXP), lost = Math.floor(info.into * R.penaltyXp);
     state.hero.totalXP -= lost;
-    const worn = Object.keys(SLOTS).map(equippedItem).filter(Boolean);
-    let stolen = null;
-    if (worn.length) { const it = pick(worn); state.equipped[it.slot] = null; state.inventory = state.inventory.filter(i => i.id !== it.id); stolen = it.name; }
-    const deserted = desertShadow('strongest');
+    let stolen = null, deserted = null, wavering = null;
+    if (R.soft) {
+      const r = {};
+      shakeLoyalty(r);
+      deserted = r.deserted ? r.deserted[0] : null;
+      wavering = r.wavering ? r.wavering[0] : null;
+    } else {
+      const worn = Object.keys(SLOTS).map(equippedItem).filter(Boolean);
+      if (worn.length) { const it = pick(worn); state.equipped[it.slot] = null; state.inventory = state.inventory.filter(i => i.id !== it.id); stolen = it.name; }
+      deserted = desertShadow('strongest');
+    }
     const pen = state.motivation.penalty.trim();
-    if (pen) for (let i = 0; i < 2; i++) { const t = addTask({ title: `Forfeit${i ? ' ×2' : ''}: ${pen}`, effort: 'easy', kind: 'task', repeat: 'once' }); if (t) { t.forfeit = true; t.forfeitWhy = 'penalty'; } }
+    if (pen) for (let i = 0; i < R.forfeits; i++) { const t = addTask({ title: `Forfeit${i ? ' ×2' : ''}: ${pen}`, effort: 'easy', kind: 'task', repeat: 'once' }); if (t) { t.forfeit = true; t.forfeitWhy = 'penalty'; } }
     state.stats.penaltyFailed = (state.stats.penaltyFailed || 0) + 1;
-    events.push({ type: 'penaltyFailed', title: p.title, xpLost: lost, stolen, deserted, forfeit: pen || null });
+    events.push({ type: 'penaltyFailed', title: p.title, xpLost: lost, stolen, deserted, wavering, forfeit: pen || null, times: R.forfeits });
   }
 
   /* ---------- Gates ---------- */
@@ -1806,6 +1821,8 @@ const Game = (() => {
     s.version = 2;
     s.hero.gold ??= 0;
     s.hero.wounds ??= 0; s.hero.healWins ??= 0; s.hero.anger ??= 0;
+    s.hero.wounds = Math.min(s.hero.wounds, (DIFFICULTIES[s.hero.difficulty].soft || BATTLE).maxWounds);
+    for (const t of s.tasks || []) t.when ??= 'any';
     s.consumables = { potion: 0, shield: 0, ...(s.consumables || {}) };
     s.skills = { warrior: 0, scholar: 0, tank: 0, lucky: 0, ...(s.skills || {}) };
     s.attrs = { str: 0, end: 0, dis: 0, ...(s.attrs || {}) };
@@ -1937,7 +1954,7 @@ const Game = (() => {
     buy, shopPrice, usePotion, skillPoints, spendSkill, resetSkills, lookUnlocked, setLook, checkAchievements,
     exerciseInfo, allExercises, resolveExercise, scheduledOn, upcomingTasks, tomorrowKey, habitInfo, setNote, dayItems, weekReview, lastWeekKey,
     overloadSuggestion, acceptOverload, snoozeOverload, activePet, setPet, onSave, replaceState, detectExercise, updateTask, unlinkedWorkouts, dismissLinking, addReps,
-    foeBars, battleInfo, noonDue, noonStrike, waterInfo, addWater, addWaterQuest, syncWater, markDay, stakes, setMotivation, hasMotivation, setSetting, ensureToday, start, load, reset, exportData, importData,
+    lossRules, angerAt, foeBars, battleInfo, noonDue, noonStrike, waterInfo, addWater, addWaterQuest, syncWater, markDay, stakes, setMotivation, hasMotivation, setSetting, ensureToday, start, load, reset, exportData, importData,
     setDifficulty, rename, workoutAmount, rateFit, canRate, fitAnswer,
   };
 })();

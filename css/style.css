@@ -1736,3 +1736,36 @@ body { background: radial-gradient(900px 500px at 15% -10%, #173a80 0%, transpar
 .fit-btn { min-height: 34px; padding: .3rem .7rem; border-radius: 999px; border: 1.5px solid rgba(120, 160, 255, .3); background: rgba(255, 255, 255, .04); color: #b9c6e8; font: 800 .74rem 'Nunito', sans-serif; cursor: pointer; }
 .fit-btn.on { border-color: var(--gold); color: var(--gold); background: rgba(255, 154, 60, .12); }
 .fit-btn:focus-visible { outline: 2px solid #9fe6ff; outline-offset: 1px; }
+
+/* ---------- next quest, time-of-day slots, morning window ---------- */
+.next-card { display: block; padding: .8rem; margin-bottom: .8rem; border-radius: 16px; border: 2px solid var(--gold); background: linear-gradient(180deg, #1a2a58, #0d1634); box-shadow: 0 0 22px -8px #ff9a3c; }
+.next-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .3rem; margin-bottom: .6rem; }
+.next-head b { font-family: var(--head); font-size: .95rem; color: var(--gold); }
+.next-head span { font-size: .75rem; color: var(--muted); font-weight: 800; }
+.next-main { display: flex; align-items: center; gap: .7rem; }
+.next-main .check { width: 30px; height: 30px; flex: 0 0 30px; border-radius: 50%; border: 3px solid var(--cyan); }
+.next-main .q-body { flex: 1; min-width: 0; display: grid; }
+.next-main .q-title { font-size: 1.15rem; font-weight: 800; overflow-wrap: anywhere; }
+.next-main .q-detail { font-size: .78rem; color: var(--muted); }
+.next-done { margin-top: .7rem; min-height: 52px; font-size: 1.05rem; }
+.next-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: .4rem; margin-top: .5rem; }
+.next-actions:empty { display: none; }
+.next-empty { margin: 0; text-align: center; color: var(--muted); }
+.next-card.penalty-q { border-color: #ff4a4a; box-shadow: 0 0 22px -8px #ff4a4a; }
+.action-row.slim { grid-template-columns: 1fr 1fr; }
+.action-row.slim:not(.has-chest) { grid-template-columns: 1fr; }
+.action-row.slim .chest-banner, .action-row.slim .quick-btn { padding: .5rem .6rem; gap: .5rem; min-width: 0; }
+.action-row.slim b { font-size: .82rem; }
+.action-row.slim small { display: block; font-size: .68rem; margin: 0; }
+.tod { margin-bottom: .5rem; }
+.tod-head { display: flex; align-items: center; justify-content: space-between; min-height: 44px; padding: .4rem .8rem; border-radius: 12px; border: 1px solid var(--line); background: rgba(255, 255, 255, .04); font-weight: 800; cursor: pointer; list-style: none; }
+.tod-head::-webkit-details-marker { display: none; }
+.tod-head span::before { content: '▸ '; color: var(--muted); }
+.tod[open] .tod-head span::before { content: '▾ '; }
+.tod-head em { font-style: normal; font-size: .75rem; color: var(--muted); background: rgba(255, 255, 255, .08); border-radius: 999px; padding: .05rem .55rem; }
+.tod > .quest-list { margin-top: .5rem; }
+.tod-more { display: block; margin: .5rem auto 0; }
+.brief-yesterday { margin: .5rem 0 .7rem; padding: .5rem .65rem; border-radius: 10px; background: rgba(255, 255, 255, .05); border: 1px solid var(--line); text-align: left; }
+.brief-yesterday > b { font-family: var(--pixel); font-size: .62rem; letter-spacing: .08em; color: #9be0ff; }
+.brief-yesterday .report { margin: .3rem 0 0; font-size: .85rem; }
+.tod-head > span { display: inline-flex; align-items: center; gap: .35rem; white-space: nowrap; }

@@ -9,6 +9,8 @@ const DIFFICULTIES = {
     baseT: 2, stepT: 6, maxT: 5,      // tasks required per day
     rep: 1.0, repGrowth: 0.04,        // workout amount multiplier & per-level growth
     xp: 1.0, dmg: 0.6, tierOffset: 0, lootLuck: 0,
+    // Missing a day costs less on Beginner: one wound at most, a calmer enemy, no noon attack, a lighter Penalty Zone.
+    soft: { maxWounds: 1, anger: [1, 1.25], noon: false, penaltyMult: 1, penaltyXp: 0.25, forfeits: 1 },
   },
   intermediate: {
     id: 'intermediate', label: 'Intermediate', icon: '⚔️',
@@ -75,6 +77,13 @@ const UPDATES = [
    armorShare: how much weaker workouts are while the enemy's armor is whole (tasks break the armor).
    anger: how hard the enemy hits after 0, 1, 2+ lost days in a row. wound: max HP lost per lost day.
    noon*: the enemy strikes early if nothing is done by that hour, for a part of its normal attack. */
+/* The time of day for your own quests. from/to are hours. */
+const TIMES_OF_DAY = {
+  morning: { label: 'Morning', icon: '🌅', from: 0, to: 12 },
+  day:     { label: 'Day',     icon: '☀️', from: 12, to: 17 },
+  evening: { label: 'Evening', icon: '🌙', from: 17, to: 24 },
+  any:     { label: 'Any time', icon: '📜' },
+};
 const BATTLE = { armorShare: 0.5, anger: [1, 1.5, 2], wound: 0.1, maxWounds: 3, healWins: 2, noonHour: 12, noonHit: 0.25 };
 const WATER = { goal: 2000, step: 100, glass: 250, max: 10000, quest: 'Drink 2 liters of water' };
 
