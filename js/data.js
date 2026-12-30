@@ -58,6 +58,11 @@ const EFFORTS = {
 /* The "What's new" timeline, newest first. Each player sees new entries once, the next time they open the app.
    To announce a change: add an entry at the top with a new id. Never reuse or change an old id. */
 const UPDATES = [
+  { id: 'easier-day', date: '2026-12-31', icon: '✨', title: 'Easier every day', items: [
+    'A Next quest card at the top: one tap on Done, or Skip for now.',
+    'Your quests are grouped into morning, day and evening. Pick a time in Edit my quests.',
+    'One morning window instead of several pop-ups.',
+    'Beginner: a missed day now costs less.'] },
   { id: 'your-level', date: '2026-12-30', icon: '🎯', title: 'Quests that fit you', items: [
     'Daily challenges now follow your difficulty and level.',
     'After an exercise, tap Too easy or Too hard. The next one is adjusted for you.'] },
