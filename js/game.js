@@ -57,8 +57,10 @@ const Game = (() => {
   }
   function workoutAmount(w, lv, diffId, scale = 1) {
     const D = DIFFICULTIES[diffId];
-    return niceRound(w.base * D.rep * (1 + (lv - 1) * D.repGrowth * (w.growth ?? 1)) * scale);
+    return niceRound(w.base * D.rep * (1 + (lv - 1) * D.repGrowth * (w.growth ?? 1)) * scale * fitMult(w.id));
   }
+  /* How this player's own answers (too easy / too hard) change an exercise. 1 = the standard amount. */
+  const fitMult = (exId) => Math.pow(FIT.step, (state && state.fit && state.fit[exId]) || 0);
   const levelXpScale = (lv) => 1 + (lv - 1) * 0.03;
   const workoutXP = (w, lv, d) => Math.round(w.xp * DIFFICULTIES[d].xp * levelXpScale(lv));
   const effortXP = (e, lv, d) => Math.round(EFFORTS[e].xp * DIFFICULTIES[d].xp * levelXpScale(lv));
@@ -370,18 +372,36 @@ const Game = (() => {
     }
     const workouts = pool.map(({ w, scale }) => makeWorkout(w, lv, diff, scale));
     state.tasks = state.tasks.filter(t => t.repeat !== 'once' || t.day >= key);
-    const ch = CHALLENGES[hashStr(key + state.hero.name) % CHALLENGES.length];
     const enemy = makeEnemy(lv, diff);
     if (rest) { enemy.sleeping = true; enemy.attack = 0; }
     state.day = {
       key, level: lv, req, workouts, rest, sick: null, recovery: [], comeback: comeback && !rest, comebackLeft, welcomeGift: gift,
       done: {}, enemy,
-      challenge: { ...ch, xp: Math.round(effortXP('hard', lv, diff) * 1.5), gold: 40 + lv * 3 },
+      challenge: makeChallenge(key, state, lv, comeback ? 0.75 : 1),
       lootGiven: false, bonusXP: 0, streakCounted: false,
       water: 0, waterAt: 0, noon: null, noonDmg: 0,
       combo: 0, lastAt: 0, swaps: 1, chest: 'closed', quick: [], quickDone: 0,
     };
     if (state.sys && state.sys.exam && !rest) state.day.exam = makeExamQuest();
+  }
+  /* Today's challenge, sized for this player. */
+  function makeChallenge(key, s, lv, scale = 1) {
+    const diff = s.hero.difficulty, D = Math.max(0, Object.keys(DIFFICULTIES).indexOf(diff));
+    const c = CHALLENGES[hashStr(key + s.hero.name) % CHALLENGES.length];
+    const out = { kind: c.kind, icon: c.icon, xp: Math.round(effortXP('hard', lv, diff) * 1.5), gold: 40 + lv * 3 };
+    let text = Array.isArray(c.t) ? c.t[D] : c.t, n = null;
+    if (c.ex) {
+      const w = WORKOUTS.find(x => x.id === c.ex);
+      // Your own daily quest shows what you can really do, so the challenge goes past that too.
+      const own = Math.max(0, ...s.tasks.filter(t => t.exId === c.ex && t.amount && t.repeat !== 'once').map(t => t.amount));
+      n = niceRound(Math.max(workoutAmount(w, lv, diff, c.mult), own * 1.6) * scale);
+      Object.assign(out, { exId: w.id, amount: n, unit: w.unit, attr: w.attr });
+      if (w.unit === 'sec') n = n < 120 ? `${n} seconds` : `${Math.floor(n / 60)} min${n % 60 ? ` ${n % 60} sec` : ''}`;
+    } else if (c.n) {
+      n = Math.min(c.max, Math.round(c.n[D] * (1 + (lv - 1) * c.grow) * scale / c.round) * c.round);
+      if (n >= 1000) n = n.toLocaleString('en-US');
+    }
+    return { ...out, title: text.replace('{n}', n), fits: n !== null || Array.isArray(c.t) };
   }
   function makeWorkout(w, lv, diff, scale = 1) {
     return { id: uid(), exId: w.id, name: w.name, icon: w.icon, unit: w.unit, attr: w.attr, amount: workoutAmount(w, lv, diff, scale), xp: Math.round(workoutXP(w, lv, diff) * (scale < 0.7 ? 0.7 : 1)) };
@@ -435,7 +455,7 @@ const Game = (() => {
   const forfeitDetail = (t) => `${forfeitWhy(t) === 'penalty' ? 'Penalty Zone failed' : 'Knocked out'} · your own forfeit · today only`;
   function challengeQuest() {
     const c = state.day.challenge;
-    return { key: 'c:daily', kind: c.kind, title: c.title, icon: c.icon, xp: c.xp, gold: c.gold, challenge: true, attr: c.kind === 'workout' ? 'end' : 'dis', done: !!state.day.done['c:daily'], awarded: state.day.done['c:daily']?.xp };
+    return { key: 'c:daily', kind: c.kind, title: c.title, icon: c.icon, xp: c.xp, gold: c.gold, challenge: true, fits: !!c.fits, exId: c.exId, amount: c.amount, attr: c.attr || (c.kind === 'workout' ? 'end' : 'dis'), done: !!state.day.done['c:daily'], awarded: state.day.done['c:daily']?.xp };
   }
 
   function progress(day = state.day) {
@@ -518,7 +538,7 @@ const Game = (() => {
   function quickFillAmount(def, lv, diff) {
     if (!def.base) return null;
     const D = DIFFICULTIES[diff];
-    return niceRound(def.base * (def.unit === 'min' || def.unit === 'times' || def.unit === 'rounds' ? 1 + (D.rep - 1) * 0.4 : D.rep) * (1 + (lv - 1) * D.repGrowth * (def.growth ?? 1)));
+    return niceRound(def.base * (def.unit === 'min' || def.unit === 'times' || def.unit === 'rounds' ? 1 + (D.rep - 1) * 0.4 : D.rep) * (1 + (lv - 1) * D.repGrowth * (def.growth ?? 1)) * (def.ex ? fitMult(def.ex) : 1));
   }
   /* Pick a random quick quest (not stored until accepted). */
   function rollQuick({ kind = 'any', time = 5 } = {}, exclude = []) {
@@ -741,9 +761,33 @@ const Game = (() => {
     return events;
   }
 
+  /* "How was it?" on a finished exercise: 1 = too easy, 0 = just right, -1 = too hard.
+     It changes the next ones, never today's list. Answering again replaces the first answer. */
+  function clearFit(key) {
+    const r = state.day.fit && state.day.fit[key];
+    if (r) { state.fit[r.exId] = (state.fit[r.exId] || 0) - r.by; delete state.day.fit[key]; }
+  }
+  function rateFit(key, v) {
+    const e = state.day.done[key];
+    if (!e || !canRate(key)) return null;
+    const w = WORKOUTS.find(x => x.id === e.exId), amt = () => workoutAmount(w, level(), state.hero.difficulty);
+    clearFit(key);
+    const from = amt(), old = state.fit[w.id] || 0, now = clamp(old + v, FIT.min, FIT.max);
+    state.fit[w.id] = now;
+    (state.day.fit ??= {})[key] = { exId: w.id, v, by: now - old };
+    save();
+    return { name: w.name, unit: w.unit, from, to: amt(), v, limit: v !== 0 && now === old };
+  }
+  /* Only exercises where the app chose the amount. Your own quests have your own numbers. */
+  function canRate(key) {
+    const e = state.day.done[key];
+    return !!e && !key.startsWith('t:') && WORKOUTS.some(w => w.id === e.exId);
+  }
+  const fitAnswer = (key) => (state.day.fit && state.day.fit[key] ? state.day.fit[key].v : null);
   function undo(key) {
     const e = state.day.done[key];
     if (!e) return;
+    clearFit(key);
     delete state.day.done[key];
     state.hero.totalXP = Math.max(0, state.hero.totalXP - e.xp);
     state.hero.gold = Math.max(0, state.hero.gold - (e.gold || 0));
@@ -1768,6 +1812,7 @@ const Game = (() => {
     s.stats = { workouts: 0, tasks: 0, enemies: 0, crits: 0, bosses: 0, chests: 0, potions: 0, challenges: 0, goldEarned: 0, maxCombo: 0, swaps: 0, timers: 0, earlyWins: 0, reps: {}, ...(s.stats || {}) };
     s.bestiary ??= {};
     s.customExercises ??= {};
+    s.fit ??= {};
     s.habits ??= {};
     s.meta ??= { updatedAt: Date.now() };
     if (!s.pets) {
@@ -1807,8 +1852,7 @@ const Game = (() => {
       d.quick ??= []; d.quickDone ??= 0;
       d.combo ??= 0; d.lastAt ??= 0; d.swaps ??= 1; d.chest ??= 'closed'; d.rest ??= false; d.sick ??= null; d.recovery ??= [];
       if (!d.challenge) {
-        const ch = CHALLENGES[hashStr(d.key + s.hero.name) % CHALLENGES.length];
-        d.challenge = { ...ch, xp: Math.round(EFFORTS.hard.xp * 1.5 * DIFFICULTIES[s.hero.difficulty].xp), gold: 40 };
+        d.challenge = makeChallenge(d.key, s, 1);
       }
       for (const w of d.workouts) w.attr ??= (WORKOUTS.find(x => x.id === w.exId) || {}).attr || 'str';
     }
@@ -1879,7 +1923,7 @@ const Game = (() => {
     const old = state.day;
     const keepDone = Object.fromEntries(Object.entries(old.done).filter(([k]) => !k.startsWith('w:')));
     newDay(todayKey());
-    Object.assign(state.day, { done: keepDone, lootGiven: old.lootGiven, bonusXP: old.bonusXP, streakCounted: old.streakCounted, chest: old.chest, swaps: old.swaps, challenge: old.challenge, water: old.water, waterAt: old.waterAt, noon: old.noon, noonDmg: old.noonDmg });
+    Object.assign(state.day, { done: keepDone, lootGiven: old.lootGiven, bonusXP: old.bonusXP, streakCounted: old.streakCounted, chest: old.chest, swaps: old.swaps, challenge: old.done['c:daily'] ? old.challenge : state.day.challenge, fit: old.fit, water: old.water, waterAt: old.waterAt, noon: old.noon, noonDmg: old.noonDmg });
     save();
   }
   function rename(name) { name = String(name || '').trim().slice(0, 20); if (name) { state.hero.name = name; save(); } }
@@ -1894,6 +1938,6 @@ const Game = (() => {
     exerciseInfo, allExercises, resolveExercise, scheduledOn, upcomingTasks, tomorrowKey, habitInfo, setNote, dayItems, weekReview, lastWeekKey,
     overloadSuggestion, acceptOverload, snoozeOverload, activePet, setPet, onSave, replaceState, detectExercise, updateTask, unlinkedWorkouts, dismissLinking, addReps,
     foeBars, battleInfo, noonDue, noonStrike, waterInfo, addWater, addWaterQuest, syncWater, markDay, stakes, setMotivation, hasMotivation, setSetting, ensureToday, start, load, reset, exportData, importData,
-    setDifficulty, rename, workoutAmount,
+    setDifficulty, rename, workoutAmount, rateFit, canRate, fitAnswer,
   };
 })();

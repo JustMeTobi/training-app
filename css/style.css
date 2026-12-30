@@ -1730,3 +1730,9 @@ body { background: radial-gradient(900px 500px at 15% -10%, #173a80 0%, transpar
 .tabs { top: calc(2.85rem + max(.55rem, env(safe-area-inset-top))); }
 @media (min-width: 900px) { .tabs { top: calc(3.5rem + max(.7rem, env(safe-area-inset-top))); } }
 .modal-backdrop { padding-top: max(1rem, env(safe-area-inset-top)); padding-bottom: max(1rem, env(safe-area-inset-bottom)); }
+
+/* "How was it?" on finished exercises */
+.fit-row { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .45rem; }
+.fit-btn { min-height: 34px; padding: .3rem .7rem; border-radius: 999px; border: 1.5px solid rgba(120, 160, 255, .3); background: rgba(255, 255, 255, .04); color: #b9c6e8; font: 800 .74rem 'Nunito', sans-serif; cursor: pointer; }
+.fit-btn.on { border-color: var(--gold); color: var(--gold); background: rgba(255, 154, 60, .12); }
+.fit-btn:focus-visible { outline: 2px solid #9fe6ff; outline-offset: 1px; }

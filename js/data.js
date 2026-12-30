@@ -56,6 +56,9 @@ const EFFORTS = {
 /* The "What's new" timeline, newest first. Each player sees new entries once, the next time they open the app.
    To announce a change: add an entry at the top with a new id. Never reuse or change an old id. */
 const UPDATES = [
+  { id: 'your-level', date: '2026-12-30', icon: '🎯', title: 'Quests that fit you', items: [
+    'Daily challenges now follow your difficulty and level.',
+    'After an exercise, tap Too easy or Too hard. The next one is adjusted for you.'] },
   { id: 'battle-rules', date: '2026-12-26', icon: '🛡️', title: 'Battles got smarter', items: [
     'Enemies wear armor. Tasks break it, then workouts hit twice as hard.',
     'A lost day leaves a wound: less max HP until you win 2 days in a row.',
@@ -147,24 +150,30 @@ const SHOP = [
   { id: 'epic',   name: 'Epic crate',    icon: '💎', desc: 'Guaranteed Epic or Legendary gear.', price: (lvl) => 450 + lvl * 20 },
 ];
 
+/* Daily challenges. They follow each player's difficulty and level:
+   ex + mult: that many times the amount the app would give you in that exercise (or 1.6 x your own quest, if that is more).
+   n: [Beginner, Intermediate, Hard] at level 1, growing a little per level up to max.
+   t can also be a list of three texts, one per difficulty. */
 const CHALLENGES = [
-  { title: 'Plank for 2 minutes (breaks allowed)', kind: 'workout', icon: '🧱' },
-  { title: 'Walk 10,000 steps', kind: 'workout', icon: '👣' },
-  { title: '100 push-ups spread over the day', kind: 'workout', icon: '💪' },
-  { title: '50 squats in a row', kind: 'workout', icon: '🦵' },
-  { title: 'Take the stairs all day', kind: 'workout', icon: '🪜' },
-  { title: 'Stretch for 15 minutes', kind: 'workout', icon: '🧘' },
-  { title: '5 minutes of jumping rope or jacks', kind: 'workout', icon: '⭐' },
-  { title: 'Take a cold shower', kind: 'task', icon: '🚿' },
-  { title: 'No sugar today', kind: 'task', icon: '🍬' },
-  { title: 'Only drink water today', kind: 'task', icon: '💧' },
-  { title: 'Meditate for 10 minutes', kind: 'task', icon: '🧘' },
-  { title: 'No social media until 18:00', kind: 'task', icon: '📵' },
-  { title: 'Cook a healthy meal', kind: 'task', icon: '🥗' },
-  { title: 'Go to bed before 23:00', kind: 'task', icon: '🛌' },
-  { title: 'Write down 3 things you are grateful for', kind: 'task', icon: '📝' },
-  { title: 'Spend 20 minutes outside', kind: 'task', icon: '🌳' },
+  { t: 'Plank for {n} in total (breaks allowed)', ex: 'plank', mult: 2.5, kind: 'workout', icon: '🧱' },
+  { t: 'Walk {n} steps', n: [5000, 7500, 10000], grow: 0.02, round: 500, max: 15000, kind: 'workout', icon: '👣' },
+  { t: '{n} push-ups spread over the day', ex: 'pushups', mult: 2.5, kind: 'workout', icon: '💪' },
+  { t: '{n} squats in a row', ex: 'squats', mult: 1.8, kind: 'workout', icon: '🦵' },
+  { t: ['Take the stairs instead of the elevator 3 times', 'Take the stairs all day', 'Take the stairs all day, two steps at a time'], kind: 'workout', icon: '🪜' },
+  { t: 'Stretch for {n} minutes', ex: 'stretch', mult: 2, kind: 'workout', icon: '🧘' },
+  { t: '{n} minutes of jumping rope or jacks', n: [3, 5, 8], grow: 0.03, round: 1, max: 15, kind: 'workout', icon: '⭐' },
+  { t: 'End your shower with {n} seconds of cold water', n: [15, 30, 60], grow: 0.04, round: 5, max: 180, kind: 'task', icon: '🚿' },
+  { t: ['No soda today', 'No candy or soda today', 'No added sugar today'], kind: 'task', icon: '🍬' },
+  { t: ['Drink water with every meal', 'Only drink water until 18:00', 'Only drink water today'], kind: 'task', icon: '💧' },
+  { t: 'Meditate for {n} minutes', n: [5, 10, 15], grow: 0.02, round: 1, max: 30, kind: 'task', icon: '🧘' },
+  { t: ['No social media until 12:00', 'No social media until 15:00', 'No social media until 18:00'], kind: 'task', icon: '📵' },
+  { t: 'Cook a healthy meal', kind: 'task', icon: '🥗' },
+  { t: ['Go to bed before 23:30', 'Go to bed before 23:00', 'Go to bed before 22:30'], kind: 'task', icon: '🛌' },
+  { t: 'Write down 3 things you are grateful for', kind: 'task', icon: '📝' },
+  { t: 'Spend {n} minutes outside', n: [15, 20, 30], grow: 0.02, round: 5, max: 60, kind: 'task', icon: '🌳' },
 ];
+/* Personal fit per exercise: each "Too easy" is one step up, each "Too hard" one step down. */
+const FIT = { step: 1.15, min: -5, max: 10 };
 
 const BOSS_TITLES = ['Warlord', 'Overlord', 'Tyrant', 'Dread King', 'Destroyer', 'Ancient One'];
 

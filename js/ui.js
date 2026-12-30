@@ -383,9 +383,15 @@
   }
   function fmtSecs(t) { return t >= 60 ? `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}` : `${t}s`; }
 
+  /* Finished exercise: one tap tells the app if the amount fits you. */
+  function fitRow(q) {
+    if (!Game.canRate(q.key)) return '';
+    const cur = Game.fitAnswer(q.key);
+    return `<div class="fit-row" role="group" aria-label="How was it?">${[[1, 'Too easy'], [0, 'Just right'], [-1, 'Too hard']].map(([v, l]) => `<button class="fit-btn ${cur === v ? 'on' : ''}" data-fit="${v}" data-fit-key="${q.key}" aria-pressed="${cur === v}">${l}</button>`).join('')}</div>`;
+  }
   function questRow(q) {
     const kindLabel = q.challenge ? 'Daily challenge' : q.kind === 'workout' ? 'Workout' : 'Task';
-    let detail = q.challenge ? `${kindLabel} · +${q.gold} gold` : `${esc(q.detail)} · ${kindLabel}`;
+    let detail = q.challenge ? `${kindLabel}${q.fits ? ' · set for your level' : ''} · +${q.gold} gold` : `${esc(q.detail)} · ${kindLabel}`;
     if (q.habit && q.taskId) {
       const h = Game.habitInfo(q.taskId);
       if (h.streak >= 2) detail += ` · <span class="habit-streak" title="Habit streak">🔥${h.streak}</span>`;
@@ -395,7 +401,7 @@
     if (q.done) {
       return `<li class="quest done ${q.challenge ? 'challenge' : ''} ${q.quick ? 'quick' : ''} ${q.key === justDone ? 'just-done' : ''}" data-key="${q.key}">
         <span class="check" aria-hidden="true">✓</span>
-        <div class="q-body"><div class="q-title">${q.icon} ${esc(q.title)}</div><div class="q-detail">${detail}${q.crit ? ' · <b class="crit-tag">💥 CRIT</b>' : ''}</div>${noteOf(q.key) ? `<div class="q-note">📝 ${esc(noteOf(q.key))}</div>` : ''}</div>
+        <div class="q-body"><div class="q-title">${q.icon} ${esc(q.title)}</div><div class="q-detail">${detail}${q.crit ? ' · <b class="crit-tag">💥 CRIT</b>' : ''}</div>${noteOf(q.key) ? `<div class="q-note">📝 ${esc(noteOf(q.key))}</div>` : ''}${fitRow(q)}</div>
         <span class="xp-chip earned">+${q.awarded} XP</span>
         <span class="done-actions"><button class="note-btn" data-note="${q.key}" aria-label="Add a note to ${esc(q.title)}" title="Add a note">📝</button>${q.water ? '' : `<button class="undo-btn" data-undo="${q.key}" aria-label="Undo ${esc(q.title)}">Undo</button>`}</span>
       </li>`;
@@ -3139,6 +3145,15 @@ grant select, insert, update on public.saves to authenticated;`;
       if (sw) {
         const w = Game.swapWorkout(sw.dataset.swap);
         if (w) { Sound.play('swap'); renderAll(); toast(`🔄 Swapped to ${w.name}`); }
+        return;
+      }
+      const ft = e.target.closest('[data-fit]');
+      if (ft) {
+        const r = Game.rateFit(ft.dataset.fitKey, +ft.dataset.fit);
+        if (r) {
+          Sound.play('click'); renderAll();
+          toast(r.v === 0 ? `🎯 ${r.name}: we keep it like this` : r.limit ? `🎯 ${r.name} is already as ${r.v > 0 ? 'high' : 'low'} as it goes` : `🎯 ${r.name}: ${r.from} → ${r.to} ${r.unit} from the next one`, '', 3200);
+        }
         return;
       }
       const u = e.target.closest('[data-undo]');
