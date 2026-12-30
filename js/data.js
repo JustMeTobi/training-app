@@ -93,6 +93,9 @@ const TIMES_OF_DAY = {
   evening: { label: 'Evening', icon: '🌙', from: 17, to: 24 },
   any:     { label: 'Any time', icon: '📜' },
 };
+/* The Endless Tower. A floor's amounts are your usual workout amount times
+   start + grow per floor (max maxMult). Every guardianEvery floors a guardian waits. */
+const TOWER = { perDay: 3, start: 0.5, grow: 0.04, maxMult: 2.5, minutes: 10, guardianMinutes: 20, guardianEvery: 10 };
 const BATTLE = { armorShare: 0.5, anger: [1, 1.5, 2], wound: 0.1, maxWounds: 3, healWins: 2, noonHour: 12, noonHit: 0.25 };
 const WATER = { goal: 2000, step: 100, glass: 250, max: 10000, quest: 'Drink 2 liters of water' };
 

@@ -108,6 +108,7 @@
         <div class="hero-chips">
           ${bi.wounds ? `<span class="chip chip-danger" title="Win ${BATTLE.healWins} days in a row to heal. Potions and gear can't.">🩹 Wounded: −${woundPct}% max HP · ${BATTLE.healWins - bi.healWins} win${BATTLE.healWins - bi.healWins === 1 ? '' : 's'} to heal</span>` : ''}
           <span class="chip" title="Days in a row you beat the enemy">🔥 ${s.hero.streak} day streak</span>
+          ${s.sys.tower.floor ? `<span class="chip" title="Highest floor in the Endless Tower">🗼 Floor ${s.sys.tower.floor}</span>` : ''}
           ${s.sys.essence ? `<span class="chip chip-essence" title="Essence for your Gift Vault">💠 ${s.sys.essence}</span>` : ''}
           ${s.sys.job ? `<span class="chip" style="--c:${JOBS[s.sys.job].color}" title="Your job">${JOBS[s.sys.job].icon} ${JOBS[s.sys.job].name}</span>` : ''}
           ${hpPct < 0.3 ? '<span class="chip chip-danger">🩸 Low HP — win today!</span>' : ''}
@@ -769,7 +770,7 @@
     };
     const bar = document.createElement('div');
     bar.className = 'sec-tiles';
-    bar.style.setProperty('--n', groups.length);
+    bar.style.setProperty('--n', groups.length > 5 ? 3 : groups.length);
     bar.setAttribute('role', 'tablist');
     bar.innerHTML = groups.map(g => { const I = info(g); return `<button type="button" role="tab" class="sec-tile ${g.id === active ? 'on' : ''} ${I.hot ? 'hot' : ''}" data-sec="${g.id}" aria-selected="${g.id === active}"><span class="st-icon">${I.icon}</span><span class="st-label">${I.label}</span>${I.txt ? `<small class="st-badge">${I.txt}</small>` : ''}</button>`; }).join('');
     boxes[0].before(bar);
@@ -1145,6 +1146,7 @@
       { id: 'stats', icon: '📊', label: 'Status', folds: ['system', 'stats', 'skills'] },
       { id: 'shadows', icon: '🌑', label: 'Shadows', folds: ['shadows', 'bestiary'] },
       { id: 'gates', icon: '🌀', label: 'Gates', folds: ['gates'] },
+      { id: 'tower', icon: '🗼', label: 'Tower', folds: ['tower'] },
       { id: 'goals', icon: '🏅', label: 'Goals', folds: ['hidden', 'achievements'] },
       { id: 'vault', icon: '🎁', label: 'Vault', folds: ['vault'] },
     ]);
@@ -1362,6 +1364,7 @@
       week: Game.weekKey(), wq: ws.q, ww: ws.w, days: ws.days,
       look: { hair: L.hair, hairColor: L.hairColor, skin: L.skin, eyes: L.eyes, eyeShape: L.eyeShape, body: L.body, beard: L.beard, glasses: L.glasses, scarf: L.scarf, cape: L.cape },
       gear, pet: ap ? { id: ap.id, lv: ap.level, acc: ap.acc || null } : null,
+      tower: s.sys.tower.floor,
     };
   }
   function cleanCard(c) {
@@ -1391,7 +1394,7 @@
     return {
       name: String(c.name || 'Hero').slice(0, 20), level: Math.max(1, num(c.level, 999)), rank, title: String(c.title || '').slice(0, 24),
       diff: DIFFICULTIES[c.diff] ? c.diff : 'beginner', streak: num(c.streak, 99999), best: num(c.best, 99999), bosses: num(c.bosses, 99999), ach: num(c.ach, 999),
-      wq: thisWeek ? num(c.wq, 9999) : 0, ww: thisWeek ? num(c.ww, 7) : 0, look, gear, pet,
+      wq: thisWeek ? num(c.wq, 9999) : 0, ww: thisWeek ? num(c.ww, 7) : 0, look, gear, pet, tower: num(c.tower, 9999),
       days: thisWeek && typeof c.days === 'string' ? [...c.days.slice(0, 7).padEnd(7, '-')].map(ch => (WEEK_MARKS.includes(ch) ? ch : '-')).join('') : '-------',
     };
   }
@@ -1442,7 +1445,7 @@
     const board = rows.map((r, i) => `<button type="button" class="fr-row ${r.me ? 'me' : ''}" data-friend="${esc(r.id)}">
         <span class="fr-place">${i < 3 && rows.length > 1 ? medal[i] : i + 1}</span>
         <span class="fr-face">${Art.lookThumb(r.c.look, {}, 'face')}</span>
-        <span class="fr-who"><b class="fr-name">${rankBadge(r.c.rank, 'small')}<span>${esc(r.c.name)}</span>${r.me ? '<small>(you)</small>' : ''}</b><small>Lv ${r.c.level} · 🔥 ${r.c.streak} day streak</small></span>
+        <span class="fr-who"><b class="fr-name">${rankBadge(r.c.rank, 'small')}<span>${esc(r.c.name)}</span>${r.me ? '<small>(you)</small>' : ''}</b><small>Lv ${r.c.level} · 🔥 ${r.c.streak} day streak${r.c.tower ? ` · 🗼 ${r.c.tower}` : ''}</small></span>
         <span class="fr-score"><b>${r.c.wq}</b><small>quests</small></span>
         ${weekRow(r.c.days)}
       </button>`).join('');
@@ -2260,6 +2263,8 @@ grant select, insert, update on public.saves to authenticated;`;
     const gift = S.vault.filter(v => !v.claimed).sort((a, b) => (S.essence / b.cost) - (S.essence / a.cost))[0];
     if (gift) cards.push(card('hero:vault', '🎁', esc(gift.name), `${Math.min(S.essence, gift.cost)}/${gift.cost} 💠${S.essence >= gift.cost ? ' · ready to claim!' : ''}`, '#7ae8ff', { pct: S.essence / gift.cost, glow: S.essence >= gift.cost }));
     else cards.push(card('hero:vault', '🎁', 'Gift Vault', `💠 ${S.essence} · add a real reward`, '#7ae8ff'));
+    const tw = Game.towerInfo();
+    if (cards.length < 4) cards.push(card('hero:tower', '🗼', `Tower · floor ${tw.floor}`, tw.run ? 'A floor is running!' : tw.sick ? 'Closed while sick' : tw.left ? `${tw.left} climb${tw.left > 1 ? 's' : ''} left today` : 'Come back tomorrow', '#ffc93c', { glow: !!tw.run }));
     if (cards.length < 4 && !x) cards.push(card('hero:shadows', '🌑', `Shadow Army · ${S.shadows.length}`, S.shadows.length ? 'Keep them loyal' : 'Beat the weekly boss', '#8a6aff'));
     return `<div class="sys-board"><div class="sb-head"><span>[ SYSTEM ]</span></div>${cards.slice(0, 4).join('')}</div>`;
   }
@@ -2274,7 +2279,7 @@ grant select, insert, update on public.saves to authenticated;`;
   function trainButton() {
     const n = trainList().length;
     if (!n || Game.state.day.sick) return '';
-    const going = Object.keys(Game.state.day.training || {}).length;
+    const going = Object.keys(Game.state.day.training || {}).some(k => !/^(g|tw):/.test(k));
     return `<button class="btn btn-primary btn-block train-start" id="train-start">⚔️ ${going ? 'Resume' : 'Start'} training <small>${n} exercise${n > 1 ? 's' : ''}</small></button>`;
   }
   const trainHooks = () => ({
@@ -2296,6 +2301,32 @@ grant select, insert, update on public.saves to authenticated;`;
       items: () => (Game.state.sys.gate && Game.state.sys.gate.id === G.id ? G.steps.map((s, i) => ({ key: id(i), i, title: s.name, icon: s.icon, amount: s.amount, unit: s.unit, done: Game.state.sys.gate.steps[i].done })).filter(x => !x.done) : []),
       finish: (it) => Game.gateStep(it.i), getDone: Game.trainingSets, setDone: Game.setTrainingSets, hooks: trainHooks(),
     });
+  }
+  /* ---------- Endless Tower ---------- */
+  function climbTower() {
+    const r = Game.startClimb();
+    if (!r.ok) { Sound.play('error'); toast(r.reason === 'sick' ? 'The Tower is closed while you are sick. Rest up.' : 'No climbs left today. Come back tomorrow.'); return; }
+    const run = r.run, live = () => { const x = Game.state.sys.tower.run; return x && x.id === run.id ? x : null; };
+    Sound.play('whoosh');
+    Training.open({
+      title: `Tower · floor ${run.floor}`, deadline: run.endsAt, doneText: `FLOOR ${run.floor} CLEARED`,
+      foe: run.floor % TOWER.guardianEvery === 0 ? Math.min(10, run.floor / TOWER.guardianEvery + 3) : (run.floor - 1) % 11,
+      items: () => (live() ? live().steps.map((s, i) => ({ key: `tw:${run.id}:${i}`, i, title: s.name, icon: s.icon, amount: s.amount, unit: s.unit, done: s.done })).filter(x => !x.done) : []),
+      finish: (it) => Game.towerStep(it.i), getDone: Game.trainingSets, setDone: Game.setTrainingSets,
+      hooks: { ...trainHooks(), onClose: (events) => { const ev = [...events, ...Game.systemTick()]; renderAll(); if (ev.length) handleEvents(ev, $('#hero-art')); } },
+    });
+  }
+  function towerHTML() {
+    const I = Game.towerInfo(), F = I.run ? { ...I.next, floor: I.run.floor, steps: I.run.steps } : I.next;
+    const can = I.run || (I.left && !I.sick);
+    return `<div class="tower-top"><div><small>Highest floor</small><b>${I.floor}</b></div><div><small>Climbs today</small><b>${I.left}<em>/${TOWER.perDay}</em></b></div><div><small>Next guardian</small><b>${I.nextGuardian}</b></div></div>
+      <div class="tower-floor ${F.guardian ? 'guardian' : ''}">
+        <div class="tower-head"><b>${F.guardian ? '👑 Guardian · ' : ''}Floor ${F.floor}</b><span>${I.run ? `<em data-until="${I.run.endsAt}">${fmtLeft(I.run.endsAt - Date.now())}</em> left` : `⏱️ ${F.minutes} min`}</span></div>
+        <ul>${F.steps.map(s => `<li class="${s.done ? 'done' : ''}">${s.icon} <b>${s.amount} ${esc(s.unit)}</b> ${esc(s.name)}</li>`).join('')}</ul>
+        <p class="muted small">Reward: ${fmt(F.xp)} XP · ${fmt(F.gold)} gold${F.guardian ? ` · a gear drop · 💠 ${F.essence} Essence` : ''}</p>
+        <button class="btn btn-primary btn-block" id="tower-climb" ${can ? '' : 'disabled'}>${I.run ? '▶ Back into the floor' : I.sick ? '🤒 Closed while you are sick' : I.left ? '🗼 Climb' : 'Come back tomorrow'}</button>
+      </div>
+      <p class="muted tiny">Every floor is a little harder than the last, sized to your level. The clock starts when you climb. Running out of time costs nothing: just try again.</p>`;
   }
   function gatePanel() {
     const G = Game.state.sys.gate;
@@ -2468,6 +2499,7 @@ grant select, insert, update on public.saves to authenticated;`;
     return `
       ${fold('system', '🔷 Status', `<span class="chip">💠 ${S.essence}</span>`, status, { cls: 'card' })}
       ${fold('shadows', '🌑 Shadow Army', x ? '<span class="chip chip-gold">ARISE</span>' : `<span class="chip">${S.shadows.length}</span>`, shadows, { cls: 'card' })}
+      ${fold('tower', '🗼 Endless Tower', `<span class="chip">Floor ${s.sys.tower.floor}</span>`, towerHTML(), { cls: 'card' })}
       ${fold('gates', '🌀 Gates', S.keys.length ? `<span class="chip chip-gold">🗝️ ${S.keys.length}</span>` : '', gates, { cls: 'card' })}
       ${fold('vault', '🎁 Gift Vault', '', vault, { cls: 'card' })}
       ${fold('hidden', '❓ Hidden quests', `<span class="chip">${hid.filter(h => h.done).length}/${hid.length}</span>`, hidden, { cls: 'card' })}`;
@@ -2487,6 +2519,11 @@ grant select, insert, update on public.saves to authenticated;`;
       case 'examStep': summary.push('📋 Exam quest done'); return true;
       case 'extractReady': setTimeout(ariseModal, 300); return true;
       case 'penaltyFailed': sysWindow('[PENALTY ZONE FAILED]', `<ul class="report">${penaltyFailedLines(ev)}</ul>`, { sys: 'PENALTY', cls: 'sys-red', sound: 'hurt' }); return true;
+      case 'towerClear':
+        if (ev.item) lootModal({ sys: 'GUARDIAN DEFEATED', onShow: () => { Anime.impact(); Anime.speedLines(null, 'rgba(255,201,60,.9)'); }, burst: '🗼', title: `Floor ${ev.floor} cleared!`, intro: `+<b>${fmt(ev.xp)} XP</b> and <b>${fmt(ev.gold)} gold</b>. The guardian dropped:`, item: ev.item, autoEquip: ev.autoEquip, sound: 'victory' });
+        else sysWindow(`[FLOOR ${ev.floor} CLEARED]`, `<p>+<b>${fmt(ev.xp)} XP</b> and <b>${fmt(ev.gold)} gold</b>.</p>`, { sys: 'ENDLESS TOWER', sound: 'victory' });
+        return true;
+      case 'towerFail': sysWindow('[TIME IS UP]', `<p>Floor ${ev.floor} held. Nothing is lost: climb again when you are ready.</p>`, { sys: 'ENDLESS TOWER', sound: 'click' }); return true;
       case 'gateClear': lootModal({ sys: ev.red ? 'RED GATE CLEARED' : 'GATE CLEARED', onShow: () => { Anime.impact(); Anime.speedLines(null, ev.red ? 'rgba(255,70,70,.9)' : 'rgba(120,200,255,.9)'); }, burst: '🌀', title: `${ev.red ? 'Red Gate' : `${ev.rank}-rank gate`} cleared!`, intro: `+<b>${fmt(ev.xp)} XP</b> and <b>${fmt(ev.gold)} gold</b>. The dungeon boss dropped:`, item: ev.item, autoEquip: ev.autoEquip, sound: 'victory' }); return true;
       case 'gateFail': sysWindow(ev.gaveUp ? '[GATE CLOSED]' : '[GATE FAILED]', ev.gaveUp ? '<p>You left the gate. The key crumbled.</p>' : ev.red ? `<ul class="report"><li class="loss">Time ran out inside the Red Gate</li><li class="loss">Lost ${fmt(ev.xpLost)} XP and half your HP</li>${ev.deserted ? `<li class="loss">🌑 <b>${esc(ev.deserted.name)}</b> deserted you</li>` : ''}</ul>` : `<p>Time ran out. You took <b>${ev.dmg}</b> damage escaping the dungeon.</p>`, { sys: ev.gaveUp ? 'GATE' : 'FAILED', cls: ev.gaveUp ? '' : 'sys-red', sound: ev.gaveUp ? 'click' : 'hurt' }); return true;
       case 'hiddenFound': sysWindow('[A HIDDEN QUEST HAS BEEN DISCOVERED]', `<p class="hidden-name">❗ <b>${esc(ev.quest.name)}</b></p><p>${esc(ev.quest.goal)}</p><p class="muted">Reward: 💠 ${ev.quest.essence} Essence and ${ev.quest.gold} gold</p>`, { sys: 'HIDDEN QUEST' }); return true;
@@ -3014,6 +3051,7 @@ grant select, insert, update on public.saves to authenticated;`;
         ${sec('⏰ The noon attack', (Game.lossRules().soft ? 'Not on Beginner. ' : '') + 'If you haven\'t finished any quest by 12:00, the enemy strikes early for a quarter of its normal damage. One quest of any kind stops it. It can\'t knock you out, and it never happens on rest days, sick days or your first day.')}
         ${sec('⬆️ Levels', 'Quests give XP. Each level needs a bit more XP, and higher levels need more quests per day and bigger workouts. Every 5 levels you get a skill point (Hero tab).')}
         ${sec('🏋️ Training mode', 'Tap Start training to do today\'s workouts one by one, set by set, with a rest timer. A workout counts when its last set is done. You can leave halfway and resume later. Gates have the same button.')}
+        ${sec('🗼 Endless Tower', `Hero → Tower. Each floor is a short run against the clock, a little harder than the last and sized to your level. Every ${TOWER.guardianEvery}th floor has a guardian with gear and Essence. Up to ${TOWER.perDay} new floors a day. Failing costs nothing.`)}
         ${sec('🔁 Habits', 'Your own quests are your habits. Set them to every day or certain weekdays. Each has its own streak and success rate, and levels up at 7, 30, 100 and 365 completions. See them in Journey → My habits.')}
         ${sec('💧 Water', 'Tap + for every 100 ml you drink, or Glass for 250 ml. Tap − to fix a mistake. At 2 liters your water quest is ticked off by itself. The counter starts again every day, and you can see older days by tapping a day in the calendar.')}
         ${sec('💪 Getting stronger', 'After you do a workout 10 times at the same amount, the app suggests a little more. You decide whether to raise it.')}
@@ -3333,6 +3371,7 @@ grant select, insert, update on public.saves to authenticated;`;
       const sk = e.target.closest('[data-skill]');
       if (sk && Game.spendSkill(sk.dataset.skill)) { Sound.play('loot'); renderAll(); toast(`🌳 ${SKILLS[sk.dataset.skill].label} upgraded!`); return; }
       if (e.target.closest('#reset-skills') && confirm('Reset all skill points? You can spend them again.')) { Game.resetSkills(); renderAll(); }
+      if (e.target.closest('#tower-climb')) { climbTower(); return; }
       if (e.target.closest('#arise-open')) { ariseModal(); return; }
       if (e.target.closest('#job-choose')) { jobModal(); return; }
       if (e.target.closest('#job-start')) { if (Game.startJobTrial().ok) { sysWindow('[JOB CHANGE QUEST]', `<p>Clear the daily quest <b>${JOB_TRIAL_DAYS} days in a row</b>. Sick days pause the trial. One missed day and it fails.</p>`, { sys: 'QUEST ACCEPTED' }); renderAll(); } return; }

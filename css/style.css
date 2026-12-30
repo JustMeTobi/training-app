@@ -1806,3 +1806,18 @@ body.training { overflow: hidden; }
 .px-frame, .px-frame * { pointer-events: none; }
 .train-top { position: relative; z-index: 2; }
 .train-stage { pointer-events: none; }
+
+/* ---------- Endless Tower ---------- */
+.tower-top { display: grid; grid-template-columns: repeat(3, 1fr); gap: .4rem; margin-bottom: .7rem; text-align: center; }
+.tower-top > div { display: grid; padding: .5rem .3rem; border-radius: 12px; border: 1px solid var(--line); background: rgba(255, 255, 255, .04); }
+.tower-top small { font-size: .68rem; color: var(--muted); font-weight: 800; }
+.tower-top b { font-family: var(--head); font-size: 1.5rem; color: var(--gold); }
+.tower-top em { font-style: normal; font-size: .85rem; color: var(--muted); }
+.tower-floor { padding: .75rem; border-radius: 14px; border: 2px solid #2fb6ff; background: linear-gradient(180deg, #12275a, #0a1330); }
+.tower-floor.guardian { border-color: #ffc93c; box-shadow: 0 0 20px -6px #ffc93c; }
+.tower-head { display: flex; justify-content: space-between; gap: .5rem; font-weight: 800; }
+.tower-head b { font-family: var(--head); }
+.tower-head span { color: var(--muted); font-size: .85rem; } .tower-head em { font-style: normal; }
+.tower-floor ul { list-style: none; padding: 0; margin: .6rem 0; display: grid; gap: .35rem; }
+.tower-floor li { padding: .45rem .6rem; border-radius: 10px; background: rgba(255, 255, 255, .05); }
+.tower-floor li.done { opacity: .5; text-decoration: line-through; }

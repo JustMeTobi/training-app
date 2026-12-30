@@ -15,6 +15,19 @@ const Icons = (() => {
   };
   const OUTLINE = '#140c24';
   const MAPS = {
+    tower: [
+      '...Y........',
+      '...YRR......',
+      '...YRRR.....',
+      '...Y........',
+      '.SS.SSSS.SS.',
+      '.SSSSSSSSSS.',
+      '..sSSSSSSs..',
+      '..sSSkkSSs..',
+      '..sSSkkSSs..',
+      '..sSSSSSSs..',
+      '..sSSkkSSs..',
+      '.sssskkssss.'],
     coin: [
       '...oooooo...',
       '..oYYYYYYo..',
@@ -903,7 +916,7 @@ const Icons = (() => {
     '🟢': 'slime', '🫧': 'bubbles', '🐱': 'cat', '🦊': 'fox', '🐢': 'turtle', '🐰': 'rabbit', '💨': 'dash', '🤖': 'robot', '🎉': 'party', '🎀': 'ribbon',
     '🌼': 'flower', '🕶': 'shades', '🥋': 'gi', '🧣': 'scarf', '🍃': 'leaf', '🌑': 'shadow', '🤿': 'snorkel', '⚗': 'alembic', '🍵': 'tea', '💊': 'pill',
     '🍊': 'orange', '🌤': 'sun', '🩹': 'bandage', '⏰': 'alarm', '⚖': 'scales', '🛰': 'satellite', '⚠': 'warning', '💠': 'essence', '💭': 'thought', '✖': 'cross',
-    '❌': 'cross', '🗑': 'trash', '🧩': 'puzzle', '🎨': 'palette', '👀': 'eyes', '🔍': 'magnifier', '↩': 'back', '🌀': 'gate', '📈': 'rise', '⚙': 'gear',
+    '❌': 'cross', '🗑': 'trash', '🧩': 'puzzle', '🎨': 'palette', '👀': 'eyes', '🔍': 'magnifier', '↩': 'back', '🌀': 'gate', '🗼': 'tower', '📈': 'rise', '⚙': 'gear',
     '📳': 'vibrate', '🏟': 'arena', '👥': 'people', '📥': 'inbox', '💾': 'floppy', '📲': 'phonein', '🤝': 'handshake', '▶': 'play', '⏸': 'pause', '🌅': 'sunrise',
     '❗': 'excl', '🔷': 'diamond', '🧭': 'compass', '📵': 'nophone', '🔕': 'belloff', '🦾': 'arm2', '🥈': 'medal2', '🥉': 'medal3', '💚': 'green', '🐦‍🔥': 'phoenix',
     '❔': 'unsure', '🏴‍☠': 'pirate',

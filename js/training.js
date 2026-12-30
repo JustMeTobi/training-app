@@ -19,7 +19,7 @@ const Training = (() => {
   const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
   /* opts: { title, items(): [{ key, title, icon, amount, unit, rate }] still to do, finish(item): events,
-             getDone(key), setDone(key, n), deadline, hooks: { esc, onClose(events), wake, sleep } } */
+             getDone(key), setDone(key, n), deadline, foe, doneText, hooks: { esc, onClose(events), wake, sleep } } */
   function open(opts) {
     if (layer) return;
     if (!opts.items().length) return;
@@ -33,7 +33,7 @@ const Training = (() => {
     const s = Game.state;
     layer.innerHTML = `<div class="train">
       <div class="train-top"><button class="train-x" data-train="leave" aria-label="Leave training">✕</button><b>${run.hooks.esc(opts.title)}</b><span class="train-clock" id="train-clock"></span></div>
-      <div class="train-stage"><div class="train-hero">${Art.hero(s, Game.levelInfo(s.hero.totalXP).level)}</div><div class="train-foe">${Art.enemy(s.day.enemy.tier, { stage: true })}</div></div>
+      <div class="train-stage"><div class="train-hero">${Art.hero(s, Game.levelInfo(s.hero.totalXP).level)}</div><div class="train-foe">${Art.enemy(opts.foe ?? s.day.enemy.tier, { stage: true })}</div></div>
       <div class="train-bar"><div class="fill"></div></div>
       <div class="train-body"></div></div>`;
     layer.addEventListener('click', click);
@@ -84,6 +84,7 @@ const Training = (() => {
   function setDone() {
     const it = current();
     if (!it || run.over) return;
+    if (run.deadline && Date.now() > run.deadline) return close();
     const sets = splitSets(it.amount, it.unit), n = run.getDone(it.key) + 1;
     run.sets++;
     run.count = null;
@@ -96,7 +97,7 @@ const Training = (() => {
       run.setDone(it.key, 0);
       const events = run.finish(it);
       run.events.push(...events);
-      run.xp += events.filter(e => e.type === 'xp' || e.type === 'bonus').reduce((a, e) => a + (e.amount || 0), 0);
+      run.xp += events.filter(e => ['xp', 'bonus', 'gateClear', 'towerClear'].includes(e.type)).reduce((a, e) => a + (e.amount ?? e.xp ?? 0), 0);
       run.later = run.later.filter(k => k !== it.key);
       if (it.rate && Game.canRate(it.key)) run.rate = { key: it.key, name: it.title };
     } else run.setDone(it.key, n);
@@ -106,8 +107,8 @@ const Training = (() => {
   function tick() {
     if (!layer) return;
     // A new day has started while you were training: today's list is gone.
-    if (Game.state.day.key !== Game.todayKey() || (run.deadline && Date.now() > run.deadline)) return close();
-    layer.querySelector('#train-clock').textContent = run.deadline ? clock(Math.max(0, (run.deadline - Date.now()) / 1000)) : clock((Date.now() - run.started) / 1000);
+    if (Game.state.day.key !== Game.todayKey() || (!run.over && run.deadline && Date.now() > run.deadline)) return close();
+    if (!run.over) layer.querySelector('#train-clock').textContent = run.deadline ? clock(Math.max(0, (run.deadline - Date.now()) / 1000)) : clock((Date.now() - run.started) / 1000);
     const el = layer.querySelector('#train-count');
     if (run.rest) {
       const left = Math.ceil((run.rest - Date.now()) / 1000);
@@ -122,7 +123,7 @@ const Training = (() => {
   function finishScreen(body) {
     if (!run.over) { run.over = true; run.time = clock((Date.now() - run.started) / 1000); Sound.play('victory'); setTimeout(() => layer && Art.playFoe(layer.querySelector('.train-foe'), 'defeat', 230, 'ko'), 500); }
     const r = run.rate;
-    body.innerHTML = `<p class="train-label">TRAINING COMPLETE</p><p class="train-big">⚔️</p>
+    body.innerHTML = `<p class="train-label">${run.doneText || 'TRAINING COMPLETE'}</p><p class="train-big">⚔️</p>
       <div class="train-stats"><span><b>${run.time}</b>time</span><span><b>${run.sets}</b>sets</span><span><b>+${run.xp}</b>XP</span></div>
       ${r ? `<div class="train-rate"><p>How was ${run.hooks.esc(r.name)}?</p><div class="fit-row">${[[1, 'Too easy'], [0, 'Just right'], [-1, 'Too hard']].map(([v, l]) => `<button class="fit-btn ${Game.fitAnswer(r.key) === v ? 'on' : ''}" data-train="rate" data-v="${v}">${l}</button>`).join('')}</div></div>` : ''}
       <button class="btn btn-primary btn-block train-main" data-train="leave">Claim rewards</button>`;

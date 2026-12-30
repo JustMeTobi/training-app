@@ -1435,7 +1435,7 @@ const Game = (() => {
 
   /* ================= The System (Solo Leveling style) ================= */
   const sys = () => state.sys;
-  const SYS_DEFAULT = () => ({ essence: 0, vault: [], shadows: [], extract: null, keys: [], gate: null, penalty: null, rankIdx: 0, exam: null, examRetry: null, job: null, jobTrial: null, jobRetry: null, jobReady: false, hidden: {} });
+  const SYS_DEFAULT = () => ({ essence: 0, vault: [], shadows: [], extract: null, keys: [], gate: null, penalty: null, rankIdx: 0, exam: null, examRetry: null, job: null, jobTrial: null, jobRetry: null, jobReady: false, hidden: {}, tower: { floor: 0, day: null, today: 0, run: null } });
   const levelRankIdx = (lv) => { let i = 0; HUNTER_RANKS.forEach((r, j) => { if (lv >= r.level) i = j; }); return i; };
   function addEssence(n, events, why) { if (!n) return; sys().essence += n; state.stats.essenceEarned = (state.stats.essenceEarned || 0) + n; if (events) events.push({ type: 'essence', amount: n, why }); }
 
@@ -1761,11 +1761,73 @@ const Game = (() => {
     return failed;
   }
   /* Checked every minute by the app: penalty deadline and gate timer. */
+  /* ---------- Endless Tower ---------- */
+  /* What waits on a floor. The same for every try, so failing doesn't reroll it. */
+  function towerFloor(n) {
+    const guardian = n % TOWER.guardianEvery === 0, lv = level(), diff = state.hero.difficulty;
+    const mix = (id) => Math.imul(hashStr(`${n}|${id}|${state.hero.name}`) ^ (n * 7919), 2654435761) >>> 0;
+    const count = guardian ? 4 : n > 20 ? 3 : 2;
+    const mult = Math.min(TOWER.maxMult, TOWER.start + TOWER.grow * (n - 1)) * (guardian ? 1.15 : 1);
+    const steps = WORKOUTS.filter(w => !['walk', 'stretch'].includes(w.id)).sort((a, b) => mix(a.id) - mix(b.id)).slice(0, count)
+      .map(w => ({ exId: w.id, name: w.name, icon: w.icon, unit: w.unit, attr: w.attr, amount: workoutAmount(w, lv, diff, mult), done: false }));
+    const big = guardian ? 3 : 1;
+    return { floor: n, guardian, steps, minutes: guardian ? TOWER.guardianMinutes : TOWER.minutes,
+      xp: Math.round((40 + n * 3) * DIFFICULTIES[diff].xp * levelXpScale(lv) * big), gold: (25 + n * 2) * big, essence: guardian ? 2 + Math.floor(n / 50) : 0 };
+  }
+  function towerInfo() {
+    const T = sys().tower, left = Math.max(0, TOWER.perDay - (T.day === todayKey() ? T.today : 0));
+    const next = towerFloor(T.floor + 1);
+    return { floor: T.floor, run: T.run, left, sick: !!state.day.sick, next, nextGuardian: Math.ceil((T.floor + 1) / TOWER.guardianEvery) * TOWER.guardianEvery };
+  }
+  /* Start the next floor, or go back into the one that is running. */
+  function startClimb() {
+    const I = towerInfo();
+    if (I.run) return { ok: true, run: I.run };
+    if (I.sick) return { ok: false, reason: 'sick' };
+    if (!I.left) return { ok: false, reason: 'limit' };
+    const F = I.next;
+    sys().tower.run = { id: uid(), floor: F.floor, steps: F.steps, endsAt: Date.now() + F.minutes * 60000 };
+    save();
+    return { ok: true, run: sys().tower.run };
+  }
+  function towerStep(i) {
+    const run = sys().tower.run;
+    if (!run || !run.steps[i] || run.steps[i].done) return [];
+    if (Date.now() > run.endsAt) return systemTick();
+    const st = run.steps[i];
+    st.done = true;
+    state.stats.workouts++;
+    state.attrs[st.attr] = (state.attrs[st.attr] || 0) + 1;
+    state.stats.reps[st.exId] = Math.round(((state.stats.reps[st.exId] || 0) + st.amount) * 10) / 10;
+    const events = [];
+    if (run.steps.every(s => s.done)) clearFloor(events);
+    save();
+    return events;
+  }
+  function clearFloor(events) {
+    const T = sys().tower, F = towerFloor(T.run.floor), gs = gearStats(), lvBefore = level();
+    T.run = null;
+    T.floor = F.floor;
+    if (T.day !== todayKey()) { T.day = todayKey(); T.today = 0; }
+    T.today++;
+    const gold = Math.round(F.gold * (1 + gs.gold / 100));
+    state.hero.totalXP += F.xp; addGold(gold);
+    let item = null, autoEquip = false;
+    if (F.guardian) {
+      item = makeItem(level(), state.hero.difficulty, { minRarity: F.floor >= 30 ? 'epic' : 'rare' });
+      autoEquip = giveItem(item);
+    }
+    events.push({ type: 'towerClear', floor: F.floor, guardian: F.guardian, xp: F.xp, gold, item, autoEquip });
+    addEssence(F.essence, events, `Tower floor ${F.floor}`);
+    if (level() > lvBefore) events.push({ type: 'levelup', from: lvBefore, to: level(), skillPoint: Math.floor(level() / 5) > Math.floor(lvBefore / 5) });
+    events.push(...checkHidden(), ...checkAchievements());
+  }
   function systemTick() {
     if (!state || !state.sys) return [];
     const S = sys(), events = [], now = Date.now();
     if (S.penalty && S.penalty.day === state.day.key && S.penalty.deadline && now > S.penalty.deadline && !state.day.done['p:zone']) failPenalty(events);
     if (S.gate && now > S.gate.endsAt) failGate(events);
+    if (S.tower.run && now > S.tower.run.endsAt) { events.push({ type: 'towerFail', floor: S.tower.run.floor }); S.tower.run = null; }
     if (events.length) save();
     return events;
   }
@@ -1961,7 +2023,7 @@ const Game = (() => {
     buy, shopPrice, usePotion, skillPoints, spendSkill, resetSkills, lookUnlocked, setLook, checkAchievements,
     exerciseInfo, allExercises, resolveExercise, scheduledOn, upcomingTasks, tomorrowKey, habitInfo, setNote, dayItems, weekReview, lastWeekKey,
     overloadSuggestion, acceptOverload, snoozeOverload, activePet, setPet, onSave, replaceState, detectExercise, updateTask, unlinkedWorkouts, dismissLinking, addReps,
-    trainingSets, setTrainingSets, lossRules, angerAt, foeBars, battleInfo, noonDue, noonStrike, waterInfo, addWater, addWaterQuest, syncWater, markDay, stakes, setMotivation, hasMotivation, setSetting, ensureToday, start, load, reset, exportData, importData,
+    towerInfo, startClimb, towerStep, trainingSets, setTrainingSets, lossRules, angerAt, foeBars, battleInfo, noonDue, noonStrike, waterInfo, addWater, addWaterQuest, syncWater, markDay, stakes, setMotivation, hasMotivation, setSetting, ensureToday, start, load, reset, exportData, importData,
     setDifficulty, rename, workoutAmount, rateFit, canRate, fitAnswer,
   };
 })();
