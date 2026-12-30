@@ -58,6 +58,10 @@ const EFFORTS = {
 /* The "What's new" timeline, newest first. Each player sees new entries once, the next time they open the app.
    To announce a change: add an entry at the top with a new id. Never reuse or change an old id. */
 const UPDATES = [
+  { id: 'training', date: '2026-12-31', icon: '🏋️', title: 'Training mode', items: [
+    'Tap Start training: your workouts one by one, set by set, with a rest timer.',
+    'Leave any time and resume later.',
+    'Gates have the same screen, against the clock.'] },
   { id: 'easier-day', date: '2026-12-31', icon: '✨', title: 'Easier every day', items: [
     'A Next quest card at the top: one tap on Done, or Skip for now.',
     'Your quests are grouped into morning, day and evening. Pick a time in Edit my quests.',

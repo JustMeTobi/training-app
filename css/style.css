@@ -1802,3 +1802,7 @@ body.training { overflow: hidden; }
 .train-stats { display: flex; gap: .6rem; margin: .4rem 0 .6rem; }
 .train-stats span { display: grid; min-width: 84px; padding: .5rem; border-radius: 12px; border: 1px solid var(--line); background: rgba(255, 255, 255, .04); font-size: .75rem; color: var(--muted); }
 .train-stats b { font-size: 1.2rem; color: #fff; }
+/* Character pictures have invisible headroom: they must never catch a tap meant for a button. */
+.px-frame, .px-frame * { pointer-events: none; }
+.train-top { position: relative; z-index: 2; }
+.train-stage { pointer-events: none; }
