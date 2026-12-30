@@ -402,6 +402,7 @@
     }
     const d = Game.state.day;
     const actions = [];
+    if (q.forfeit && !q.done) actions.push(`<button class="q-action" data-forfeit-info="${q.forfeit}" title="Why is this here?" aria-label="Why is ${esc(q.title)} on my list?">❔</button>`);
     if (q.timer) actions.push(`<button class="q-action" data-timer="${q.key}" title="Start a ${fmtSecs(q.timer)} timer" aria-label="Start timer for ${esc(q.title)}">⏱️</button>`);
     if (q.generated && q.kind !== 'recovery' && d.swaps > 0) actions.push(`<button class="q-action" data-swap="${q.key}" title="Swap for a different workout (1 per day)" aria-label="Swap ${esc(q.title)}">🔄</button>`);
     if (q.quick) actions.push(`<button class="q-action del" data-unquick="${q.quickId}" title="Remove this Quick Quest" aria-label="Remove ${esc(q.title)}">✖</button>`);
@@ -2098,6 +2099,17 @@ grant select, insert, update on public.saves to authenticated;`;
     });
   }
 
+  /* Explains a forfeit task: what it is, why it's there, what to do. */
+  function forfeitInfo(why) {
+    const pen = Game.state.motivation.penalty || 'your forfeit';
+    const body = why === 'penalty'
+      ? `<p>You missed a daily quest and then didn't finish the <b>Penalty Zone</b> quest in time.</p><p>When that happens the System adds <b>your own forfeit twice</b> (“Forfeit” and “Forfeit ×2”): <em>${esc(pen)}</em>.</p>`
+      : `<p>Your HP hit 0 and you were <b>knocked out</b>. The System adds <b>your own forfeit</b>: <em>${esc(pen)}</em>.</p>`;
+    sysWindow('[FORFEIT]', `${body}
+      <div class="brief-box warn" style="opacity:1;animation:none"><b>WHAT TO DO</b><span>Keep the forfeit in real life today, then tick it off. It counts as a task and disappears tomorrow.</span></div>
+      <p class="muted small">You chose this forfeit yourself in “My reasons &amp; rewards”.</p>`, { sys: 'FORFEIT', sound: 'click', actions: '<button class="btn btn-primary" data-close>Got it</button>' });
+  }
+
   /* ---------- Daily Reward Box ---------- */
   function boxBanner() {
     const b = Game.boxState(), d = Game.state.day;
@@ -3102,6 +3114,8 @@ grant select, insert, update on public.saves to authenticated;`;
         return;
       }
       if (e.target.closest('#chest-btn')) { Sound.play('click'); boxFlow(); return; }
+      const fi = e.target.closest('[data-forfeit-info]');
+      if (fi) { forfeitInfo(fi.dataset.forfeitInfo); return; }
       const go = e.target.closest('[data-go]');
       if (go) { Sound.play('click'); const [t, f] = go.dataset.go.split(':'); goSection(t, f); return; }
       const gs = e.target.closest('[data-gate-step]');

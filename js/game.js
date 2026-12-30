@@ -418,7 +418,8 @@ const Game = (() => {
         attr: ex ? ex.attr : t.kind === 'workout' ? 'end' : 'dis',
         exId: ex && t.amount ? ex.id : undefined, amount: ex && t.amount ? t.amount : undefined,
         icon: t.water ? '💧' : t.forfeit ? '⚖️' : t.jarvisId ? '🛰️' : t.kind === 'workout' ? (ex && WORKOUTS.some(w => w.id === ex.id) ? ex.icon : '🏋️') : '📜',
-        detail: `${amt}${EFFORTS[t.effort].label}${t.jarvisId ? ' · from JARVIS' : scheduleText(t) ? ' · ' + scheduleText(t) : ''}`, habit: !t.forfeit && t.repeat !== 'once',
+        detail: t.forfeit ? forfeitDetail(t) : `${amt}${EFFORTS[t.effort].label}${t.jarvisId ? ' · from JARVIS' : scheduleText(t) ? ' · ' + scheduleText(t) : ''}`, habit: !t.forfeit && t.repeat !== 'once',
+        forfeit: t.forfeit ? forfeitWhy(t) : undefined,
         xp: effortXP(t.effort, d.level, diff), generated: false,
         timer: ex && t.amount ? timerSeconds(ex.unit, t.amount) : 0,
       });
@@ -426,6 +427,12 @@ const Game = (() => {
     if (state.sys && !d.sick) { const ex = examQuest(), pz = penaltyQuest(); if (ex) list.unshift(ex); if (pz) list.unshift(pz); }
     return list.map(q => ({ ...q, done: !!d.done[q.key], awarded: d.done[q.key]?.xp, crit: d.done[q.key]?.crit, note: d.done[q.key]?.note }));
   }
+  /* Why a forfeit task is on the list (old saves didn't store it: a "×2" twin means the Penalty Zone). */
+  function forfeitWhy(t) {
+    if (t.forfeitWhy) return t.forfeitWhy;
+    return state.tasks.some(x => x.forfeit && x.day === t.day && /×2/.test(x.title)) ? 'penalty' : 'knockout';
+  }
+  const forfeitDetail = (t) => `${forfeitWhy(t) === 'penalty' ? 'Penalty Zone failed' : 'Knocked out'} · your own forfeit · today only`;
   function challengeQuest() {
     const c = state.day.challenge;
     return { key: 'c:daily', kind: c.kind, title: c.title, icon: c.icon, xp: c.xp, gold: c.gold, challenge: true, attr: c.kind === 'workout' ? 'end' : 'dis', done: !!state.day.done['c:daily'], awarded: state.day.done['c:daily']?.xp };
@@ -1294,7 +1301,7 @@ const Game = (() => {
     const pen = state.motivation.penalty.trim();
     if (report.knockouts && pen) {
       const t = addTask({ title: `Forfeit: ${pen}`, effort: 'easy', kind: 'task', repeat: 'once' });
-      if (t) t.forfeit = true;
+      if (t) { t.forfeit = true; t.forfeitWhy = 'knockout'; }
       report.penalty = pen;
     }
     save();
@@ -1452,7 +1459,7 @@ const Game = (() => {
     if (worn.length) { const it = pick(worn); state.equipped[it.slot] = null; state.inventory = state.inventory.filter(i => i.id !== it.id); stolen = it.name; }
     const deserted = desertShadow('strongest');
     const pen = state.motivation.penalty.trim();
-    if (pen) for (let i = 0; i < 2; i++) { const t = addTask({ title: `Forfeit${i ? ' ×2' : ''}: ${pen}`, effort: 'easy', kind: 'task', repeat: 'once' }); if (t) t.forfeit = true; }
+    if (pen) for (let i = 0; i < 2; i++) { const t = addTask({ title: `Forfeit${i ? ' ×2' : ''}: ${pen}`, effort: 'easy', kind: 'task', repeat: 'once' }); if (t) { t.forfeit = true; t.forfeitWhy = 'penalty'; } }
     state.stats.penaltyFailed = (state.stats.penaltyFailed || 0) + 1;
     events.push({ type: 'penaltyFailed', title: p.title, xpLost: lost, stolen, deserted, forfeit: pen || null });
   }
