@@ -69,3 +69,5 @@ $$);
 ## Friends (optional)
 
 Friend codes, hero cards and the weekly friends leaderboard use two more tables, `qf_profiles` (one public hero card per player) and `qf_friends` (friend links), plus the `qf_add_friend` and `qf_remove_friend` functions. Create them by running [supabase/friends.sql](supabase/friends.sql) in the SQL Editor. Saves stay private: each player sees only their own card and their friends' cards, and the friend code is made by the database.
+
+Guild raids use three more tables that players can only reach through the `qf_raid_*` functions. Create them by running [supabase/raids.sql](supabase/raids.sql) in the SQL Editor.

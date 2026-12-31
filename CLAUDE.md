@@ -33,7 +33,7 @@ QuestFit is a gamified workout and daily-task app in the style of *Solo Leveling
 | `js/arena.js` | The battle scene and its animations. |
 | `js/training.js` | Training mode: a full-screen run through workouts, set by set. Used for daily workouts, gates and the Endless Tower (`TOWER` in `data.js`, state in `state.sys.tower`). |
 | `js/icons.js` | Swaps common emojis in the UI for pixel icons automatically. |
-| `js/cloud*.js`, `supabase/` | Optional cloud sync and push reminders through Supabase. The edge function `send-reminders` loads `taunts.js` from Pages. |
+| `js/cloud*.js`, `supabase/` | Optional cloud sync and push reminders through Supabase. The edge function `send-reminders` loads `taunts.js` from Pages. Guild raids: `supabase/raids.sql` (tables reachable only through `qf_raid_*` functions), `RAID` in `data.js`. |
 
 ## Security rules
 

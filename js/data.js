@@ -58,6 +58,10 @@ const EFFORTS = {
 /* The "What's new" timeline, newest first. Each player sees new entries once, the next time they open the app.
    To announce a change: add an entry at the top with a new id. Never reuse or change an old id. */
 const UPDATES = [
+  { id: 'raid', date: '2026-12-31', icon: '⚔️', title: 'Guild raids', items: [
+    'Journey → Friends: make a guild or join one, up to 5 players.',
+    'Fight one boss together each week. Your damage is how much of your own goal you do.',
+    'If it falls, everyone who helped gets loot. Needs cloud sync.'] },
   { id: 'tower', date: '2026-12-31', icon: '🗼', title: 'The Endless Tower', items: [
     'Hero → Tower: short timed floors, a little harder each time, sized to your level.',
     'A guardian waits on every 10th floor with gear and Essence.',
