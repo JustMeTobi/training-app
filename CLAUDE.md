@@ -38,6 +38,7 @@ QuestFit is a gamified workout and daily-task app in the style of *Solo Leveling
 ## Security rules
 
 - Logins are handled by Supabase only. Never store, log or show passwords, and never put an email address in the friends' hero card.
+- Leaked passwords: `leaked()` in `cloud.js` asks Have I Been Pwned, sending only 5 characters of the fingerprint. Sign-up refuses a listed password, login only warns, and no answer lets people through. (Supabase's own check needs a paid plan.)
 - The repo is public: only the anon key may be in it. Never the service role key, the push private key or the cron token.
 - Every table needs row-level security with "own rows only" rules, and no access for `anon`.
 - Text from players goes through `esc()`, and friends' cards through `cleanCard()`.

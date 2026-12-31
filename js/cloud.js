@@ -65,14 +65,30 @@ const Cloud = (() => {
     } catch (e) { setStatus('error', e.message || String(e)); }
   }
 
+  // Is this password on the public list of leaked passwords (Have I Been Pwned)?
+  // Only the first 5 characters of its SHA-1 fingerprint are sent, never the password. No answer counts as "not listed".
+  async function leaked(password) {
+    const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 4000);
+    try {
+      const raw = await crypto.subtle.digest('SHA-1', new TextEncoder().encode(password));
+      const hash = [...new Uint8Array(raw)].map(b => b.toString(16).padStart(2, '0')).join('').toUpperCase();
+      const r = await fetch(`https://api.pwnedpasswords.com/range/${hash.slice(0, 5)}`, { signal: stop.signal, referrerPolicy: 'no-referrer', credentials: 'omit' });
+      if (!r.ok) return false;
+      return (await r.text()).split('\n').some(line => { const [end, count] = line.trim().split(':'); return end === hash.slice(5) && Number(count) > 0; });
+    } catch { return false; } finally { clearTimeout(timer); }
+  }
+
   async function signIn(email, password) {
     const c = await getClient();
     const { data, error } = await c.auth.signInWithPassword({ email, password });
     if (error) throw new Error(error.message);
     user = data.user;
+    const listed = leaked(password);
     await sync('login');
+    return { leaked: await listed };
   }
   async function signUp(email, password) {
+    if (await leaked(password)) throw new Error('That password is on a public list of leaked passwords. Please pick another one.');
     const c = await getClient();
     const { data, error } = await c.auth.signUp({ email, password });
     if (error) throw new Error(error.message);

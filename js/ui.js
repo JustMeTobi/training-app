@@ -1707,6 +1707,7 @@ grant select, insert, update on public.saves to authenticated;`;
     toast('☁️ Updated with progress from your other device');
     if (rep) showReport(rep);
   }
+  const LEAKED_NOTE = '⚠️ You are logged in, but this password is on a public list of leaked passwords. Avoid using it on other sites.';
   function cloudLoginModal() {
     const md = modal(`<div class="modal-burst">☁️</div><h2>Log in to cloud sync</h2>
       <form id="cloud-login-form2" class="cloud-form">
@@ -1717,7 +1718,7 @@ grant select, insert, update on public.saves to authenticated;`;
     md.root.querySelector('form').addEventListener('submit', async (e) => {
       e.preventDefault();
       const f = new FormData(e.target);
-      try { await Cloud.signIn(f.get('email'), f.get('password')); if (!Game.state) { Sound.play('error'); toast('No cloud progress found for this account yet.'); } }
+      try { const r = await Cloud.signIn(f.get('email'), f.get('password')); if (r.leaked) toast(LEAKED_NOTE, '', 9000); if (!Game.state) { Sound.play('error'); toast('No cloud progress found for this account yet.'); } }
       catch (err) { Sound.play('error'); toast(`❌ ${err.message}`); }
     });
   }
@@ -3575,7 +3576,7 @@ grant select, insert, update on public.saves to authenticated;`;
         const f = new FormData(e.target), act = e.submitter && e.submitter.value;
         try {
           if (act === 'up') { const r = await Cloud.signUp(f.get('email'), f.get('password')); toast(r.confirm ? '📧 Check your email to confirm, then log in here.' : '☁️ Account created. Sync is on!'); }
-          else { await Cloud.signIn(f.get('email'), f.get('password')); toast('☁️ Logged in. Sync is on!'); }
+          else { const r = await Cloud.signIn(f.get('email'), f.get('password')); r.leaked ? toast(LEAKED_NOTE, '', 9000) : toast('☁️ Logged in. Sync is on!'); }
           Sound.play('buy');
         } catch (err) { Sound.play('error'); toast(`❌ ${err.message}`); }
         renderCloudCard();
