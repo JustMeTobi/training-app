@@ -100,6 +100,15 @@ const TIMES_OF_DAY = {
 /* The Endless Tower. A floor's amounts are your usual workout amount times
    start + grow per floor (max maxMult). Every guardianEvery floors a guardian waits. */
 const TOWER = { perDay: 3, start: 0.5, grow: 0.04, maxMult: 2.5, minutes: 10, guardianMinutes: 20, guardianEvery: 10 };
+/* Guild raids: one shared boss a week. Each player's damage is the share of their OWN weekly goal they've done
+   (up to 150%), so every difficulty counts the same. The boss has perMember HP for every player. */
+const RAID = {
+  perMember: 80, minMembers: 2, maxMembers: 5, goalDays: 6, essence: 3, gold: 300, xp: 250,
+  bosses: [
+    { name: 'The Slumber Titan', tier: 4 }, { name: 'The Sugar Sovereign', tier: 1 }, { name: 'The Couch Colossus', tier: 5 },
+    { name: 'The Doomscroll Hydra', tier: 7 }, { name: 'The Excuse Emperor', tier: 10 }, { name: 'The Snooze Warlord', tier: 2 },
+  ],
+};
 const BATTLE = { armorShare: 0.5, anger: [1, 1.5, 2], wound: 0.1, maxWounds: 3, healWins: 2, noonHour: 12, noonHit: 0.25 };
 const WATER = { goal: 2000, step: 100, glass: 250, max: 10000, quest: 'Drink 2 liters of water' };
 

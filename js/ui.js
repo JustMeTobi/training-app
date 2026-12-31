@@ -1302,6 +1302,7 @@
           <select id="taunt-mode">${[['off', 'Off'], ['normal', 'Normal'], ['savage', 'Savage (harsh and personal)']].map(([v, l]) => `<option value="${v}" ${(st.taunts || 'normal') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
         <div class="field"><span>Real-life motivation</span><div><button class="btn btn-ghost" id="reasons-btn2">🎯 Edit reason, rewards & forfeit</button></div></div>
       `, { cls: 'card', open: false, elId: 'settings-card' })}
+      ${fold('raid', '⚔️ Guild raid', raid.data ? `<span class="chip">${raidInfo().fallen ? 'Won' : `${Math.min(100, Math.round(raidInfo().dmg / raidInfo().hp * 100))}%`}</span>` : '', `<div id="raid-card">${raidHTML()}</div>`, { cls: 'card' })}
       ${fold('friends', '👥 Friends', friendsState.friends.length ? `<span class="chip">${friendsState.friends.length}</span>` : '', `<div id="friends-card">${friendsHTML()}</div>`, { cls: 'card' })}
       ${fold('cloud', '☁️ Cloud sync', ci.email ? '<span class="chip chip-ok">On</span>' : '<span class="chip">Off</span>', `<div id="cloud-card">${cloudCardHTML()}</div>`, { cls: 'card', open: !ci.email })}
       ${fold('backup', '🔄 Backup & sync codes', '', `
@@ -1324,10 +1325,11 @@
     sectionize($('#tab-journey'), 'journey', 'habits', [
       { id: 'habits', icon: '📈', label: 'Habits', folds: ['habits', 'calendar'] },
       { id: 'progress', icon: '🗺️', label: 'Progress', folds: ['progress', 'road'] },
-      { id: 'friends', icon: '👥', label: 'Friends', folds: ['friends'] },
+      { id: 'friends', icon: '👥', label: 'Friends', folds: ['raid', 'friends'] },
       { id: 'settings', icon: '⚙️', label: 'Settings', folds: ['settings', 'cloud', 'backup', 'install'] },
     ]);
     loadFriends();
+    loadRaid();
   }
 
   /* ---------- friends: hero cards, friend codes and a weekly leaderboard ----------
@@ -1432,6 +1434,83 @@
     catch (e) { friendsState.error = /qf_profiles|relation|schema cache|function/i.test(e.message) ? 'Friends are not switched on in the cloud yet.' : e.message; }
     finally { friendsState.loading = false; renderFriends(); }
   }
+  /* ---------- guild raid ---------- */
+  const Raid = {
+    demo: () => window.QUESTFIT_RAID_DEMO || null,
+    ready: () => !!Raid.demo() || !!Cloud.user(),
+    state: () => Raid.demo() ? Promise.resolve(Raid.demo().state()) : Cloud.raidState(Game.weekKey()),
+    create: (name) => Raid.demo() ? Promise.resolve(Raid.demo().create(name)) : Cloud.raidCreate(name, heroCardData()),
+    join: (code) => Raid.demo() ? Promise.resolve(Raid.demo().join(code)) : Cloud.raidJoin(code, heroCardData()),
+    leave: () => Raid.demo() ? Promise.resolve(Raid.demo().leave()) : Cloud.raidLeave(),
+    report: () => Raid.demo() ? Promise.resolve() : Cloud.raidReport(Game.weekKey(), Game.raidShare(), heroCardData()),
+  };
+  const raid = { loading: false, error: '', data: null, at: 0, sent: '', timer: null };
+  async function loadRaid(force = false) {
+    if (!Raid.ready() || raid.loading) return;
+    if (!force && raid.at && Date.now() - raid.at < 60000) return;
+    raid.loading = true; raid.error = ''; renderRaid();
+    try {
+      let data = await Raid.state();
+      if (data) { await Raid.report(); data = await Raid.state(); }
+      raid.data = data;
+    } catch (e) { raid.error = /qf_raid|relation|schema cache|function/i.test(e.message) ? 'Raids are not switched on in the cloud yet.' : e.message; }
+    // The time is stamped also after a failure, so the redraw below can't start another try right away.
+    finally { raid.loading = false; raid.at = Date.now(); if (!$('#app').hidden) renderAll(); }
+  }
+  /* After quests: send your new number a little later (they often come in bursts). */
+  function scheduleRaid() {
+    if (!raid.data || Raid.demo()) return;
+    const now = `${Game.weekKey()}:${Game.raidShare()}`;
+    if (now === raid.sent) return;
+    clearTimeout(raid.timer);
+    raid.timer = setTimeout(() => Raid.report().then(() => { raid.sent = now; raid.at = 0; }).catch(() => {}), 8000);
+  }
+  /* The raid as it stands: who is in, how much damage, and whether this or last week's boss can be looted. */
+  function raidInfo() {
+    const g = raid.data;
+    if (!g) return null;
+    const week = Game.weekKey(), prev = (() => { const d = Game.keyToDate(week); d.setDate(d.getDate() - 7); return Game.todayKey(d); })();
+    const bossFor = (wk) => RAID.bosses[Math.round(Game.keyToDate(wk).getTime() / 6048e5) % RAID.bosses.length];
+    const members = (g.members || []).map(m => ({ me: !!m.me, c: cleanCard(m.card), joined: String(m.joined || ''), share: Math.max(0, Math.min(150, m.me && !Raid.demo() ? Game.raidShare() : +m.share || 0)), last: Math.max(0, Math.min(150, +m.last || 0)) }));
+    // Players who join late in a week add damage but no HP, so a newcomer can't revive a fallen boss.
+    const hpFor = (wk) => { const d = Game.keyToDate(wk); d.setDate(d.getDate() + 2); const by = Game.todayKey(d); return Math.max(RAID.minMembers, members.filter(m => m.joined <= by).length) * RAID.perMember; };
+    const sum = (k) => members.reduce((n, m) => n + m[k], 0);
+    const hp = hpFor(week), dmg = sum('share'), active = members.length >= RAID.minMembers, me = members.find(m => m.me) || { share: 0, last: 0 };
+    const fallen = active && dmg >= hp;
+    const lastFallen = active && sum('last') >= hpFor(prev);
+    const claim = fallen && me.share > 0 && !Game.raidClaimed(week) ? { week, name: bossFor(week).name }
+      : lastFallen && me.last > 0 && !Game.raidClaimed(prev) ? { week: prev, name: bossFor(prev).name } : null;
+    return { name: String(g.name || 'Guild').slice(0, 24), code: String(g.code || '').slice(0, 12), members, boss: bossFor(week), hp, dmg, active, fallen, claim, claimed: Game.raidClaimed(week) };
+  }
+  function raidHTML() {
+    if (!Raid.ready()) return `<p class="muted">Fight one big boss together every week. Raids need cloud sync, so everyone has an account.</p>
+      <button type="button" class="btn btn-primary" data-sec-go="cloud">☁️ Log in to cloud sync</button>`;
+    const R = raidInfo(), err = raid.error ? `<p class="fr-error">⚠️ ${esc(raid.error)}</p>` : '';
+    if (!R) return `${err}${raid.loading ? '<p class="muted">Loading…</p>' : `<p class="muted">Make a guild and send the code to your brother or friends (up to ${RAID.maxMembers}), or join theirs. Together you fight one boss each week.</p>
+      <form class="fr-add" id="raid-join"><input name="code" maxlength="12" placeholder="Guild code, e.g. GD-7K2M9P" autocomplete="off" autocapitalize="characters" aria-label="Guild code" required><button class="btn btn-primary btn-small" type="submit">Join</button></form>
+      <form class="fr-add" id="raid-create"><input name="name" maxlength="24" placeholder="Name your own guild" autocomplete="off" aria-label="Guild name" required><button class="btn btn-ghost btn-small" type="submit">Create</button></form>
+      <p class="muted tiny">Guild members see your name, level, rank, streak, look, gear and how much of your weekly goal you've done. Never your tasks or notes.</p>`}`;
+    const left = Math.max(0, R.hp - R.dmg), days = Game.daysLeftInWeek();
+    return `${err}
+      <div class="raid-boss ${R.fallen ? 'down' : ''}">
+        <div class="raid-art">${Art.enemy(R.boss.tier, { sleeping: R.fallen })}</div>
+        <b class="raid-name">${esc(R.boss.name)}</b>
+        <div class="raid-hp"><div class="fill" style="width:${(left / R.hp * 100).toFixed(1)}%"></div><span>${R.fallen ? 'DEFEATED!' : `${left} / ${R.hp} HP`}</span></div>
+        <small>${!R.active ? 'Invite at least one more player to start the raid.' : R.fallen ? 'Your guild brought it down. A new boss arrives Monday.' : `${days} day${days > 1 ? 's' : ''} left · every quest you do hurts it`}</small>
+        ${R.claim ? `<button type="button" class="btn btn-primary btn-block" id="raid-claim">🎁 Claim raid loot</button>` : R.claimed ? '<small>✓ Loot claimed</small>' : ''}
+      </div>
+      <ul class="raid-members">${R.members.map(m => `<li class="${m.me ? 'me' : ''}"><span class="fr-face">${Art.lookThumb(m.c.look, {}, 'face')}</span>
+        <span class="raid-who"><b>${rankBadge(m.c.rank, 'small')}<span>${esc(m.c.name)}</span>${m.me ? '<small>(you)</small>' : ''}</b><span class="bar"><span class="fill" style="width:${Math.round(m.share / 1.5)}%"></span><i></i></span></span>
+        <span class="raid-share"><b>${m.share}%</b><small>of goal</small></span></li>`).join('')}</ul>
+      <div class="fr-code"><div><small>${esc(R.name)} · guild code</small><b>${esc(R.code)}</b></div><button type="button" class="btn btn-ghost btn-small" id="raid-copy">📋 Copy</button></div>
+      <p class="muted tiny">Damage is how much of your own weekly goal you've done (up to 150%), so every difficulty counts the same. If the boss survives, nothing is lost.</p>
+      <div class="raid-foot"><button type="button" class="link-btn" id="raid-refresh">${raid.loading ? 'Loading…' : '🔄 Refresh'}</button><button type="button" class="link-btn" id="raid-leave">Leave guild</button></div>`;
+  }
+  function renderRaid() { const el = document.getElementById('raid-card'); if (el) el.innerHTML = raidHTML(); }
+  async function raidAction(run, ok) {
+    try { await run(); Sound.play('buy'); if (ok) toast(ok); raid.data = null; await loadRaid(true); }
+    catch (e) { Sound.play('error'); raid.error = /qf_raid|schema cache/i.test(e.message) ? 'Raids are not switched on in the cloud yet.' : e.message; renderRaid(); }
+  }
   function friendsHTML() {
     if (!Social.ready()) {
       return `<p class="muted">Add friends with a friend code and see who does the most quests this week. Friends need cloud sync, so everyone has an account.</p>
@@ -1492,6 +1571,18 @@
     const row = e.target.closest('[data-friend]');
     if (row) { Sound.play('click'); friendModal(row.dataset.friend); return; }
     if (e.target.closest('#fr-refresh')) { loadFriends(true); return; }
+    if (e.target.closest('#raid-refresh')) { loadRaid(true); return; }
+    if (e.target.closest('#raid-copy')) {
+      const code = (raidInfo() || {}).code;
+      try { await navigator.clipboard.writeText(code); toast('📋 Guild code copied'); } catch { toast(`Guild code: ${code}`); }
+      return;
+    }
+    if (e.target.closest('#raid-claim')) {
+      const R = raidInfo();
+      if (R && R.claim) { const ev = Game.claimRaid(R.claim.week, R.claim.name); renderAll(); handleEvents(ev); }
+      return;
+    }
+    if (e.target.closest('#raid-leave')) { if (confirm('Leave this guild? Your damage this week goes with you.')) raidAction(() => Raid.leave(), 'You left the guild'); return; }
     if (e.target.closest('#fr-copy')) {
       const code = friendsState.me && friendsState.me.friend_code;
       try { await navigator.clipboard.writeText(code); toast('📋 Friend code copied'); } catch { toast(`Your code: ${code}`); }
@@ -1499,6 +1590,15 @@
     }
     const go = e.target.closest('[data-sec-go]');
     if (go) { openFold(go.dataset.secGo); renderAll(); }
+  });
+  document.addEventListener('submit', (e) => {
+    if (e.target.id !== 'raid-join' && e.target.id !== 'raid-create') return;
+    e.preventDefault();
+    const value = e.target.querySelector('input').value.trim();
+    if (!value) return;
+    e.target.querySelector('button').disabled = true;
+    if (e.target.id === 'raid-join') raidAction(() => Raid.join(value), '🤝 You joined the guild');
+    else raidAction(() => Raid.create(value), '🏰 Guild created. Send the code to your friends!');
   });
   document.addEventListener('submit', async (e) => {
     if (e.target.id !== 'fr-add') return;
@@ -2263,6 +2363,9 @@ grant select, insert, update on public.saves to authenticated;`;
     const gift = S.vault.filter(v => !v.claimed).sort((a, b) => (S.essence / b.cost) - (S.essence / a.cost))[0];
     if (gift) cards.push(card('hero:vault', '🎁', esc(gift.name), `${Math.min(S.essence, gift.cost)}/${gift.cost} 💠${S.essence >= gift.cost ? ' · ready to claim!' : ''}`, '#7ae8ff', { pct: S.essence / gift.cost, glow: S.essence >= gift.cost }));
     else cards.push(card('hero:vault', '🎁', 'Gift Vault', `💠 ${S.essence} · add a real reward`, '#7ae8ff'));
+    const rd = raidInfo();
+    if (rd && rd.claim) cards.unshift(card('journey:friends', '⚔️', 'Raid boss down!', 'Claim your loot', '#ffc93c', { glow: true }));
+    else if (rd && rd.active && !rd.fallen) cards.push(card('journey:friends', '⚔️', 'Guild raid', `${rd.dmg}/${rd.hp} damage`, '#ff5a5a', { pct: rd.dmg / rd.hp }));
     const tw = Game.towerInfo();
     if (cards.length < 4) cards.push(card('hero:tower', '🗼', `Tower · floor ${tw.floor}`, tw.run ? 'A floor is running!' : tw.sick ? 'Closed while sick' : tw.left ? `${tw.left} climb${tw.left > 1 ? 's' : ''} left today` : 'Come back tomorrow', '#ffc93c', { glow: !!tw.run }));
     if (cards.length < 4 && !x) cards.push(card('hero:shadows', '🌑', `Shadow Army · ${S.shadows.length}`, S.shadows.length ? 'Keep them loyal' : 'Beat the weekly boss', '#8a6aff'));
@@ -2519,6 +2622,7 @@ grant select, insert, update on public.saves to authenticated;`;
       case 'examStep': summary.push('📋 Exam quest done'); return true;
       case 'extractReady': setTimeout(ariseModal, 300); return true;
       case 'penaltyFailed': sysWindow('[PENALTY ZONE FAILED]', `<ul class="report">${penaltyFailedLines(ev)}</ul>`, { sys: 'PENALTY', cls: 'sys-red', sound: 'hurt' }); return true;
+      case 'raidLoot': lootModal({ sys: 'RAID CLEARED', onShow: () => { Anime.impact(); Anime.speedLines(null, 'rgba(255,201,60,.9)'); }, burst: '⚔️', title: `${esc(ev.name)} falls!`, intro: `+<b>${fmt(ev.xp)} XP</b> and <b>${fmt(ev.gold)} gold</b>. The raid boss dropped:`, item: ev.item, autoEquip: ev.autoEquip, sound: 'victory' }); return true;
       case 'towerClear':
         if (ev.item) lootModal({ sys: 'GUARDIAN DEFEATED', onShow: () => { Anime.impact(); Anime.speedLines(null, 'rgba(255,201,60,.9)'); }, burst: '🗼', title: `Floor ${ev.floor} cleared!`, intro: `+<b>${fmt(ev.xp)} XP</b> and <b>${fmt(ev.gold)} gold</b>. The guardian dropped:`, item: ev.item, autoEquip: ev.autoEquip, sound: 'victory' });
         else sysWindow(`[FLOOR ${ev.floor} CLEARED]`, `<p>+<b>${fmt(ev.xp)} XP</b> and <b>${fmt(ev.gold)} gold</b>.</p>`, { sys: 'ENDLESS TOWER', sound: 'victory' });
@@ -3052,6 +3156,7 @@ grant select, insert, update on public.saves to authenticated;`;
         ${sec('⬆️ Levels', 'Quests give XP. Each level needs a bit more XP, and higher levels need more quests per day and bigger workouts. Every 5 levels you get a skill point (Hero tab).')}
         ${sec('🏋️ Training mode', 'Tap Start training to do today\'s workouts one by one, set by set, with a rest timer. A workout counts when its last set is done. You can leave halfway and resume later. Gates have the same button.')}
         ${sec('🗼 Endless Tower', `Hero → Tower. Each floor is a short run against the clock, a little harder than the last and sized to your level. Every ${TOWER.guardianEvery}th floor has a guardian with gear and Essence. Up to ${TOWER.perDay} new floors a day. Failing costs nothing.`)}
+        ${sec('⚔️ Guild raid', `Journey → Friends. Make a guild or join one (up to ${RAID.maxMembers} players) and fight one boss together each week. Your damage is how much of your own weekly goal you've done, up to 150%, so every difficulty counts the same. If it falls, everyone who helped gets loot. If it survives, nothing is lost.`)}
         ${sec('🔁 Habits', 'Your own quests are your habits. Set them to every day or certain weekdays. Each has its own streak and success rate, and levels up at 7, 30, 100 and 365 completions. See them in Journey → My habits.')}
         ${sec('💧 Water', 'Tap + for every 100 ml you drink, or Glass for 250 ml. Tap − to fix a mistake. At 2 liters your water quest is ticked off by itself. The counter starts again every day, and you can see older days by tapping a day in the calendar.')}
         ${sec('💪 Getting stronger', 'After you do a workout 10 times at the same amount, the app suggests a little more. You decide whether to raise it.')}
@@ -3553,7 +3658,7 @@ grant select, insert, update on public.saves to authenticated;`;
     window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
   }
 
-  Game.onSave(() => { Cloud.scheduleUpload(); Cloud.scheduleCard(heroCardData); Jarvis.schedule(); });
+  Game.onSave(() => { Cloud.scheduleUpload(); Cloud.scheduleCard(heroCardData); scheduleRaid(); Jarvis.schedule(); });
   // JARVIS link: today's starred JARVIS tasks arrive as quests; finished quests tick off in JARVIS.
   Jarvis.onChange(({ added, removed }) => {
     if (!added && !removed) return;
@@ -3564,6 +3669,7 @@ grant select, insert, update on public.saves to authenticated;`;
   Cloud.onChange((ci) => {
     if (ci.status === 'synced') Jarvis.schedule(300);
     if (ci.status === 'synced' && !friendsState.at && document.getElementById('friends-card')) loadFriends();
+    if (ci.status === 'synced' && !raid.at && Game.state && !$('#app').hidden) loadRaid();
     if (ci.status === 'synced' && pushOn() && !pushRefreshed && Game.state) { pushRefreshed = true; Cloud.pushTimes(Game.state.settings.pushTimes, userTz()).catch(() => {}); }
     const st = document.getElementById('cloud-status');
     if (st) st.innerHTML = cloudStatusText(ci); else if (document.getElementById('cloud-card')) renderCloudCard();

@@ -1761,6 +1761,35 @@ const Game = (() => {
     return failed;
   }
   /* Checked every minute by the app: penalty deadline and gate timer. */
+  /* ---------- Guild raid ---------- */
+  /* How much of your own weekly goal you've done, 0-150. Sick days shrink the goal instead of counting against you. */
+  function raidShare(week = weekKey()) {
+    const R = requirements(level(), state.hero.difficulty), need = R.workouts + R.tasks;
+    let done = 0, sick = 0;
+    const add = (n, isSick) => { if (isSick) sick++; else done += Math.min(n, need * 1.5); };
+    for (const h of state.history) if (weekKey(h.key) === week) add(h.done || 0, h.sick);
+    if (state.day && weekKey(state.day.key) === week) { const p = progress(); add((p.workouts || 0) + (p.tasks || 0), state.day.sick); }
+    const goal = need * Math.max(1, RAID.goalDays - sick);
+    return Math.max(0, Math.min(150, Math.round(done / goal * 100)));
+  }
+  /* Loot for a fallen raid boss, once per week. The caller checks that it fell. */
+  const raidClaimed = (week) => (sys().raids || []).includes(week);
+  function claimRaid(week, bossName) {
+    if (raidClaimed(week)) return [];
+    sys().raids = [...(sys().raids || []), week].slice(-12);
+    const lvBefore = level(), xp = Math.round(RAID.xp * levelXpScale(lvBefore)), gold = Math.round(RAID.gold * (1 + gearStats().gold / 100));
+    state.hero.totalXP += xp; addGold(gold);
+    const item = makeItem(level(), state.hero.difficulty, { minRarity: 'epic' });
+    const autoEquip = giveItem(item);
+    state.stats.raids = (state.stats.raids || 0) + 1;
+    const events = [{ type: 'raidLoot', name: bossName, xp, gold, item, autoEquip }];
+    addEssence(RAID.essence, events, 'Raid boss');
+    if (level() > lvBefore) events.push({ type: 'levelup', from: lvBefore, to: level(), skillPoint: Math.floor(level() / 5) > Math.floor(lvBefore / 5) });
+    events.push(...checkAchievements());
+    save();
+    return events;
+  }
+
   /* ---------- Endless Tower ---------- */
   /* What waits on a floor. The same for every try, so failing doesn't reroll it. */
   function towerFloor(n) {
@@ -2023,7 +2052,7 @@ const Game = (() => {
     buy, shopPrice, usePotion, skillPoints, spendSkill, resetSkills, lookUnlocked, setLook, checkAchievements,
     exerciseInfo, allExercises, resolveExercise, scheduledOn, upcomingTasks, tomorrowKey, habitInfo, setNote, dayItems, weekReview, lastWeekKey,
     overloadSuggestion, acceptOverload, snoozeOverload, activePet, setPet, onSave, replaceState, detectExercise, updateTask, unlinkedWorkouts, dismissLinking, addReps,
-    towerInfo, startClimb, towerStep, trainingSets, setTrainingSets, lossRules, angerAt, foeBars, battleInfo, noonDue, noonStrike, waterInfo, addWater, addWaterQuest, syncWater, markDay, stakes, setMotivation, hasMotivation, setSetting, ensureToday, start, load, reset, exportData, importData,
+    raidShare, raidClaimed, claimRaid, towerInfo, startClimb, towerStep, trainingSets, setTrainingSets, lossRules, angerAt, foeBars, battleInfo, noonDue, noonStrike, waterInfo, addWater, addWaterQuest, syncWater, markDay, stakes, setMotivation, hasMotivation, setSetting, ensureToday, start, load, reset, exportData, importData,
     setDifficulty, rename, workoutAmount, rateFit, canRate, fitAnswer,
   };
 })();

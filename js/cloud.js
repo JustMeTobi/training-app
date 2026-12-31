@@ -237,5 +237,19 @@ const Cloud = (() => {
     if (error) throw new Error(error.message);
   }
 
-  return { publishCard, scheduleCard, friendsList, addFriend, removeFriend, pushKey, pushSave, pushTimes, pushRemove, pushTest, init, signIn, signUp, signOut, sync, scheduleUpload, info, onChange, configured, config, setConfig, client: getClient, user: () => user };
+  /* ---------- guild raids (supabase/raids.sql): only these functions can touch the raid tables ---------- */
+  async function rpc(name, args) {
+    if (!user) throw new Error('Log in to cloud sync first');
+    const c = await getClient();
+    const { data, error } = await c.rpc(name, args);
+    if (error) throw new Error(error.message);
+    return data;
+  }
+  const raidState = (week) => rpc('qf_raid_state', { raid_week: week });
+  const raidCreate = (name, card) => rpc('qf_raid_create', { guild_name: name, my_card: card });
+  const raidJoin = (code, card) => rpc('qf_raid_join', { guild_code: String(code || '').trim().toUpperCase(), my_card: card });
+  const raidLeave = () => rpc('qf_raid_leave', {});
+  const raidReport = (week, share, card) => rpc('qf_raid_report', { raid_week: week, my_share: share, my_card: card });
+
+  return { raidState, raidCreate, raidJoin, raidLeave, raidReport, publishCard, scheduleCard, friendsList, addFriend, removeFriend, pushKey, pushSave, pushTimes, pushRemove, pushTest, init, signIn, signUp, signOut, sync, scheduleUpload, info, onChange, configured, config, setConfig, client: getClient, user: () => user };
 })();
