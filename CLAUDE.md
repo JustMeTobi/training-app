@@ -31,7 +31,7 @@ QuestFit is a gamified workout and daily-task app in the style of *Solo Leveling
 | `js/shopart.js` | `ShopArt`, the pixel pictures for shop items. |
 | `js/art.js` | Turns game state into pixel-art SVGs: `Art.hero`, `Art.enemy`, `Art.item`, `Art.playHero` / `playFoe`. |
 | `js/arena.js` | The battle scene and its animations. |
-| `js/training.js` | Training mode: a full-screen run through workouts, set by set. Used for daily workouts and gates. |
+| `js/training.js` | Training mode: a full-screen run through workouts, set by set. Used for daily workouts, gates and the Endless Tower (`TOWER` in `data.js`, state in `state.sys.tower`). |
 | `js/icons.js` | Swaps common emojis in the UI for pixel icons automatically. |
 | `js/cloud*.js`, `supabase/` | Optional cloud sync and push reminders through Supabase. The edge function `send-reminders` loads `taunts.js` from Pages. |
 

@@ -58,6 +58,10 @@ const EFFORTS = {
 /* The "What's new" timeline, newest first. Each player sees new entries once, the next time they open the app.
    To announce a change: add an entry at the top with a new id. Never reuse or change an old id. */
 const UPDATES = [
+  { id: 'tower', date: '2026-12-31', icon: '🗼', title: 'The Endless Tower', items: [
+    'Hero → Tower: short timed floors, a little harder each time, sized to your level.',
+    'A guardian waits on every 10th floor with gear and Essence.',
+    'Up to 3 new floors a day. Running out of time costs nothing.'] },
   { id: 'training', date: '2026-12-31', icon: '🏋️', title: 'Training mode', items: [
     'Tap Start training: your workouts one by one, set by set, with a rest timer.',
     'Leave any time and resume later.',
